@@ -1,0 +1,11 @@
+node_modules/
+verify/
+coverage/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+*.local
+/War-Is-Good-Business.html
+/modern/War-Is-Good-Business.html

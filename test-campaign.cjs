@@ -1,0 +1,46 @@
+const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
+fs.mkdirSync('verify',{recursive:true});
+(async()=>{
+const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+try{
+const p=await b.newPage({viewport:{width:1366,height:768}}),err=[],id=process.env.ID||'full';
+p.on('pageerror',e=>{console.log(e.stack?.slice(0,600));err.push(e.message)});p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.text().slice(0,260))});
+const shot=async n=>p.screenshot({path:'verify/'+id+n+'.jpg',quality:92}),
+ press=k=>p.keyboard.press(k),wait=t=>p.waitForTimeout(t), ev=f=>p.evaluate(f), 
+ doSim=f=>p.evaluate('(()=>{const {sim:s,process:c,R:r}=WG.game;'+f+';for(const e of s.drain())c(e);WG.UI.t=0})()');
+await p.goto(pathToFileURL(path.resolve(process.argv[2]||'War-Is-Good-Business.html')).href+'?seed=1&gfx=0');
+await wait(650);await press('/');await wait(155);await shot('manual');assert(await ev(()=>manual.open));await press('Escape');await wait(100);await press('Enter');
+await wait(600);assert.equal(await ev(()=>WG.game.mode),'play');
+for(let k of ['1','7'])await press(k);
+await wait(130);assert.equal(await ev(()=>WG.game.sim.wagons.filter(x=>x.state!=='idle').length),2);
+await press('f');await press('z');await wait(175);
+assert.equal(await ev(()=>WG.game.sim.orders),0);assert(!await ev(()=>WG.game.sim.usedBrick));
+await p.keyboard.down('a');await p.keyboard.down('q');await wait(220);await p.keyboard.up('q');await p.keyboard.up('a');
+assert(await ev(()=>WG.game.R.cam.tx<0&&WG.game.R.cam.tyaw>0));
+await press('Space');assert.equal(await ev(()=>WG.game.R.cam.tdist),48);
+await press('h');assert.equal(await ev(()=>WG.game.R.cam.tdist),110);
+await p.mouse.move(440,366);await p.mouse.wheel(0,-70);await wait(150);assert(await ev(()=>WG.game.R.cam.tdist<110));
+await press('h');await press('g');await press('m');await press('p');await wait(310);
+let clock=await ev(()=>WG.game.sim.clock);await shot('pause');await wait(215);
+assert(await ev(()=>WG.game.paused));assert.equal(await ev(()=>WG.game.sim.clock),clock);
+await press('Escape');await press('m');await press('g');await wait(100);await press('g');await wait(110);assert.equal(await ev(()=>WG.game.R.tier),0);
+await press('/');await wait(90);assert(await ev(()=>WG.game.paused));await press('Escape');await wait(170);assert(!await ev(()=>WG.game.paused));
+await doSim('s.purse+=800;s.post()');await wait(250);await shot('radio');
+await press('5');await wait(155);assert(!await ev(()=>WG.game.sim.letter));
+await doSim('s.post()');await wait(190);await press('6');await wait(155);assert(!await ev(()=>WG.game.sim.letter));
+await doSim('s.dawn()');await wait(435);await shot('shop');assert.equal(await ev(()=>WG.game.sim.phase),'dawn');
+await press('1');await wait(155);assert(await ev(()=>WG.game.sim.offers[0].sold));await press('Enter');await wait(170);assert.equal(await ev(()=>WG.game.sim.day),2);
+await doSim('s.k[0].dependency=100');await press('z');await wait(190);assert(await ev(()=>WG.game.sim.k[0].freeze>13));await shot('brick');
+await doSim('s.k[0].freeze=0;s.dawn()');await wait(355);await press('Enter');await wait(160);
+await doSim('s.k[1].dependency=50');await press('x');await wait(220);assert(await ev(()=>WG.game.sim.k[1].freeze>6));
+await doSim('for(let i=0;i<260;i++){s.step(.05);s.drain()} s.fall(0)');await p.waitForFunction(()=>WG.game.mode==='over',null,{timeout:18000});await wait(475);await shot('end');
+if(await p.locator('#chart svg').count())await p.locator('#chart svg').hover();await wait(120);
+await press('r');await wait(540);assert(await ev(()=>WG.game.mode==='play'&&WG.game.sim.day===1));
+await p.locator('#bPause').click();await wait(300);await p.locator('#retire').click();await p.locator('#retire').click();await wait(180);assert.equal(await ev(()=>WG.game.mode),'title');
+await p.locator('button[data-a=start]').click();await wait(330);assert.equal(await ev(()=>WG.game.mode),'play');
+await p.setViewportSize({width:390,height:844});await wait(300);
+await p.locator('#badge').click();await wait(180);await shot('mmanual');await p.locator('#exitHelp').click();await wait(170);
+await doSim('s.post()');await wait(310);await shot('mcall');await press('6');await doSim('s.dawn()');await wait(380);await shot('mshop');
+assert.deepEqual(err,[]);console.log('Campaign interface and keyboard controls passed');
+}finally{await b.close()}
+})()

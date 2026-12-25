@@ -1,0 +1,11 @@
+const fs=require('fs'),path=require('path'),read=f=>fs.readFileSync(path.join(__dirname,f)),str=f=>read(f).toString(),data=(f,t)=>'data:'+t+';base64,'+read(f).toString('base64');
+const art={},sounds={};
+for(const f of fs.readdirSync(__dirname+'/assets').filter(f=>f.endsWith('.webp')&&!['command.webp','convoy.webp'].includes(f)))art[f.slice(0,-5)]=data('assets/'+f,'image/webp');
+for(const f of fs.readdirSync(__dirname+'/sfx').filter(f=>f.endsWith('.wav')))sounds[f.slice(0,-4)]=data('sfx/'+f,'audio/wav');
+const fonts=[['Anton',400,'anton'],['Plex',500,'mono500'],...([600,700,800].map(w=>['Barlow',w,'barlow'+w]))].map(([name,w,f])=>'@font-face{font-family:'+name+';font-weight:'+w+';src:url('+data('fonts/'+f+'.woff2','font/woff2')+') format("woff2")}').join('\n');
+const logo=str('mark.svg'),code='window.art='+JSON.stringify(art)+';window.emblem='+JSON.stringify(logo)+';window.unitSounds='+JSON.stringify(sounds)+';window.rosterBytes=Uint8Array.from(atob("'+read('roster.bin').toString('base64')+'"),c=>c.charCodeAt(0));\n'+
+['engine','traffic','sim','tech','shaders','models','roster','renderer','audio','icons','chart','ui','controller'].map(f=>str(f+'.js').replace('/*ROSTER*/',()=>str('roster.glsl'))).join('\n;\n');
+const credits='Based on War Is Good Business by ltogniolli, adapted from the supplied HTML and Octant engine.\n'+['anton','barlowcondensed','ibmplexmono'].map(f=>str('fonts/'+f+'-OFL.txt')).join('\n');
+const html=str('index.html').replace('</body>',()=>'<script type="text/plain" id="credits">'+credits+'</script>\n</body>').replace('FAVICON',Buffer.from(logo.replace('currentColor','#ffab37')).toString('base64')).replace('/*STYLES*/',()=>fonts+str('style.css').replace('url(ART)',()=> 'url('+data('assets/convoy.webp','image/webp')+')')).replace('/*BUNDLE*/',()=>code.replaceAll('</script','<\\/script'));
+fs.writeFileSync(process.argv[2]||'War-Is-Good-Business.html',html);
+console.log('Built',html.length,'bytes,',Object.keys(sounds).length,'sounds');

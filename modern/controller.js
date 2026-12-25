@@ -1,0 +1,506 @@
+(function (ut) {
+    "use strict";
+    const { Sim: et, SIDES: ct, UI: V, World: St, clamp: F } = ut,
+      _t = (g) => document.getElementById(g),
+      at = _t("c"),
+      G = ut.Audio || { init() {}, play() {}, update() {}, setMuted() {} },
+      W = ut.TUNE.STEP,
+      gt = new URLSearchParams(location.search),
+      pt = Octant.store("wgb.modern.1.");
+    let Z;
+    try {
+      Z = new ut.Renderer(at);
+    } catch (g) {
+      throw (
+        (V.show(
+          `<div class="page"><h2>The battlefield could not be drawn</h2><p>${g.message.replace(/</g, "&lt;")}</p></div>`,
+        ),
+        g)
+      );
+    }
+    const S = (ut.game = {
+      sim: null,
+      R: Z,
+      mode: "title",
+      paused: !1,
+      best: pt.get("best", 0),
+      frames: [],
+      tip: 0,
+    });
+    let j = pt.get("muted", !1),
+      u = 0;
+    const m = new Set(),
+      p = Octant.fixedSteps(W),
+      r = Octant.slowWatch(() => {
+        if (Z.tier > 1 || gt.has("gfx")) return !1;
+        Z.setTier(Z.tier + 1), t();
+      });
+    G.setMuted(j), Z.setTier(gt.has("gfx") ? +gt.get("gfx") : pt.get("gfx", matchMedia("(pointer: coarse)").matches ? 1:0));
+    const t = () => {
+        V.settings(j,Z.q.name,S.paused);
+      },
+      a = (g) => new et(gt.has("seed") ? +gt.get("seed") : (Math.random() * 1e9) | 0, g),
+      e = () => {
+        if (gt.has("war") || gt.has("seed")) return gt.get("war") || void 0;
+        const g = ut.CAUSES.map((T) => T.id),
+          h = pt.get("causes", []).filter((T) => g.includes(T)),
+          k = g.filter((T) => !h.includes(T)),
+          H = pt.get("taught", !1) ? k[(Math.random() * k.length) | 0] : g[0];
+        return pt.set("causes", [H, ...h.filter((T) => T !== H)].slice(0, 5)), H;
+      },
+      n = () => {
+        const g = Z.cam;
+        (g.tx = 0), (g.tz = 9), (g.tdist = 110), (g.tyaw = 0), (g.tlow = 0), (w = !0);
+      };
+    let w = !0;
+    function R() {
+      G.init(),
+        G.play("horn"),
+        (S.sim = a(e())),
+        Z.reset(),
+        (Z.dayU = 0.03),
+        (S.mode = "play"),
+        (S.paused = !1),
+        (S.tip = 0),
+        p.reset(),
+        (u = 5),
+        (document.body.className = ""),
+        V.hide(),Z.resize(),
+        n(),Object.assign(Z.cam,{x:0,z:9,dist:110,yaw:0,low:0}),
+        t(),V.update(S.sim,0,S.best),
+        (V.teach = pt.get("taught", !1) ? null : { step: 0, rescue: 0, forge: 0, until: 0 }),
+        (V.gold = void 0),
+        V.ticker.clear(),
+        V.news(
+          V.teach
+            ? "Supply both armies. Choose 1 for the Eastern Coalition or 7 for the Western Alliance."
+            : `${S.sim.cause.name}. ${S.sim.cause.text}`,
+          "big",
+          8,
+        );
+    }
+    function E() {
+      (S.mode = "title"), (S.sim = a()), Z.reset();
+      document.body.className="title";S.paused=false;V.title(S.best);t();
+    }
+    function D() {
+      S.mode !== "play" ||
+        S.sim.phase !== "war" ||
+        ((S.paused = !S.paused), G.play("click"), S.paused ? V.pause(S.sim) : V.hide(), t());
+    }
+    function v() {
+      S.sim.phase === "dawn" && (V.hide(), V.ticker.clear(), S.sim.nextDay());
+    }
+    const N = (V.act = {
+      send(g, h) {
+        S.mode !== "play" || S.paused || (V.press(g, h), S.sim.send(g, h), (V.t = 0));
+      },
+      brick(g){if(S.mode==="play"&&!S.paused){S.sim.brick(g);V.t=0}},
+      overview:n,
+      focus(){Z.cam.tx=S.sim.front;Z.cam.tz=-2;Z.cam.tdist=48;w=false;},
+      help(){V.help()},
+      home(){m.clear();E();},
+      fullscreen(){V.fullscreen()},
+      forge() {
+        S.mode === "play" && !S.paused && (S.sim.forge(), (V.t = 0));
+      },
+      answer(g) {
+        S.mode === "play" && !S.paused && S.sim.answer(g) && (V.t = 0);
+      },
+      pause: D,
+      start: R,
+      next: v,
+      taught() {
+        pt.set("taught", !0);
+      },
+      mute() {
+        (j = !j), G.init(), G.setMuted(j), pt.set("muted", j), t();
+      },
+      gfx() {
+        Z.setTier((Z.tier + 1) % 3), pt.set("gfx", Z.tier), r.rest(), t();
+      },
+      buy(g) {
+        if (S.sim.buy(g)) {
+          const h = V.shownAt;
+          V.dawn(S.sim), (V.shownAt = h);
+        }
+      },
+    });
+    V.init(),
+      t(),
+      (_t("track").onclick = () => {
+        S.mode === "play" && n();
+      }),
+      _t("screen").addEventListener("click", (g) => {
+        const h = g.target.closest("button");
+        if(h){h.blur();G.init(); if(h.dataset.a)N[h.dataset.a](); if(h.dataset.buy)N.buy(h.dataset.buy)}
+      });
+    function c(g) {
+      const h = S.sim,
+        k = S.mode === "play",
+        H = g.x !== void 0 ? F(g.x / 45, -1, 1) : g.side !== void 0 ? (g.side ? 0.6 : -0.6) : 0,
+        T = (X, Q = 1) => {
+          k && G.play(X, { pan: H, gain: Q });
+        };
+      if(k)G.event(g,h);
+      switch ((Z.event(g), g.type)) {
+        case 'unitdown':{
+          const title={jet:'Jet',gunship:'Attack helicopter',medevac:'Medevac',airlift:'Airlift',medic:'Field medic',rover:'Rover',launcher:'Launcher',ciws:'CIWS'};
+          if(g.kind==='truck')V.news('Truck lost in crossfire. Replacement in 5s.','bad',3,2);
+          else if(g.air||g.rebuild)V.news(ct[g.side].name+' · '+title[g.kind]+(g.air?' shot down.':' destroyed. Repairs take '+g.rebuild+'s.'),'bad',2.8,1);
+          break;
+        }
+        case 'brick': V.news(ct[g.side].name+' hardware offline for '+g.seconds+'s. Bids fall 25% until tomorrow.','bad',6,2);break;
+        case 'restored': V.news(ct[g.side].name+' is back online.','',3);break;
+        case 'intercept': if(h.stats.intercepts===1)V.news('CIWS intercepted incoming fire. Watch its ammunition counter.','',4);break;
+
+        case "hit":
+          T("hit", 0.5);
+          break;
+        case "gatehit":
+          Math.random() < 0.4 && T("hit", 0.8);
+          break;
+        case "ram":
+          k &&
+            (T("drums"),
+            V.news(
+              `${ct[g.side].name} deploys a breacher tank. ${ct[1 - g.side].name} needs anti-tank weapons or fire support.`,
+              "bad",
+              7,
+              2,
+            ));
+          break;
+        case "ramdown":
+          if(k)V.news(ct[g.side].name+' lost its breacher. Morale drops.', 'big', 4);
+          break;
+        case "dispatch":
+          if(k&&V.teach&&!V.teach.step){
+            V.teach.step=1;V.ticker.clear();
+            V.news("Truck dispatched. You get paid when it reaches camp.", "big", 3.7);
+          }
+          T("dispatch");
+          break;
+        case "deny":
+          if(_t('denial')){T("deny");_t('denial').textContent=g.text;_t('denial').className='neg';break}
+          g.text !== "closed" && (T("deny"), V.flash("purse", "no"), V.news(g.text.replace(/[.!?]?$/,"."), "bad", 2.2, 2));
+          break;
+        case "sale":
+          if (k) {
+            if(V.teach&&V.teach.step===1){
+              V.teach.step=2;V.ticker.clear();
+              V.news("Keep both HQs standing. Supply the weaker side to hold the front.","big",5);
+            }
+            h.profit > pt.get("best", 0) && pt.set("best", h.profit), T("arrive", 0.7), T("coin");
+            const X = St.CAMP[g.side],
+              Q = Z.screen(X.x, St.height(X.x, X.z) + 4, X.z);
+            V.float(
+              Q[0],
+              Q[1]+at.offsetTop,
+              ut.fmt(g.gain,true) + (g.wanted ? " bonus!" : ""),
+              g.gain < 0,
+              g.boost >= 1.3 &&
+                `${(g.load||h.item(g.good)).name} · ${g.boost.toFixed(1)}× effect`,
+            );
+          }
+          break;
+        case "news":
+          k &&
+            (T("horn", 0.8),
+
+            V.news(g.text, "big", 6));
+          break;
+        case "want":
+          k &&
+            V.news(
+              `${ct[g.side].name} is asking for ${(g.load||h.item(g.good)).name.toLowerCase()} and will overpay.`,
+              "",
+              4,
+              0,
+            );
+          break;
+        case "alarm":
+          k &&
+            (T("alarm"), V.news(`${ct[g.side].name} HQ is under attack. Send reinforcements!`, "bad", 6, 2));
+          break;
+        case "retreat":
+          if (k) {
+            T("retreat");
+            const X = ct[g.side].name;
+            V.news(
+              g.wary<1 ? X+' accepted the fake recall. Units are falling back.' : X+' is withdrawing. HQ is checking your authorization.',
+              "big",
+              5,
+              2,
+            );
+          }
+          break;
+        case "day":
+
+            k && h.cond && V.news(`${h.cond.name}. ${h.cond.text}`, "big", 6);
+          break;
+        case "letter":
+          k && T("letter");
+          break;
+        case "answered":
+          k && (T(g.gain ? "coin" : "click"), V.news(g.text, "big", 5, 2));
+          break;
+        case "breach":
+          k &&
+            (T("deny"),
+            V.news(`${ct[g.side].name} enforced its embargo. You paid ${ut.fmt(g.fine)}.`, "bad", 5, 2));
+          break;
+        case "pactover":
+          k && V.news("Your contract is complete. You may sell to anyone again.", "", 4);
+          break;
+        case "glut":
+          k &&
+            V.news(
+              `${ct[g.side].name} has more ${(g.load||h.item(g.good)).name.toLowerCase()} than it can use, and pays less for it.`,
+              "",
+              5,
+            );
+          break;
+        case "job":
+          if (k) {
+            const X = ct[g.side].name;
+            g.left
+              ? V.news(`${g.left} more for ${X}, in ${Math.ceil(g.t)} seconds.`, "", 3, 0)
+              : (T(g.won ? "coin" : "deny"),
+                V.news(
+                  g.won
+                    ? `${X} has all ${g.size} crates. Bonus paid · ${ut.fmt(g.gold)}.`
+                    : `${X} is still waiting. Late fee · ${ut.fmt(g.gold)}.`,
+                  g.won ? "big" : "bad",
+                  5,
+                ));
+          }
+          break;
+        case "bet":
+          if (k) {
+            T(g.won ? "coin" : "deny");
+            const X = ct[g.side].name;
+            V.news(
+              g.won
+                ? `${X} is ahead at sunset. The colonel pays ${ut.fmt(g.gold)}.`
+                : `${X} is not ahead at sunset. You owe the colonel ${ut.fmt(g.gold)}.`,
+              g.won ? "big" : "bad",
+              5,
+            );
+          }
+          break;
+        case "loan":
+          k &&
+            (T("buy"),
+            V.news(
+              `Emergency credit ${ut.fmt(80,true)}. ${ut.fmt(100)} deducted from profit.`+ (h.loans>1?" Credit limit reached.":""),
+              "bad",
+              6,
+            ));
+          break;
+        case "buy":
+          T("buy");
+          break;
+        case "unlock":
+          if(k&&h.upgradeDay!==h.day){
+            h.upgradeDay=h.day;
+            V.news("New stock · "+[0,1,2,3].filter(i=>h.unlocked(i)&&h.item(i).day===h.day).map(i=>h.item(i).label).join(" / "),"big",4)
+          } break;
+        case "dawn":
+          k ? (T("dawn"), V.dawn(h)) : h.nextDay();
+          break;
+        case "broke":
+          T("retreat"),
+            (u = 4),
+            k &&
+              (V.ticker.clear(),
+              V.news("Credit exhausted. The depot has closed.", "bad", 6));
+          break;
+        case "fall":
+          if ((T("fall"), (u = 5.2), k && (document.body.className = "falling"), k)) {
+            const X = Z.cam;
+            (X.tx = (g.side ? 1 : -1) * 42), (X.tz = 1), (X.tdist = 46), (X.tyaw = (g.side ? -1 : 1) * 0.45);
+          }
+          V.ticker.clear(), V.news(`${ct[g.side].name} has fallen!`, "bad", 6);
+          break;
+      }
+    }
+    function s() {
+      const g=S.sim,h=g.lead,j=Math.abs(h);
+      if(V.ticker.now||g.phase!=='war'||j<.35)return;
+      const side=h>0?1:0,T=ct[side].name,missing=g.lacks(side);
+      const hint={bread:'logistics',powder:'fire support',both:'all four cargo types',arms:'weapons or protection'};
+      if(j>.75)V.news(T+' is close to collapse. '+(g.orders?'Press F to recall the leader.':'Dispatch reinforcements now.'),'bad',4);
+      else if(missing)V.news(T+' needs '+hint[missing]+'.','',4);
+      else if(S.tip++<3)V.news(ct[1-side].name+' pays more while ahead. Keep both armies in the fight.','',5)
+    }
+    addEventListener("keydown", (g) => {
+      if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
+      if(_t("manual").open){
+        if(!g.repeat && (g.key==='/' || g.key==='?')) _t("manual").close();
+        return;
+      }
+      const h = /^Digit\d$/.test(g.code) ? g.code[5] : g.key.toLowerCase(),
+        k = document.activeElement && document.activeElement.tagName === "BUTTON";
+      if (
+        (" wasdqearrowuparrowdownarrowleftarrowright".includes(h) &&
+          h !== "" &&
+          (m.add(h), ((h === " " && !k) || h.startsWith("arrow")) && g.preventDefault()),
+        g.repeat)
+      ) {
+        (h === "enter" || h === " ") && g.preventDefault();
+        return;
+      }
+      if (h === "?" || h==="/")return N.help();
+      if (h === "m") return N.mute();
+      if (h === "g") return N.gfx();
+      if (h === "enter" && k) {
+        if ((g.preventDefault(), (S.mode === "over" || S.sim.phase === "dawn") && !V.settled())) return;
+        document.activeElement.click();
+        return;
+      }
+      if (S.mode === "title") {
+        h === "enter" && R();
+        return;
+      }
+      if ((S.mode === "over" || S.sim.phase === "dawn") && !V.settled()) {
+        g.preventDefault();
+        return;
+      }
+      if (S.mode === "over") {
+        (h === "r" || (h === "enter" && !k)) && R();
+        return;
+      }
+      if (S.sim.phase === "dawn") {
+        h === "enter" && !k ? v() : "123".includes(h) && S.sim.offers[+h - 1] && N.buy(S.sim.offers[+h - 1].id);
+        return;
+      }
+      if (h === "p" || h === "escape") return D();
+      if (S.paused) return;
+      if(h==="v")return V.toggleDepot();
+      if(h==="z"||h==="x")return N.brick(h==="x"?1:0);
+      if(h===" "&&!k) {g.preventDefault();return N.focus()}
+      const H = "1234".indexOf(h),
+        T = "7890".indexOf(h);
+      H >= 0
+        ? N.send(0, H)
+        : T >= 0
+          ? N.send(1, T)
+          : h === "5" || h === "6"
+            ? N.answer(+h - 5)
+            : h === "f"
+              ? N.forge()
+              : h === "h"
+                ? n()
+                : undefined;
+    }),
+      addEventListener("keyup", (g) => m.delete(g.key.toLowerCase())),
+      addEventListener("blur", () => m.clear());
+    const x = (g, h) => {
+      const k = Z.cam,
+        H = (k.dist * 2 * Math.tan(k.fov / 2)) / at.clientHeight,
+        T = Math.sin(k.yaw),
+        X = Math.cos(k.yaw),
+        Q = h * H * 1.35;
+      (k.tx -= g * H * X + Q * T), (k.tz -= -g * H * T + Q * X);
+    };
+    Octant.gestures(at, {
+      allow: () => S.mode === "play",
+      first() {
+        w = !1;
+      },
+      move: x,
+      turn(g, h) {
+        const k = Z.cam;
+        (k.tyaw -= g * 0.005), (k.tdist *= 1 + h * 0.003);
+      },
+      pinch({ from: g, to: h, twist: k, dx: H, dy: T }) {
+        const X = Z.cam;
+        (X.tdist = F((X.tdist * g) / h, 15, 145)), (X.tyaw += k), x(H, T);
+      },
+      wheel(g) {
+        if (S.mode !== "play") return;
+        const h = Z.cam,
+          k = h.tdist,
+          H = Z.ground(g.clientX / at.clientWidth, (g.clientY-at.getBoundingClientRect().top) / at.clientHeight);
+        h.tdist = F(k * Math.exp(F(g.deltaY, -240, 240) * 0.0011), 15, 145);
+        const T = 1 - h.tdist / k;
+        T > 0 && ((h.tx += (F(H[0], -60, 60) - h.tx) * T), (h.tz += (F(H[1], -36, 40) - h.tz) * T));
+      },
+    }),
+      addEventListener("resize", () => Z.resize()),
+      document.addEventListener("visibilitychange", () => {
+        document.hidden && S.mode === "play" && !S.paused && D();
+      }),
+      at.addEventListener("webglcontextlost", (g) => {
+        g.preventDefault(),
+          (S.lost = !0),
+          V.show(
+            '<div class="page"><h2>The graphics card dropped the battlefield</h2><p>Another program may have needed it. Reload the page to carry on.</p></div>',
+          );
+      });
+    function M(g) {
+      const h = S.sim,
+        k = Z.cam;
+      if(S.mode==="title"||S.paused){ G.update(g,{paused:true,intensity:0,tension:0,rain:0,day:0});return;
+      } else if (S.mode === "play") {
+        const H = k.dist * 0.75 * g,
+          T = (m.has("d") || m.has("arrowright") ? 1 : 0) - (m.has("a") || m.has("arrowleft") ? 1 : 0),
+          X = (m.has("s") || m.has("arrowdown") ? 1 : 0) - (m.has("w") || m.has("arrowup") ? 1 : 0);
+        (k.tx += (T * Math.cos(k.yaw) + X * Math.sin(k.yaw)) * H),
+          (k.tz += (X * Math.cos(k.yaw) - T * Math.sin(k.yaw)) * H),
+          (k.tyaw += ((m.has("q") ? 1 : 0) - (m.has("e") ? 1 : 0)) * g * 1.3);
+      }
+      if (
+        !(
+          !S.paused &&
+          !p.advance(g, () => {
+            h.step(W);
+            for (const H of h.drain()) c(H);
+            return S.sim === h;
+          })
+        )
+      ) {
+        if (
+          S.mode === "play" &&
+          (V.update(h, g, Math.max(S.best, h.profit)), s(), h.phase === "over" && (u -= g) <= 0)
+        ) {
+          const H = h.profit > S.best;
+          H && ((S.best = h.profit), pt.set("best", S.best));
+          const T = pt.get("bests", {}),
+            X = T[h.cause.id],
+            Q = X === void 0 || h.profit > X;
+          Q && ((T[h.cause.id] = h.profit), pt.set("bests", T)),
+            (S.mode = "over"),
+            V.over(h, S.best, H, { best: T[h.cause.id], record: Q });
+        }
+        G.update(g, {
+          rain: h.is("rain") && S.mode === "play" ? 1 : 0,
+          intensity: F((h.k[0].alive + h.k[1].alive) / 130, 0, 1),
+          tension: F((Math.abs(h.lead) - 0.25) / 0.6, 0, 1),
+          day: F(h.clock / ut.TUNE.DAY, 0, 1),
+          paused: S.paused || h.phase === "dawn",
+          over: h.phase === "over",
+        });
+      }
+    }
+    function $(g, h, k) {
+      if(S.mode==="title"||S.paused)return;
+      w &&
+        S.mode === "play" &&
+        S.sim.phase === "war" &&
+        Z.w < Z.h * 0.8 &&
+        ((Z.cam.tx = 0), (Z.cam.tz = 6)),
+        M(g),
+        Z.frame(S.sim, S.paused || S.sim.phase === "dawn" ? 1 : p.alpha, S.paused ? 0 : g),
+        V.damage(S.sim,Z,S.sim.phase==='dawn'?1:p.alpha),
+        S.frames.push(h),
+        S.frames.length > 600 && S.frames.shift(),
+        r.frame(h, k);
+    }
+    G.prepare && setTimeout(G.prepare, 300),
+      (S.start = R),
+      (S.next = v),
+      (S.process=c),
+      E(),
+      Octant.frames($, { stopped: () => S.lost, idle: () => document.hidden });
+  })((globalThis.WG = globalThis.WG || {}));;

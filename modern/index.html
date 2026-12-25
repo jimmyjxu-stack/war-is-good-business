@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<title>War Is Good Business • Modern Warfare</title>
+<link rel="icon" href="data:image/svg+xml;base64,FAVICON">
+<style>/*STYLES*/</style>
+</head>
+<body class="title">
+<canvas id="c" aria-label="3D battlefield. Drag to pan, wheel to zoom and right-drag to rotate."></canvas>
+<div id="floats" aria-hidden="true"></div>
+<div id="hud">
+<div id="durability" aria-hidden="true"></div>
+<div id="fieldBounds" aria-hidden="true"></div>
+<div id="field">
+<div id="control"><button title="Pause (P)" id="bPause" data-icon="pause"></button><button title="Audio (M)" id="bMute"></button><button title="Graphics quality (G)" id="bGfx"></button></div>
+<button id="track" aria-label="Center on battlefield" title="Overview (H)">
+ <div class="match">
+  <div class="side east"><i data-icon="sunrise"></i><div><strong>Eastern <em>Coalition</em></strong><div class="stats"><span id="gate0"></span><span id="mood0"></span></div></div><b id="men0"></b></div>
+  <div class="side west"><i data-icon="compass"></i><div><strong>Western <em>Alliance</em></strong><div class="stats"><span id="gate1"></span><span id="mood1"></span></div></div><b id="men1"></b></div>
+ </div>
+ <div id="line"><div id="terr"></div><i id="pivot"></i><div id="cursor"></div><span class="ram" id="ram0"></span><span class="ram" id="ram1"></span></div>
+ <div id="time"><b id="dayn"></b><span id="clock"></span><i id="dayp"></i></div>
+</button>
+<div id="notices"><div id="cond" hidden></div><div id="pact" hidden></div></div>
+<div id="viewTools"><button title="Toggle depot (V)" id="depotToggle" data-icon="box"></button><button title="Full map (H)" id="homeView" data-icon="full"></button><button title="Focus on front (Space)" id="frontView" data-icon="target"></button><button title="Zoom in" id="closer" data-icon="plus"></button><button title="Zoom out" id="farther" data-icon="minus"></button></div>
+<section id="letter" hidden aria-live="polite">
+ <div class="signal"><i data-icon="radio"></i><b id="lfrom"></b><span id="countdown"></span></div>
+ <p id="ltext"></p><p id="lhint"></p>
+ <div class="answers"><button id="la"><kbd>5</kbd><span></span></button><button id="lb"><kbd>6</kbd><span></span></button></div>
+ <div class="bar"><i id="lt"></i></div>
+</section>
+<div id="newsArea" aria-live="polite"><i data-icon="radio"></i><span id="news"></span></div>
+</div>
+<section id="market" aria-label="Supply depot">
+ <div id="purse">
+  <button id="badge" aria-label="Field manual" title="Field manual (?)"></button>
+  <div><small>Available</small><b id="gold"></b></div><div class="income"><small>Profit</small><b id="profit"></b></div>
+  <button id="learn" data-icon="help" title="Field manual (?)"></button>
+ </div>
+ <div id="inventoryLine"><strong>Supply depot</strong><span id="best"></span></div>
+ <div class="depotTop"><span id="trucks"></span><b id="wagons"></b><span id="guide"></span></div>
+ <div id="goods"></div>
+ <div class="ops">
+  <button id="forge"><kbd>F</kbd><i data-icon="route"></i><span>Fake recall</span><b id="orders"></b></button>
+  <div class="brickTitle"><span>Brick hardware</span><i id="brickStatus"></i></div>
+  <div class="split"><button id="z0" class="east"><kbd>Z</kbd><i>East</i><b></b></button><button id="z1" class="west"><kbd>X</kbd><i>West</i><b></b></button></div>
+ </div>
+</section>
+</div>
+<div id="hint" hidden></div>
+<div id="screen"><div class="loading">Initializing battlefield…</div></div>
+<dialog id="manual"></dialog>
+<noscript>Enable JavaScript to play.</noscript>
+<script>/*BUNDLE*/</script>
+</body></html>

@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.woff2 binary
+*.bin binary
+*.wav binary
+*.glb binary
+*.jpg binary
+*.webp binary
+docs/index.html binary linguist-generated=true
+modern/fonts/*-OFL.txt -text
