@@ -2,7 +2,7 @@
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
-[Get the playable HTML](docs/index.html) · [Controls](#controls) · [Build and test](#build-and-test) · [Combat changes](Realism-Audit.md)
+[Play in your browser](https://jimmyjxu-stack.github.io/war-is-good-business/) · [Watch the 58-second guide](https://jimmyjxu-stack.github.io/war-is-good-business/preview.mp4?v=2) · [Get the playable HTML](docs/index.html) · [Controls](#controls) · [Build and test](#build-and-test) · [Combat changes](Realism-Audit.md)
 
 ![A convoy leaving the central depot as two armies fight across the desert](media/gameplay.jpg)
 
