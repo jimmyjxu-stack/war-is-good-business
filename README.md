@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 1.6.1
+# War Is Good Business · Modern Warfare 1.6.2
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,10 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 1.6.2
+
+Returning and repaired trucks no longer count as campaign exits. Play stats follow the same campaign through the shop and into the next day. Active battle time excludes pauses, hidden tabs, the field manual and time in the shop.
 
 ## Changes in 1.6.0
 
@@ -24,7 +28,7 @@ Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration ena
 
 ## Optional play stats
 
-On the [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/), **Share play stats** is on by default in version 1.6.1. This helps measure how far campaigns get and which upgrades players choose. The game counts a visible page load when it opens. Uncheck the box on the title screen to stop further reports, including page loads on later visits. The game remembers your choice in local storage when available and honors earlier opt-outs. Offline copies, previews, automated runs, and browsers signaling Global Privacy Control or Do Not Track send no stats. To opt out before the first load, use the [no-analytics link](https://jimmyjxu-stack.github.io/war-is-good-business/?noanalytics).
+On the [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/), **Share play stats** has been on by default since version 1.6.1. This helps measure how far campaigns get and which upgrades players choose. The game counts a visible page load when it opens. Uncheck the box on the title screen to stop further reports, including page loads on later visits. The game remembers your choice in local storage when available and honors earlier opt-outs. Offline copies, previews, ordinary automated runs, and browsers signaling Global Privacy Control or Do Not Track send no stats. To opt out before the first load, use the [no-analytics link](https://jimmyjxu-stack.github.io/war-is-good-business/?noanalytics).
 
 **Count return visits** is off by default, including for players who shared stats in older versions. Normally a fresh random ID groups events within a single campaign. Each page view has a separate random ID. Turning on return counting lets future campaigns share a random browser ID for 30 days. Turning off either box clears that browser ID and stops further reporting for any linked campaign. This does not delete events already sent. If local storage is unavailable, preferences can reset on reload.
 
@@ -38,13 +42,18 @@ Play stats go to PostHog Cloud in the US. Reports include event times and the ga
 | `wgb_start` | A campaign started. Count distinct `run_id` values for plays. |
 | `wgb_dispatch`, `wgb_delivery`, `wgb_upgrade` | First truck sent, first delivery and first upgrade in a campaign. |
 | `wgb_purchase` | Each completed in-game upgrade, defense installation, ammunition refill or executed operation. Group by `category` and `item`. The first upgrade also triggers the milestone above. |
-| `wgb_dawn`, `wgb_day` | A day survived and a new day started after the shop. Day 1 starts with `wgb_start`. |
+| `wgb_progress` | One checkpoint at 15, 30 and 45 seconds of each battle day. Use `day` and `checkpoint_seconds` together. |
+| `wgb_dawn`, `wgb_day` | The shop opened after surviving a day, then the next day started. Count `wgb_day` with `day = 2` for Day 2 starts. |
+| `wgb_pause`, `wgb_resume` | A battle paused or resumed. A pause records its reason, including backgrounding the tab or opening the field manual. |
+| `wgb_hidden`, `wgb_pagehide` | The page was hidden while already paused or shopping, or the browser signaled a page departure. A departure can be a close, reload or navigation. A cached page (`persisted = true`) may return. Neither event means a confirmed retirement. |
 | `wgb_recall`, `wgb_shutdown`, `wgb_reduced` | First recall, hardware shutdown and automatic graphics reduction in a campaign. |
 | `wgb_hq`, `wgb_broke`, `wgb_retire` | An HQ fell, the player ran out of credit or the player ended the campaign from Pause. End events include `end_reason` and `days_survived`. A closed tab may have no end event. |
 
-For return counts, filter campaign starts to `linked = true` and count distinct browser IDs. One person can play on several devices and several people can share a browser. A count of all distinct IDs mixes page views, campaigns and opted-in browsers. Filter by `build` to compare releases. Exclude test build `0.0.0`.
+Starting with 1.6.2, `active_seconds` is cumulative real time in a visible, unpaused battle, including time when the player is watching. `game_seconds` is cumulative simulation time and may advance more slowly on a busy device. Use the maximum per `run_id`, never the sum of event values. For campaigns without an ending, the last recorded duration is a lower bound. Browsers can close without sending a final event. Earlier builds can report false retirements on truck returns and miss later events. Exclude those builds when measuring time to quit or Day 2 progression.
 
-Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For testing on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL.
+For return counts, filter campaign starts to `linked = true` and count distinct browser IDs. One person can play on several devices and several people can share a browser. A count of all distinct IDs mixes page views, campaigns and opted-in browsers. Filter by `build` to compare releases. Exclude test build `0.0.0` and any event with `is_test = true`.
+
+Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For silent checks on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL. To verify ingestion intentionally, load the game in a fresh tab with the exact fragment `#stats-test`. This allows automated verification on the published host and tags every event with `is_test = true`. It never links test campaigns to returning players. Opt-outs and browser privacy signals still apply.
 
 ## Run your first convoy
 

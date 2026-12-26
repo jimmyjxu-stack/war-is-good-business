@@ -1,11 +1,12 @@
-// Only the published game can submit stats. Previews, tests and downloads stay silent.
+// Only the published game can submit stats. Explicit live checks are tagged separately.
 ((game) => {
   'use strict';
   const config = /*PLAY_STATS*/null;
+  const isTest = location.hash === '#stats-test';
   const enabledHere = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&
     /^\/war-is-good-business\/(index\.html)?$/.test(location.pathname) &&
-    !navigator.webdriver && !navigator.globalPrivacyControl &&
+    (!navigator.webdriver || isTest) && !navigator.globalPrivacyControl &&
     ![navigator.doNotTrack, navigator.msDoNotTrack, globalThis.doNotTrack].some(v => v === '1' || v === 'yes' || v === 1) &&
     !['seed','war','noanalytics'].some(k => new URLSearchParams(location.search).has(k)) &&
     typeof globalThis.crypto?.randomUUID === 'function';
@@ -15,7 +16,7 @@
   const signals = new Map([
     ['dispatch','dispatch'], ['sale','delivery'], ['day','day'], ['dawn','dawn'],
     ['buy','upgrade'], ['retreat','recall'], ['brick','shutdown'],
-    ['fall','hq'], ['broke','broke'], ['home','retire'], ['reduced','reduced']
+    ['fall','hq'], ['broke','broke'], ['reduced','reduced']
   ]);
   const endings = new Map([['hq','hq_fell'], ['broke','credit_exhausted'], ['retire','retired']]);
   const pending = new Map();
@@ -86,7 +87,7 @@
     const body = JSON.stringify({created_at:timestamp, batch:[{
       event:'wgb_' + kind, uuid, distinct_id:id, timestamp,
       options:{process_person_profile:false},
-      properties:{build,...properties,$geoip_disable:true,$ip:null}
+      properties:{build,is_test:isTest,...properties,$geoip_disable:true,$ip:null}
     }]});
     const request = new AbortController();
     pending.set(request, properties.linked === true);
@@ -135,14 +136,27 @@
     pageview();
   }
 
+  // The simulation clock can run slowly on a busy device. Track foreground
+  // battle time separately, stopping the monotonic timer during pauses and shops.
+  function elapsed(now) {
+    return campaign.activeMs + (campaign.since === null ? 0 : now - campaign.since);
+  }
+  function freeze() {
+    campaign.activeMs = elapsed(performance.now());
+    campaign.since = null;
+  }
+  const repeating = new Set(['purchase','progress','pause','resume','hidden','pagehide']);
   function write(kind, day, extra = {}) {
-    if (kind !== 'purchase') {
+    if (!repeating.has(kind)) {
       const key = kind === 'day' || kind === 'dawn' ? kind + day : kind;
       if (campaign.sent.has(key)) return;
       campaign.sent.add(key);
     }
     const {id,run_id,device,linked} = campaign;
-    const properties = {run_id,day,device,linked,...extra};
+    const properties = {run_id,day,device,linked,
+      active_seconds:kind === 'start' ? 0 : Math.round(elapsed(performance.now())) / 1000,
+      game_seconds:Math.round(((day - 1) * game.TUNE.DAY + campaign.clock) * 1000) / 1000,
+      ...extra};
     if (kind === 'dawn') properties.days_survived = day;
     if (endings.has(kind)) {
       properties.end_reason = endings.get(kind);
@@ -160,14 +174,62 @@
     start() {
       if (!allowed) return;
       try {
-        const run_id = crypto.randomUUID(), visitor = remember ? browserID() : null;
+        const run_id = crypto.randomUUID(), visitor = remember && !isTest ? browserID() : null;
         campaign = {sent:new Set(), run_id, id:visitor || run_id, linked:!!visitor,
+          day:1, clock:0, next:15, activeMs:0, since:performance.now(),
           device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
         write('start', 1);
       } catch { campaign = null; }
     },
+    progress(day, clock) {
+      if (!campaign || campaign.since === null || day !== campaign.day) return;
+      campaign.clock = clock;
+      // The final step lands at exactly DAY. Sample it before handling dawn.
+      if (clock + 1e-7 >= campaign.next) {
+        write('progress', day, {checkpoint_seconds:campaign.next});
+        campaign.next += 15;
+      }
+    },
+    pause(reason) {
+      if (!campaign || campaign.since === null) return;
+      freeze();
+      const source = ['hidden','manual','pagehide','context_lost'].includes(reason) ? reason : 'player';
+      write('pause', campaign.day, {reason:source});
+    },
+    resume() {
+      if (!campaign || campaign.since !== null || document.hidden || campaign.inShop) return;
+      campaign.since = performance.now();
+      write('resume', campaign.day);
+    },
+    hidden() {
+      if (campaign) write('hidden', campaign.day);
+    },
+    pagehide(persisted) {
+      if (!campaign) return;
+      freeze();
+      write('pagehide', campaign.day, {persisted:!!persisted});
+      // A cached page can be restored with its paused campaign intact.
+      if (!persisted) campaign = null;
+    },
+    // Only the confirmed pause-menu action may retire a run. A truck also
+    // emits "home" on return or repair and must never terminate analytics.
+    retire() {
+      if (campaign) write('retire', campaign.day);
+    },
     event(type, day, info = {}) {
       if (!campaign || !Number.isInteger(day) || day < 1) return;
+      // A purchased operation can execute before the new day's "day" event.
+      if (day > campaign.day) {
+        campaign.day = day;
+        campaign.clock = 0;
+        campaign.next = 15;
+        campaign.inShop = false;
+        campaign.since = performance.now();
+      }
+      if (type === 'dawn' && !campaign.inShop) {
+        freeze();
+        campaign.inShop = true;
+      }
       if (type === 'buy' && game.UPGRADES.some(item => item.id === info.id)) {
         write('purchase', day, {category:'upgrade',item:info.id});
       } else if (type === 'baseSale' && game.DEFENSES.some(item => item.id === info.kind)) {

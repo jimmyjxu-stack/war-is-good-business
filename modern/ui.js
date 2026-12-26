@@ -73,7 +73,7 @@
  function help(){
   if(manual.open)return manual.close();
   const game=U.game,g=game.sim;
-  was=game.mode==='play'&&!game.paused&&g.phase==='war';if(was)UI.act.pause();
+  was=game.mode==='play'&&!game.paused&&g.phase==='war';if(was)UI.act.pause('manual');
   manual.innerHTML='<button id="exitHelp" class="x" aria-label="Close manual">'+icon('close')+'</button>'+top('Modern warfare')+
   '<h2>Field manual</h2><p>Sell to both armies for as many days as possible. Each day lasts 45 seconds. Prices use millions (M), billions (B) and trillions (T). The leader pays more. Supply its opponent before either headquarters falls. Your score is total profit.</p>'+
   '<div class="manualgrid"><div><h3>Dispatch</h3><p>Pay the cargo cost up front. Each button shows your profit on delivery.'+(touch?'':' The bid appears below it.')+' A gold border marks a premium order. Repeated sales lower demand. Returning trucks become available when parked. A truck lost to crossfire takes five seconds to replace. Undelivered cargo is lost.</p>'+
@@ -94,13 +94,13 @@
   Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
   (U.stats.available?'<h3>Play stats</h3>'+
-   '<p>To help tune difficulty, the game shares page loads and play stats with PostHog in the US by default. Stats include the game version, control type, campaign starts, first dispatches and deliveries, purchases, upgrades, days reached and how campaigns end. Each campaign gets a new random ID. There are no session recordings. PostHog receives routine connection details such as your IP address when a request arrives.</p>'+
+   '<p>To help tune difficulty, the game shares page loads and play stats with PostHog in the US by default. Stats include the game version, control type, campaign starts, first dispatches and deliveries, purchases, upgrades, active battle time, pauses, days reached and how campaigns end. The game also reports when you hide or leave the page. Each campaign gets a new random ID. There are no session recordings. PostHog receives routine connection details such as your IP address when a request arrives.</p>'+
    '<p>By default, the game saves no tracking ID on your device. Turn on <b>Count return visits</b> on the title screen to link future campaigns with a random browser ID for 30 days. Turn it off to clear that ID. Turn off <b>Share play stats</b> to stop future reports and clear the ID. These controls do not erase reports already sent.</p>':'')+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;
  }
- manual.onclose=()=>{if(was&&U.game.paused)UI.act.pause();was=false};
+ manual.onclose=()=>{if(was&&U.game.paused&&!document.hidden)UI.act.pause();was=false};
  const UI=U.UI={
   ticker:new U.Ticker(o=>{el('newsArea').className=o?'show '+o.kind:'';if(o)text('news',o.text)}),
   news(...a){this.ticker.say(...a)},help,
@@ -351,8 +351,8 @@
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },
   pause(g){
-    this.show('<div class="page pause">'+top('Day '+pad(g.day))+'<h2>Paused</h2><p><b>'+g.cause.name+'</b> · '+g.cause.text+'</p><div class="nums">'+small('Cash',cash(g.purse))+small('Profit',cash(g.profit))+small('Delivered',g.stats.sold)+'</div><div class="actions">'+button('pause','Resume','P')+button('help','Field manual','?','secondary')+'</div>'+this.utility()+'<button data-a="home" class="quiet" id="retire">End campaign</button></div>');
-    const retire=el('retire');retire.removeAttribute('data-a');retire.onclick=e=>{if(retire.dataset.a)return;e.stopPropagation();retire.textContent='Confirm end and return to title';retire.dataset.a='home'}
+    this.show('<div class="page pause">'+top('Day '+pad(g.day))+'<h2>Paused</h2><p><b>'+g.cause.name+'</b> · '+g.cause.text+'</p><div class="nums">'+small('Cash',cash(g.purse))+small('Profit',cash(g.profit))+small('Delivered',g.stats.sold)+'</div><div class="actions">'+button('pause','Resume','P')+button('help','Field manual','?','secondary')+'</div>'+this.utility()+'<button class="quiet" id="retire">End campaign</button></div>');
+    const retire=el('retire');retire.onclick=e=>{if(retire.dataset.a)return;e.stopPropagation();retire.textContent='Confirm end and return to title';retire.dataset.a='retire'}
   },
   cycle(n){
    const g=U.game.sim,list=g.defenseStock(),i=list.findIndex(d=>d.id===this.system);

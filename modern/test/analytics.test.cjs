@@ -10,8 +10,8 @@ function client({href=gameURL,navigator={},touch=false,storage=new Map(),configu
   const events=[], listeners={}, controls={shareStats:{},returnStats:{}};
   let now=1700000000000;
   const mock={
-    location:new URL(href), navigator, crypto, Date:class extends Date{static now(){return now}},
-    WG:{UPGRADES:[{id:'axle'},{id:'orders'}],DEFENSES:[{id:'dome'}]},
+    location:new URL(href), navigator, crypto, performance:{now:()=>now}, Date:class extends Date{static now(){return now}},
+    WG:{TUNE:{DAY:45},UPGRADES:[{id:'axle'},{id:'orders'}],DEFENSES:[{id:'dome'}]},
     matchMedia:()=>({matches:touch}), AbortController, URLSearchParams, setTimeout, clearTimeout,
     document:{hidden,getElementById:id=>controls[id]},addEventListener:(name,fn)=>listeners[name]=fn,
     Octant:{store:()=>({
@@ -38,7 +38,7 @@ test('Default visible load and campaigns have separate IDs and write no tracking
   assert(stats.allowed && !stats.remember);
   assert.equal(events.length,0);
   visible();visible();
-  stats.start();stats.event('dispatch',1);stats.event('home',1);stats.start();
+  stats.start();stats.event('dispatch',1);stats.retire();stats.start();
   assert.deepEqual(names(events),['pageview','start','dispatch','retire','start']);
   assert.equal(storage.size,0);
   assert.notEqual(events[0].distinct_id,events[1].distinct_id);
@@ -47,8 +47,8 @@ test('Default visible load and campaigns have separate IDs and write no tracking
   assert.equal(events[1].properties.run_id,events[1].distinct_id);
   assert.equal(events[1].properties.linked,false);
   assert.equal(events[1].properties.device,'touch');
-  assert.deepEqual(Object.keys(events[0].properties).sort(),['$geoip_disable','$ip','build']);
-  assert.deepEqual(Object.keys(events[1].properties).sort(),['$geoip_disable','$ip','build','day','device','linked','run_id']);
+  assert.deepEqual(Object.keys(events[0].properties).sort(),['$geoip_disable','$ip','build','is_test']);
+  assert.deepEqual(Object.keys(events[1].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','run_id']);
   for(const {url,opts,wire,properties} of events){
     assert.equal(url,'https://us.i.posthog.com/i/v1/analytics/events');
     assert.equal(opts.headers.Authorization,'Bearer '+token);
@@ -121,13 +121,13 @@ test('Milestones are deduplicated per run or day. Only confirmed, allowlisted re
   assert.equal(events.at(-1).properties.side,'west');
   assert.equal(events.at(-1).properties.end_reason,'hq_fell');
   assert.equal(events.at(-1).properties.days_survived,0);
-  stats.start();stats.event('home',2);
+  stats.start();stats.event('day',2);stats.retire();
   assert.equal(events.at(-1).properties.end_reason,'retired');
 });
 
 test('Return IDs require a separate opt-in, rotate, and clear when either preference is revoked',()=>{
   const {stats,events,advance,storage,elsewhere,controls}=client();
-  stats.setRemember(true);stats.start();stats.event('fall',1);stats.start();stats.event('home',1);
+  stats.setRemember(true);stats.start();stats.event('fall',1);stats.start();stats.retire();
   assert.equal(events[1].distinct_id,events[3].distinct_id);
   assert.equal(events[1].properties.linked,true);
   assert.notEqual(events[1].properties.run_id,events[3].properties.run_id);
@@ -176,10 +176,102 @@ test('Retries keep the same deduplication key and stop on opt-out or permanent f
 
 test('Withdrawing return counting cancels even a pending retry for a finished linked run',async()=>{
   const {stats,events}=client({offline:true});
-  stats.setRemember(true);stats.start();stats.event('home',1);
+  stats.setRemember(true);stats.start();stats.retire();
   stats.setRemember(false);stats.start();
   await new Promise(resolve=>setTimeout(resolve,850));
   assert.equal(events.filter(e=>e.properties.linked).length,2);
   assert.equal(events.filter(e=>e.properties.linked===false).length,2);
   assert.equal(events.filter(e=>e.event==='wgb_pageview').length,2);
+});
+
+test('A real truck returns before the shop. The same campaign tracks Day 2 and only a deliberate exit retires it',()=>{
+  for (const file of ['engine','sim','tech','traffic','roster']) require('../'+file+'.js');
+  const {stats,events,advance}=client();
+  const sim=new WG.Sim(86);
+  const drain=()=>{
+    for (const e of sim.drain()) {
+      if (e.type==='home') returns++;
+      stats.event(e.type,sim.day,e);
+    }
+  };
+  let returns=0;
+  stats.start();
+  assert(sim.send(0,0));
+  for (let i=0;i<900;i++) {
+    advance(50);
+    sim.step(WG.TUNE.STEP);
+    stats.progress(sim.day,sim.clock);
+    drain();
+  }
+  assert(returns>0);
+  assert.equal(sim.phase,'dawn');
+  assert.deepEqual(names(events),['pageview','start','dispatch','delivery','progress','progress','progress','dawn']);
+  assert.deepEqual(events.filter(e=>e.event==='wgb_progress').map(e=>e.properties.checkpoint_seconds),[15,30,45]);
+  assert.equal(events.at(-1).properties.active_seconds,45);
+  advance(8000); // The shop is not combat time.
+  sim.nextDay();drain();
+  assert.equal(events.at(-1).event,'wgb_day');
+  assert.equal(events.at(-1).properties.day,2);
+  assert.equal(events.at(-1).properties.active_seconds,45);
+  advance(16000);stats.progress(2,15);stats.event('home',2);
+  assert.equal(events.at(-1).properties.game_seconds,60);
+  assert.equal(events.at(-1).properties.checkpoint_seconds,15);
+  stats.pause();advance(2200);stats.retire();stats.retire();stats.event('day',3);
+  assert.equal(events.at(-1).properties.active_seconds,61);
+  assert.equal(events.at(-1).properties.days_survived,1);
+  assert.equal(names(events).filter(n=>n==='retire').length,1);
+  assert.equal(new Set(events.slice(1).map(e=>e.properties.run_id)).size,1);
+});
+
+test('Repeated pauses, page visibility and restored pages freeze elapsed time without false quits',()=>{
+  const {stats,advance,events}=client();
+  stats.start();
+  advance(19300);stats.progress(1,15);stats.progress(1,15);
+  stats.pause('hidden');stats.pause('hidden');
+  advance(10000);stats.pagehide(true);advance(3500);
+  stats.resume();stats.resume();
+  advance(1000);stats.pause('manual');advance(5000);stats.resume();
+  advance(500);stats.pause('player');stats.hidden();stats.pagehide(false);
+  stats.retire();stats.resume();stats.progress(1,30);
+  assert.deepEqual(names(events),['pageview','start','progress','pause','pagehide','resume','pause','resume','pause','hidden','pagehide']);
+  assert.deepEqual(events.slice(1).map(e=>e.properties.active_seconds),[0,19.3,19.3,19.3,19.3,20.3,20.3,20.8,20.8,20.8]);
+  assert.equal(events[3].properties.reason,'hidden');
+  assert.equal(events[4].properties.persisted,true);
+  assert.equal(events.at(-1).properties.persisted,false);
+  assert.equal(events.at(-1).properties.game_seconds,15);
+  assert(!events.at(-1).properties.end_reason);
+  stats.start();assert.equal(events.at(-1).properties.active_seconds,0);
+});
+
+test('Live verification is explicitly marked and never links test traffic to returning players',()=>{
+  const href=gameURL+'#stats-test';
+  const {stats,events}=client({href,navigator:{webdriver:true},storage:new Map([['remember',true]])});
+  stats.start();stats.progress(1,15);stats.pause();stats.retire();
+  assert.deepEqual(names(events),['pageview','start','progress','pause','retire']);
+  assert(events.every(e=>e.properties.is_test===true&&!e.properties.linked));
+  assert.equal(client().events[0].properties.is_test,false);
+  for(const variant of [{navigator:{doNotTrack:'1'}},{navigator:{globalPrivacyControl:true}},
+    {href:gameURL+'?noanalytics#stats-test'},{storage:new Map([['enabled',false]])}]) {
+    const c=client({href,...variant});
+    c.stats.start();c.stats.progress(1,15);c.stats.pause();c.stats.pagehide(false);
+    assert.equal(c.events.length,0);
+  }
+});
+
+test('Opting out also stops all lifecycle and progress events',()=>{
+  const {stats,events}=client();
+  stats.start();stats.setAllowed(false);stats.progress(1,15);
+  stats.pause();stats.hidden();stats.resume();stats.pagehide(false);stats.retire();
+  assert.deepEqual(names(events),['pageview','start']);
+});
+
+test('Operations executed before the day event use the new day clock and exclude the shop',()=>{
+  const {stats,advance,events}=client();
+  stats.start();
+  for (const clock of [15,30,45]) { advance(15000);stats.progress(1,clock); }
+  stats.event('dawn',1);advance(8000);
+  stats.event('operation',2,{kind:'emp'});
+  stats.event('day',2);stats.event('home',2);
+  assert.deepEqual(events.slice(-2).map(e=>[e.event,e.properties.game_seconds,e.properties.active_seconds]),
+    [['wgb_purchase',45,45],['wgb_day',45,45]]);
 });

@@ -89,11 +89,17 @@
       (S.mode = "title"), (S.sim = a()), Z.reset();
       document.body.className="title";S.paused=false;V.title(S.best);t();
     }
-    function D() {
+    function D(reason) {
       m.clear();
-      S.mode !== "play" ||
-        S.sim.phase !== "war" ||
-        ((S.paused = !S.paused), G.play("click"), S.paused ? V.pause(S.sim) : V.hide(), t());
+      if (S.mode !== "play" || S.sim.phase !== "war" || S.lost || (S.paused && document.hidden)) return;
+      // Flush any dispatch that landed between the last frame and Pause.
+      if (!S.paused) for (const event of S.sim.drain()) c(event);
+      S.paused = !S.paused;
+      if (S.paused) ut.stats.pause(reason);
+      else ut.stats.resume();
+      G.play("click");
+      S.paused ? V.pause(S.sim) : V.hide();
+      t();
     }
     function v() {
       if (S.sim.phase !== "dawn") return;
@@ -103,6 +109,8 @@
       V.hide();
       V.ticker.clear();
       S.sim.nextDay();
+      // Record Day 2+ immediately, even if the tab is hidden before the next frame.
+      for (const event of S.sim.drain()) c(event);
     }
     const N = (V.act = {
       send(g, h) {
@@ -112,7 +120,12 @@
       overview:n,
       focus(){Z.cam.tx=S.sim.front;Z.cam.tz=-2;Z.cam.tdist=48;w=false;},
       help(){V.help()},
-      home(){ut.stats.event("home", S.sim.day);m.clear();E();},
+      home(){m.clear();E();},
+      retire(){
+        if (S.mode !== "play" || !S.paused || S.sim.phase !== "war") return;
+        ut.stats.retire();
+        N.home();
+      },
       fullscreen(){V.fullscreen()},
       forge() {
         S.mode === "play" && !S.paused && (S.sim.forge(), (V.t = 0));
@@ -493,9 +506,17 @@
     }),
       addEventListener("resize", () => Z.resize()),
       document.addEventListener("visibilitychange", () => {
-        document.hidden && S.mode === "play" && !S.paused && D();
+        if (!document.hidden || S.mode !== "play") return;
+        if (!S.paused && S.sim.phase === "war") D("hidden");
+        else ut.stats.hidden();
+      }),
+      addEventListener("pagehide", (event) => {
+        if (S.mode !== "play") return;
+        if (!S.paused && S.sim.phase === "war") D("pagehide");
+        ut.stats.pagehide(event.persisted);
       }),
       at.addEventListener("webglcontextlost", (g) => {
+        ut.stats.pause("context_lost");
         g.preventDefault(),
           (S.lost = !0),
           V.show(
@@ -518,7 +539,9 @@
         !(
           !S.paused &&
           !p.advance(g, () => {
+            const playing = h.phase === "war";
             h.step(W);
+            if (playing) ut.stats.progress(h.day, h.clock);
             for (const H of h.drain()) c(H);
             return S.sim === h;
           })
