@@ -34,7 +34,9 @@
   '<p>Drag to pan. Zoom with the wheel or pinch. Right-drag or twist with two fingers to rotate.</p></div></div>'+
   '<h3>Supply progression</h3><div class="tableScroll"><table><tr><th>Day</th>'+categories.map(t=>'<th>'+t+'</th>').join('')+'</tr>'+
   Array.from({length:10},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
-  '</table></div><button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
+  '</table></div>'+
+  (U.stats.available?'<h3>Optional play stats</h3><p>Turn on Share play stats on the title screen to help tune difficulty. The game sends campaign starts, milestones, endings, game version and touch or desktop controls to PostHog. A random browser ID lasts 30 days. A separate random ID groups each campaign. Session replay is off. PostHog retention settings govern stored events. Turn sharing off on the title screen to stop sending stats and clear the browser ID.</p>':'')+
+  '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;
  }
@@ -201,7 +203,13 @@
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
     '<div class="actions">'+button('start','Start campaign','Enter')+button('help','Field manual','?','secondary')+'</div>'+
+    (U.stats.available?'<label class="shareStats"><input type="checkbox" id="shareStats"><span>Share play stats<small>Help tune difficulty with milestones and a random 30-day browser ID.</small></span></label>':'')+
     (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+'</div>':'')+'</div>');
+    const share=el('shareStats');
+    if(share){
+      share.checked=U.stats.allowed;
+      share.onchange=()=>U.stats.setAllowed(share.checked);
+    }
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },
   pause(g){

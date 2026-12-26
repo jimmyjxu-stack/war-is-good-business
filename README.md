@@ -14,6 +14,16 @@ Open [docs/index.html](docs/index.html) on GitHub and select **Download raw file
 
 Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration enabled. The HTML contains the graphics, sounds and fonts. No server or network access is needed. The title screen starts audio on the first interaction. A browser with persistent local storage saves the best profit, tips and preferences. Leaving a running battle pauses it. Closing the page ends the current run.
 
+## Optional play stats
+
+On the hosted game, **Share play stats** is off by default. Turn it on at the title screen to help improve the first delivery, campaign difficulty and performance. Sharing starts with your next campaign. Turn it off there to stop reporting and remove the local browser ID. Offline copies, automated tests and browsers signaling Global Privacy Control or Do Not Track do not send play stats.
+
+When enabled, the game sends PostHog Cloud a random browser ID that rotates after 30 days, a new random ID for each campaign, the release version, touch or desktop input, game day and reached milestones. These include the first dispatch and delivery, day and shop transitions, first upgrade, first recall and shutdown, automatic graphics reductions and how a run ended. Each event has a timestamp. The 30-day browser ID rotation is independent of PostHog’s event retention. Session replay, automatic page and click tracking and person profiles are disabled. The game never includes names, scores or page URLs in these events. Network providers can still process routine connection metadata.
+
+The public game can submit milestones without access to the private report. Participating browser counts are estimates. A shared browser can represent several people and a single person can use multiple browsers. An unfinished campaign with no milestone for 30 minutes is an estimated stop and may resume.
+
+The public build uses the PostHog Capture API. Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` to disable reporting. Access to dashboards and reports requires a separate signed-in connection.
+
 ## Run your first convoy
 
 Start with **Enter**. Send rations to both armies with **1** and **7**, then use **2** or **8** to equip the weaker side. A dispatch spends the cost immediately and locks the bid until delivery. Each buyer button shows the net profit and the bid. Gold borders mark time-limited premium orders. Rapid repeat sales saturate demand. A truck is available again after it parks.

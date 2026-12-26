@@ -34,6 +34,7 @@
       r = Octant.slowWatch(() => {
         if (Z.tier > 1 || gt.has("gfx")) return !1;
         Z.setTier(Z.tier + 1), t();
+        ut.stats.event("reduced", S.sim.day);
       });
     G.setMuted(j);
     // Tier 0 is High on both touch and desktop. Only a manual change is saved.
@@ -80,6 +81,7 @@
           "big",
           8,
         );
+      ut.stats.start();
     }
     function E() {
       (S.mode = "title"), (S.sim = a()), Z.reset();
@@ -101,7 +103,7 @@
       overview:n,
       focus(){Z.cam.tx=S.sim.front;Z.cam.tz=-2;Z.cam.tdist=48;w=false;},
       help(){V.help()},
-      home(){m.clear();E();},
+      home(){ut.stats.event("home", S.sim.day);m.clear();E();},
       fullscreen(){V.fullscreen()},
       forge() {
         S.mode === "play" && !S.paused && (S.sim.forge(), (V.t = 0));
@@ -144,7 +146,10 @@
         T = (X, Q = 1) => {
           k && G.play(X, { pan: H, gain: Q });
         };
-      if(k)G.event(g,h);
+      if(k){
+        G.event(g,h);
+        ut.stats.event(g.type,h.day);
+      }
       switch ((Z.event(g), g.type)) {
         case 'unitdown':{
           const title={jet:'Jet',gunship:'Attack helicopter',medevac:'Medevac',airlift:'Airlift',medic:'Field medic',rover:'Rover',launcher:'Launcher',ciws:'CIWS'};
@@ -337,6 +342,7 @@
     }
     addEventListener("keydown", (g) => {
       if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
+      if (g.target.id === 'shareStats' && g.key === ' ') return;
       if(_t("manual").open){
         if(!g.repeat && (g.key==='/' || g.key==='?')) _t("manual").close();
         return;
