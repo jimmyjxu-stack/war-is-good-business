@@ -44,6 +44,8 @@ Check the front line and HQ readouts before chasing a high bid. Troops, reserves
 
 Drag to pan, scroll or pinch to zoom, and right-drag or twist with two fingers to rotate. Hover over cargo for the current tier’s benefits. Tap the cargo art on touch screens. Pause to open the manual at any time during a battle.
 
+Graphics start on High, the maximum preset, on desktop and touch devices. Press **G** or tap the graphics button to cycle through High, Medium and Low. The browser remembers your choice. If frame rates stay low, the game can temporarily reduce quality for that session.
+
 ## Equipment and shutdowns
 
 The four slots are logistics, weapons, protection and firepower. Equipment progresses automatically through 33 cargo types in ten days. Day 2 introduces passive exoskeletons. Day 3 introduces mortars. Firepower progresses from mortars through howitzers, M142 HIMARS, drone swarms and air support. CIWS batteries improve over time and need to reload. The campaign continues beyond day 10 with the top equipment available.

@@ -9671,7 +9671,9 @@ ut.chart=t;ut.bindChart=a})(WG);
         if (Z.tier > 1 || gt.has("gfx")) return !1;
         Z.setTier(Z.tier + 1), t();
       });
-    G.setMuted(j), Z.setTier(gt.has("gfx") ? +gt.get("gfx") : pt.get("gfx", matchMedia("(pointer: coarse)").matches ? 1:0));
+    G.setMuted(j);
+    // Tier 0 is High on both touch and desktop. Only a manual change is saved.
+    Z.setTier(gt.has("gfx") ? +gt.get("gfx") : pt.get("gfx", 0));
     const t = () => {
         V.settings(j,Z.q.name,S.paused);
       },

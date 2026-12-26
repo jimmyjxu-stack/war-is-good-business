@@ -8,7 +8,17 @@ p.on('pageerror',e=>{console.log(e.stack?.slice(0,600));err.push(e.message)});p.
 const shot=async n=>p.screenshot({path:'verify/'+id+n+'.jpg',quality:92}),
  press=k=>p.keyboard.press(k),wait=t=>p.waitForTimeout(t), ev=f=>p.evaluate(f), 
  doSim=f=>p.evaluate('(()=>{const {sim:s,process:c,R:r}=WG.game;'+f+';for(const e of s.drain())c(e);WG.UI.t=0})()');
-await p.goto(pathToFileURL(path.resolve(process.argv[2]||'War-Is-Good-Business.html')).href+'?seed=1&gfx=0');
+const gameURL=pathToFileURL(path.resolve(process.argv[2]||'War-Is-Good-Business.html')).href;
+// Check the actual startup preset without pinning it via the capture URL.
+const touch=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+await touch.goto(gameURL);
+assert.equal(await touch.evaluate(()=>WG.game.R.q.name),'High');
+await touch.locator('[data-a=gfx]').tap();
+await touch.reload();
+assert.equal(await touch.evaluate(()=>WG.game.R.q.name),'Medium');
+await touch.close();
+await p.goto(gameURL+'?seed=1');
+assert.equal(await ev(()=>WG.game.R.q.name),'High');
 await wait(650);await press('/');await wait(155);await shot('manual');assert(await ev(()=>manual.open));await press('Escape');await wait(100);await press('Enter');
 await wait(600);assert.equal(await ev(()=>WG.game.mode),'play');
 for(let k of ['1','7'])await press(k);
