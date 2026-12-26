@@ -18,13 +18,13 @@
 <div id="control"><button title="Pause (P)" id="bPause" data-icon="pause"></button><button title="Audio (M)" id="bMute"></button><button title="Graphics quality (G)" id="bGfx"></button></div>
 <button id="track" aria-label="Center on battlefield" title="Overview (H)">
  <div class="match">
-  <div class="side east"><i data-icon="sunrise"></i><div><strong>Eastern <em>Coalition</em></strong><div class="stats"><span id="gate0"></span><span id="mood0"></span></div></div><b id="men0"></b></div>
-  <div class="side west"><i data-icon="compass"></i><div><strong>Western <em>Alliance</em></strong><div class="stats"><span id="gate1"></span><span id="mood1"></span></div></div><b id="men1"></b></div>
+  <div class="side east"><i class="flag" data-icon="eastFlag"></i><div><strong>Eastern <em>Coalition</em></strong><div class="stats"><span id="gate0"></span><span id="mood0"></span></div></div><b id="men0"></b></div>
+  <div class="side west"><i class="flag" data-icon="westFlag"></i><div><strong>Western <em>Alliance</em></strong><div class="stats"><span id="gate1"></span><span id="mood1"></span></div></div><b id="men1"></b></div>
  </div>
  <div id="line"><div id="terr"></div><i id="pivot"></i><div id="cursor"></div><span class="ram" id="ram0"></span><span class="ram" id="ram1"></span></div>
  <div id="time"><b id="dayn"></b><span id="clock"></span><i id="dayp"></i></div>
 </button>
-<div id="notices"><div id="cond" hidden></div><div id="pact" hidden></div></div>
+<div id="notices"><div id="failure" role="status" hidden></div><div id="hazard" hidden></div><div id="cond" hidden></div><div id="pact" hidden></div></div>
 <div id="viewTools"><button title="Toggle depot (V)" id="depotToggle" data-icon="box"></button><button title="Full map (H)" id="homeView" data-icon="full"></button><button title="Focus on front (Space)" id="frontView" data-icon="target"></button><button title="Zoom in" id="closer" data-icon="plus"></button><button title="Zoom out" id="farther" data-icon="minus"></button></div>
 <section id="letter" hidden aria-live="polite">
  <div class="signal"><i data-icon="radio"></i><b id="lfrom"></b><span id="countdown"></span></div>
@@ -44,7 +44,7 @@
  <div class="depotTop"><span id="trucks"></span><b id="wagons"></b><span id="guide"></span></div>
  <div id="goods"></div>
  <div class="ops">
-  <button id="forge"><kbd>F</kbd><i data-icon="route"></i><span>Fake recall</span><b id="orders"></b></button>
+  <button id="forge"><kbd>F</kbd><i data-icon="recall"></i><span>Fake recall</span><b id="orders"></b></button>
   <div class="brickTitle"><span>Brick hardware</span><i id="brickStatus"></i></div>
   <div class="split"><button id="z0" class="east"><kbd>Z</kbd><i>East</i><b></b></button><button id="z1" class="west"><kbd>X</kbd><i>West</i><b></b></button></div>
  </div>

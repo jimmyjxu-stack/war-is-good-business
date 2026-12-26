@@ -74,14 +74,15 @@
       n.yz=spin*n.yz;
     }else if(t==37){
       if(iD.y<.5)p=vec3(0.);
+      else p.z-=iB.y; // Slide a factory load through the open dock door.
     }else if(t==38||t==39){
       // The CIWS barrels are authored at 16 degrees of elevation.
-      vec2 hinge=vec2(2.294,.402);
+      vec2 hinge=pivot.yz;
       p.yz=rot(.281)*(p.yz-hinge);n.yz=rot(.281)*n.yz;
       if(t==39){
         mat2 spin=rot(iB.x);
         p.xy=spin*p.xy;n.xy=spin*n.xy;
-        p.z-=.12*iB.z;
+        p.z-=iB.z;
       }
       p.yz=rot(-iD.y)*p.yz+hinge;n.yz=rot(-iD.y)*n.yz;
     }else if(t==40||t==41||t==48){

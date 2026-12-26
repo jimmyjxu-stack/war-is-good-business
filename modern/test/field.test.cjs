@@ -28,7 +28,7 @@ test('weapon kits follow the purchased tier and reach only the buyer, two once p
  assert.equal(east.atAmmo,1);assert.deepEqual(s.k[0].atKits,[4]);
  assert.equal(s.spawn(0).atAmmo,1);assert.equal(s.spawn(0).atAmmo,0);
  assert.equal(s.item(1,4).name,'Armor-Piercing Rounds');
- assert.equal(WG.hardware.length,33);
+ assert.equal(WG.hardware.filter(item=>item.day<=10).length,33);
 });
 test('both shoulder stances align with the visible muzzle, spend one rocket and return to rifles',()=>{
  for(const side of [0,1]){

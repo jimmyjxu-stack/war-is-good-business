@@ -24,14 +24,20 @@
         { name: "Low", scale: 0.7, dpr: 1, samples: 0, ao: !1, dof: !1, shadow: 1024, parts: 0.45 },
       ],
       pt = [
-        [0, [2.8, 1.75, 1.15], [0.46, 0.46, 0.66], [0.3, 0.22, 0.17], [0.06, 0.04, 0.036]],
-        [0.25, [2.75, 2.5, 2.15], [0.46, 0.6, 0.82], [0.28, 0.25, 0.2], [0.075, 0.056, 0.044]],
-        [0.52, [2.9, 2.4, 1.75], [0.47, 0.56, 0.74], [0.3, 0.25, 0.19], [0.07, 0.05, 0.038]],
-        [0.7, [3.7, 1.75, 0.75], [0.46, 0.4, 0.56], [0.34, 0.22, 0.16], [0.06, 0.034, 0.026]],
-        [0.82, [0.5, 0.72, 1.35], [0.17, 0.23, 0.44], [0.09, 0.09, 0.15], [0.022, 0.016, 0.02]],
-        [0.94, [0.5, 0.66, 1.25], [0.19, 0.23, 0.44], [0.1, 0.09, 0.14], [0.026, 0.018, 0.02]],
-        [1, [2.8, 1.75, 1.15], [0.46, 0.46, 0.66], [0.3, 0.22, 0.17], [0.06, 0.04, 0.036]],
+        // Linear sun, sky fill, sand bounce and haze through the day.
+        [0, [2.22, 1.63, 1.22], [0.40, 0.48, 0.59], [0.32, 0.26, 0.22], [0.18, 0.15, 0.13]],
+        [0.25, [2.25, 2.10, 1.84], [0.41, 0.52, 0.64], [0.34, 0.29, 0.24], [0.22, 0.21, 0.2]],
+        [0.52, [2.39, 2.08, 1.69], [0.42, 0.5, 0.61], [0.35, 0.29, 0.24], [0.21, 0.19, 0.16]],
+        [0.7, [2.69, 1.51, 0.82], [0.39, 0.41, 0.53], [0.35, 0.25, 0.19], [0.19, 0.125, 0.095]],
+        [0.82, [0.61, 0.77, 1.04], [0.21, 0.27, 0.38], [0.13, 0.14, 0.17], [0.06, 0.075, 0.105]],
+        [0.94, [0.57, 0.70, 0.97], [0.22, 0.27, 0.37], [0.14, 0.15, 0.17], [0.06, 0.07, 0.095]],
+        [1, [2.22, 1.63, 1.22], [0.40, 0.48, 0.59], [0.32, 0.26, 0.22], [0.18, 0.15, 0.13]],
       ];
+    function segment(x,y,z,tx,ty,tz){
+      const dx=tx-x,dy=ty-y,dz=tz-z,d=Math.hypot(dx,dz);
+      return {x:(tx+x)*.5,y:(ty+y)*.5,z:(tz+z)*.5,
+        yaw:Math.atan2(dx,dz),pitch:Math.atan2(dy,d),range:Math.hypot(d,dy)+.016};
+    }
     class Z {
       constructor(u) {
         (this.max = u), (this.list = []), (this.free = []);
@@ -133,11 +139,13 @@
         (this.m = {
           scenery: t(r.scenery()),
           castle: [0, 1].map((a) => t(r.castle(a))),
-          rounds:[0,1,2].map(i=>t(r.round(i),100)), tracers:t(r.tracer(),400)
+          rounds:[0,1,2].map(i=>t(r.round(i),100)), tracers:t(r.tracer(),400),
+          energy:t(r.tracer(0xffffff),768),walkers:{}
         }),
-          this.beams=[],this.exhaust=new WeakMap(),
+          this.interceptors=[],this.bursts=[],this.beams=[],this.rays=[],this.exhaust=new WeakMap(),
+          this.satellite=ut.Satellite&&new ut.Satellite(this.mesh),
           this.roster=new ut.Roster((verts,max,index)=>m.mesh(verts,{...G,max,index})),
-                    this.m.scenery.push(0, 0, 0, 0, 0, 0, 9, 0, 1, 1, 1, 0, 1, 0, 0, 0),
+                    this.m.scenery.push(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0),
           this.m.scenery.upload(),
           (this.quads = m.quads(3e3)),
           (this.parts = new Z(3e3)),
@@ -212,7 +220,7 @@
         (m.tdist = ct(m.tdist, 15, 145)),
           (m.tyaw = ct(m.tyaw, -0.9, 0.9)),
           (m.tx = ct(m.tx, -52, 52)),
-          (m.tz = ct(m.tz, -28, 34));
+          (m.tz = ct(m.tz, -28, 51));
         for (const [I, st, mt] of [
           ["x", "tx", 9],
           ["z", "tz", 9],
@@ -434,12 +442,71 @@
           });
         }
       }
+      // CIWS is a rapid pulse of separate incandescent rounds. The shell
+      // remains visible on its arc until the lead round reaches it.
+      gunBurst(e){
+        const dx=e.tx-e.x,dy=e.ty-e.y,dz=e.tz-e.z,range=Math.hypot(dx,dy,dz);
+        if(!Number.isFinite(range)||range<.01)return;
+        const start=this.time+(e.fireDelay||0),flight=e.flight||Math.min(.205,.08+range*.003);
+        this.bursts.push({e,start,flight,dx,dy,dz,range,hit:false,flash:0,cut:Infinity,
+          count:e.paired?7:11,yaw:Math.atan2(dx,dz),pitch:Math.atan2(dy,Math.hypot(dx,dz))});
+      }
+      drawBursts(sim){
+        if(!this.bursts.length)return;
+        const b=this.m.tracers,scale=St(31,115,this.cam.dist),step=.020;
+        let keep=0;
+        for(const burst of this.bursts){
+          const {e,start,flight,dx,dy,dz,range,count,yaw,pitch}=burst;
+          const age=this.time-start,k=sim.k[e.side];
+          if(!k.hardware.ciws||k.hardware.ciws.dead||sim.offline(e.side)||k.gate<=0)burst.cut=Math.min(burst.cut,age);
+          if(e.shell&&age<flight){
+            const a=ct((age+(e.fireDelay||0))/(flight+(e.fireDelay||0)),0,1),s=e.shell,
+              x=V(s.x,e.tx,a),z=V(s.z,e.tz,a),y=V(s.y,e.ty,a)+4*s.arc*a*(1-a),
+              el=Math.atan2(e.ty-s.y+4*s.arc*(1-2*a),Math.hypot(e.tx-s.x,e.tz-s.z));
+            this.m.rounds[0].push(x,y,z,Math.atan2(e.tx-s.x,e.tz-s.z),0,0,0,0,...W[1-e.side],0,
+              1.06*(.92+.29*scale),0,el,0);
+          }
+          if(age>=flight&&!burst.hit){
+            burst.hit=true;
+            if(e.aa)this.sparkle(e.tx,e.ty,e.tz,10,[7,3.6,.7],3.4);
+            else this.interceptFlash(e);
+          }
+          if(age>flight+step*(count-1))continue;
+          this.bursts[keep++]=burst;
+          if(age<0)continue;
+          if(age<burst.cut&&age>=burst.flash&&age<count*step){
+            burst.flash=age+.029;
+            this.light(e.x,e.y,e.z,[12,5.6,1.4],5,.088);
+            this.parts.add({x:e.x,y:e.y,z:e.z,s0:.87+scale*.76,s1:.11,life:.074,
+              type:1,add:1,c:[10,4.5,.82],soft:.16});
+            this.parts.add({x:e.x,y:e.y,z:e.z,vx:dx/range*1.5,vy:1.3,vz:dz/range*1.5,
+              life:.56,s0:.26,s1:.97,type:0,a:.28,c:[.58,.54,.46]});
+          }
+          for(let j=0;j<count;j++){
+            const birth=j*step,f=(age-birth)/flight;
+            if(birth>=burst.cut||f<0||f>=1)continue;
+            // Limit each dash to half the gap. Adjacent bullets must not
+            // merge into a solid line even on a point-blank interception.
+            const tail=Math.min(.046,step*.52/flight,1.85/range),back=Math.max(0,f-tail);
+            const a=(f+back)*.5,hot=j%3===0,width=(.086+.094*scale)*(hot?1.16:.89);
+            b.push(e.x+dx*a,e.y+dy*a,e.z+dz*a,yaw,0,0,0,0,
+              hot?8:5,hot?3.8:1.26,hot?1.55:.39,0,width,(f-back)*range/width,pitch,0);
+          }
+        }
+        this.bursts.length=keep;
+      }
+      interceptFlash(u){
+        this.light(u.tx,u.ty,u.tz,[48,19,6],11,.47);
+        this.sparkle(u.tx,u.ty,u.tz,32,[9,5.7,1.5],9);
+        this.parts.add({x:u.tx,y:u.ty,z:u.tz,s0:2.8,s1:5.5,life:.35,type:2,add:1,c:[4.4,2,.5]});
+        this.parts.add({x:u.tx,y:u.ty,z:u.tz,s0:1,s1:4,life:1.7,vy:1.3,type:0,a:.62,c:[.19,.16,.15]});
+      }
       streak(s,side,defense){
         const dx=s.tx-s.x,dz=s.tz-s.z,dist=Math.hypot(dx,dz),y=s.y??at.height(s.x,s.z)+1.35,
           dy=(s.ty??at.height(s.tx,s.tz)+1.1)-y, length=Math.hypot(dist,dy);
         if(!isFinite(length)||length<.6)return;
         const color=side?[.46,.82,2.8]:[1.9,.66,.29],t=this.time;
-        const count=defense?9:2;
+        const count=s.escort?4:defense?9:2;
         for(let i=0;i<count;i++)this.beams.push({x:s.x,y,z:s.z,dx,dy,dz,range:length,size:defense?.087:.058,
           duration:defense?.25:.135,delay:t+i*(defense?.021:.058),color,yaw:Math.atan2(dx,dz),pitch:Math.atan2(dy,dist)});
         this.parts.add({x:s.x+.83*dx/length,y:y+.83*dy/length,z:s.z+.83*dz/length,s0:defense?1.6:.85,s1:.07,life:.14,type:1,c:[8,4,1],add:1});
@@ -498,15 +565,283 @@
         if(u.kind==='ciws')for(let i=0;i<12;i++)this.parts.add({x,y,z,s0:.76,s1:2.32,vy:1+Math.random()*4,
           vx:Math.random()*3-1.5,vz:Math.random()*3-1.5,type:0,c:[.14,.118,.1],life:1.52+Math.random(),a:.77});
       }
+      // Hitscan shots occupy the whole optical path, independent of the
+      // projectile tracers. Keep each electrical path stable as it fades.
+      beam(u){
+        const {x,y,z,tx,ty,tz,source,kind}=u,dx=tx-x,dy=ty-y,dz=tz-z,len=Math.hypot(dx,dy,dz);
+        if(!Number.isFinite(len)||len<.04)return;
+        const rail=kind==='rail',arc=kind==='arc',support=source==='support';
+        const heavy=u.heavy||support||source==='mech',power=support?2.8:heavy?1.84:source==='chain'?.76:1;
+        const c=arc?[.13,2.28,3.83]:rail?[5.9,1.38,.124]:[.062,1.02,5.55];
+        const width=(rail?.096:arc?.069:.078)*power;
+        const life=(heavy?.239:.122)*(arc?.9:1);
+        const segments=arc?Math.min(10,Math.max(3,Math.ceil(len/1.8))):1;
+        let ox=x,oy=y,oz=z;
+        for(let i=1;i<=segments;i++){
+          const f=i/segments,jitter=i===segments?0:Math.min(1.2,len*.111);
+          const X=x+f*dx+(Math.random()-.5)*jitter;
+          const Y=y+f*dy+(Math.random()-.5)*jitter;
+          const Z=z+f*dz+(Math.random()-.5)*jitter;
+          this.rays.push({...segment(ox,oy,oz,X,Y,Z),c,width,life,rail,t:this.time});
+          ox=X;oy=Y;oz=Z;
+        }
+        for(const f of [0,1]){
+          this.parts.add({x:x+dx*f,y:y+dy*f,z:z+dz*f,type:1,add:1,c,life:life*(f?1.42:1),
+            s0:power*(f?1.14:.742),s1:.16,soft:.11});
+        }
+        if(rail){
+          // A white-hot core cools to amber. Ionized air lingers along
+          // the line of fire, including any segment beyond the first hit.
+          const n=Math.min(22,Math.ceil(len*(heavy?.76:.34)*this.q.parts));
+          for(let i=0;i<n;i++){
+            const f=(i+.5)/n;
+            this.parts.add({x:x+f*dx,y:y+f*dy,z:z+f*dz,type:1,add:1,soft:.14,
+              vy:.71,vx:.22,life:life*1.85,s0:power*.427,s1:.067,c:[4.12,.72,.089],a:.82});
+          }
+          if(heavy)this.shake=Math.min(1,this.shake+.145);
+          else this.sparkle(tx,ty,tz,2,c,2.21);
+        }
+        if(heavy){
+          this.light(tx,ty,tz,et.mul(c,11),power*4,.274);
+          this.sparkle(tx,ty,tz,Math.ceil(power*5*this.q.parts),c,power*2.3);
+          this.parts.add({x:tx,y:ty,z:tz,type:2,add:1,s0:.14,s1:power*1.64,c,a:.61,life:.31});
+          if(!arc)this.burn(tx,tz,power*.75,.52);
+        }
+      }
+      operation(kind){
+        this.satellite?.reset();
+        const emp=kind==='emp',q=this.q.parts,rand=Math.random;
+        // Clear trails, delayed detonations and point lights from the old wave.
+        this.parts.list.length=this.beams.length=this.rays.length=this.flashes.length=0;
+        this.interceptors=[];this.bursts=[];this.queue=[];this.exhaust=new WeakMap();
+        this.pulse={emp,start:this.time};
+        this.shake=emp?.38:.93;
+        const z=-3,y=at.height(0,z)+1,c=emp?[.17,2.1,4.8]:[4.3,1.84,.36];
+        this.parts.add({x:0,y,z,s0:7,s1:emp?21:36,life:emp?.32:.57,type:1,add:1,c});
+        this.light(0,y+7,z,et.mul(c,84),64,emp?.5:1.23);
+        if(emp){
+          for(let i=0;i<14;i++){
+            const a=(i+rand()*.54)*Math.PI/7,r=13+rand()*28,tx=Math.sin(a)*r,tz=z+Math.cos(a)*r*.51;
+            this.later(r*.011,()=>this.beam({source:'mech',kind:'arc',x:tx*.52,y:y+1,z:z+(tz-z)*.52,
+              tx,ty:at.height(tx,tz)+.73,tz}));
+          }
+          return;
+        }
+        this.burn(0,z,22,.98);
+        // Dust rolls out along the floor. The hot column rises into a
+        // spreading, slower crown of ash, leaving the trade routes visible.
+        for(let i=0,n=Math.ceil(43*q);i<n;i++){
+          const a=i*6.283/n,v=24+rand()*15;
+          this.parts.add({x:0,y,z,vx:Math.sin(a)*v,vz:Math.cos(a)*v,vy:1+rand()*3,drag:1.29,
+            type:0,c:[.57,.38,.19],a:.64,s0:.47,s1:3+rand()*4,life:1.29+rand(),vr:rand()-.5});
+        }
+        for(let i=0;i<6;i++)this.later(.1*i,()=>{
+          const crown=i<3;
+          for(let j=0;j<10*q;j++){
+            const a=(j+rand()*.58)*6.283/Math.ceil(10*q),v=crown?(i===1?rand()*5:10+rand()*5):rand()*2.4;
+            const plume={x:0,y,z,vx:Math.sin(a)*v,vz:Math.cos(a)*v*.72,
+              vy:crown?19+rand()*4:6+rand()*8,drag:.69,vr:rand()*2-1};
+            this.parts.add({...plume,type:0,c:[.129,.093,.073],s0:1.11,s1:crown?6+rand()*3:4.2,
+              life:2.5+rand()*.74,a:.75});
+            this.parts.add({...plume,type:4,c:[4.8,1.32,.17],s0:2,s1:crown?6.8:3.8,
+              life:crown?1.35+rand()*.43:.86+rand()*.41,add:.61});
+          }
+        });
+      }
+      lateTech(sim,alpha,dt){
+        const {energy,walkers}=this.m;
+        for(const mesh of Object.values(walkers))mesh.clear();
+        for(const m of sim.mechs||[]){
+          if(m.dead)continue;
+          const mesh=walkers[m.tier]||(walkers[m.tier]=this.mesh(ut.Models.mech(m.tier),32));
+          mesh.push(...ut.mechPose(m,alpha,sim.offline(m.s)));
+          if(dt>0&&m.hp<m.max*.36&&Math.random()<dt*6*this.q.parts){
+            this.parts.add({x:m.x,y:at.height(m.x,m.z)+ut.mechPivot(m.tier),z:m.z,type:0,c:[.13,.111,.108],a:.57,
+              vy:1.74,vx:.62,s0:.32,s1:1.14,life:1.42});
+          }
+        }
+        for(const mesh of Object.values(walkers))if(mesh.count)mesh.upload();
+        energy.clear();
+        if(this.rays.length){
+          this.rays=this.rays.filter(r=>this.time-r.t<r.life);
+          for(const r of this.rays){
+            const f=(this.time-r.t)/r.life;
+            const size=r.width*(1-.85*f*f);
+            const tint=r.rail?et.mix([7,5.39,3.94],r.c,St(.28,.67,f)):r.c;
+            energy.push(r.x,r.y,r.z,r.yaw,0,0,0,0,...tint,0,size,r.range/size,r.pitch,0);
+          }
+        }
+        this.satellite?.fill(this.time,energy,this.cam);
+        if(energy.count)energy.upload();
+        if(sim.fallout>0&&dt>0){
+          const amount=dt*45*this.q.parts*St(0,2,sim.fallout);
+          for(let i=0;i<Math.floor(amount+Math.random());i++){
+            const x=Math.random()*85-42.5,z=Math.random()*31-18;
+            this.parts.add({x,y:at.height(x,z)+2+Math.random()*3,z,type:1,c:[1.57,2.77,.24],
+              add:1,soft:.21,vy:-1.77,vx:2,s0:.155,s1:.084,life:2.44});
+          }
+        }
+      }
+      // A direct optical intercept has no ballistic delay or ground scorch.
+      laserIntercept({x,y,z,tx,ty,tz}){
+        const c=[.056,4.8,2.48],path=segment(x,y,z,tx,ty,tz);
+        this.rays.push({...path,c,width:.129,life:.206,t:this.time});
+        for(const [X,Y,Z] of [[x,y,z],[tx,ty,tz]]){
+          this.parts.add({x:X,y:Y,z:Z,type:1,add:1,c,life:.24,s0:1.39,s1:.11,soft:.11});
+          this.light(X,Y,Z,[1,19,9],4,.175);
+        }
+        this.sparkle(tx,ty,tz,9,[8,3.6,.55],3.7);
+        this.parts.add({x:tx,y:ty,z:tz,type:0,c:[.135,.169,.178],a:.65,s0:.49,s1:2.09,vy:.77,life:.83});
+      }
+      // A defense event commits one missile. Its nose follows a climb out of
+      // the launcher cell and a turn toward the shell, airframe or decoy.
+      launchInterceptor(e,from,end){
+        const dome=e.defense==='dome',side=dome?e.side:1-e.side,
+          tilt=(dome?ut.baseMounts.dome:ut.baseMounts.patriot).tilt,
+          span=e.flight??(dome?.36:.46),rise=dome?26:34;
+        const shot={e,side,from,end,span,start:this.time,tail:from,
+          liftX:(side?-1:1)*rise*Math.sin(tilt),liftY:rise*Math.cos(tilt)};
+        (this.interceptors??=[]).push(shot);
+        this.light(from.x,from.y,from.z,[24,11,3],5,.17);
+        this.parts.add({...from,type:1,add:1,c:[11,5.8,1.4],s0:1.72,s1:.21,soft:.11,life:.15});
+        this.parts.add({...from,type:0,c:[.62,.58,.51],s0:.62,s1:2.29,a:.59,vy:1.31,life:.75});
+        this.later(span,()=>{
+          shot.hit=true;
+          const {x:tx,y:ty,z:tz}=shot.end;
+          this.interceptFlash({tx,ty,tz});
+        });
+      }
+      drawInterceptors(sim,alpha){
+        if(!this.interceptors?.length)return;
+        const rounds=this.m.rounds,zoom=St(37,117,this.cam.dist),lag=(1-alpha)*ut.TUNE.STEP;
+        let keep=0;
+        for(const shot of this.interceptors){
+          if(shot.hit)continue;
+          this.interceptors[keep++]=shot;
+          const {e,side,from,span,liftX,liftY}=shot,age=this.time-shot.start,
+            t=ct(age/span,0,1),dome=e.defense==='dome';
+          // Use the same orbit or crash path as the rendered aircraft.
+          // A new sortie in the same slot cannot inherit the target lock.
+          if(e.type==='sam'&&e.uid!=null){
+            const remaining=span-age-lag,k=sim.k[e.side];
+            const wreck=sim.wreckage?.find(w=>w.uid===e.uid);
+            if(wreck){
+              const contact=Math.max(0,wreck.age+remaining);
+              const delay=shot.fatal?Math.min(wreck.duration*.8,contact):0;
+              if(delay)this.roster.hitDelay.set(wreck,delay);
+              shot.end=ut.crashPose(wreck,contact,delay);
+            }
+            else for(const id in k.hardware){
+              const b=k.hardware[id];
+              if(b.uid!==e.uid||b.dead)continue;
+              shot.end=ut.airPose(b.kind,e.side,ut.airTime(k,b.kind,-remaining));
+              break;
+            }
+          }
+          const {end}=shot,s=e.shell;
+          if(dome&&s){
+            // Keep the incoming round visible until both trajectories meet.
+            const arc=s.arc||0,dx=end.x-s.x,dz=end.z-s.z,kind=e.tier>=9?2:e.tier===6?1:0;
+            rounds[kind].push(V(s.x,end.x,t),V(s.y,end.y,t)+4*arc*t*(1-t),V(s.z,end.z,t),
+              Math.atan2(dx,dz),0,0,0,0,...W[1-side],0,(kind===2?.88:kind?1:1.06)*(.92+.29*zoom),
+              kind?.56:0,Math.atan2(end.y-s.y+4*arc*(1-2*t),Math.hypot(dx,dz)),0);
+          }
+          // Apply the derivative of the curved trajectory to the actual
+          // finned missile, its motor and the smoke emitted at its nozzle.
+          // On a diversion, follow the original heading until the flares
+          // spread out. The last turn crosses the outer flare at its apex.
+          const turn=e.type==='flare'?ct((t-.37)/.63,0,1):1,
+            blend=turn*turn*(3-2*turn),rate=6*turn*(1-turn)/.63,
+            dx=V(e.x,end.x,blend)-from.x,dy=V(e.y,end.y,blend)-from.y,dz=V(e.z,end.z,blend)-from.z,
+            f=t*t*(2-t),df=t*(4-3*t),climb=t*(1-t),slope=1-2*t,
+            vx=dx*df+liftX*slope+(end.x-e.x)*rate*f,
+            vy=dy*df+liftY*slope+(end.y-e.y)*rate*f,vz=dz*df+(end.z-e.z)*rate*f,
+            speed=Math.max(.001,Math.hypot(vx,vy,vz)),size=(dome?.78:.96)*(.93+.31*zoom),
+            center=size*V(1.22,-1.4,t)/speed,
+            x=from.x+dx*f+liftX*climb+vx*center,y=from.y+dy*f+liftY*climb+vy*center,
+            z=from.z+dz*f+vz*center;
+          rounds[2].push(x,y,z,Math.atan2(vx,vz),0,0,0,0,...W[side],0,size,
+            1.42+.13*Math.sin(age*87),Math.atan2(vy,Math.hypot(vx,vz)),0);
+          const d=size*1.22/speed,tail={x:x-vx*d,y:y-vy*d,z:z-vz*d},last=shot.tail;
+          const gap=Math.hypot(tail.x-last.x,tail.y-last.y,tail.z-last.z);
+          if(gap<.09)continue;
+          shot.tail=tail;
+          this.parts.add({...tail,type:1,add:1,c:[5.8,7.8,12],s0:1.08*size,s1:.12,soft:.12,life:.09});
+          const n=Math.min(28,Math.ceil(gap*(1.15+1.3*this.q.parts)));
+          for(let j=0;j<n;j++){
+            const a=(j+.5)/n;
+            this.parts.add({x:V(last.x,tail.x,a),y:V(last.y,tail.y,a),z:V(last.z,tail.z,a),
+              type:0,c:[.74,.76,.77],life:.83,a:.59,s0:.31*size,s1:1.23*size,vy:.52,vx:.19,vr:.29});
+          }
+        }
+        this.interceptors.length=keep;
+      }
+      domeIntercept(e){
+        this.launchInterceptor(e,{x:e.x,y:e.y,z:e.z},{x:e.tx,y:e.ty,z:e.tz});
+      }
+      airDefense(e){
+        const {type,x,y,z,yaw=0,tx,ty,tz}=e;
+        const divert=type==='flare',s=Math.sin(yaw),c=Math.cos(yaw);
+        const hot=[11,5.34,1.15],quality=this.q.parts;
+        // Released decoys fan out aft. The outermost flare shares its
+        // coordinates with the missile's terminal flash.
+        const decoy=(d,j,t)=>{
+          const aft=2.5+t*(8.6-j*.78),spread=d*(.68+t*(5+j*4));
+          return {x:x-s*aft+c*spread,y:y-.33+t*(j-1.29)-6*t*t,z:z-c*aft-s*spread};
+        };
+        if(divert)for(const d of [-1,1])for(let j=0;j<3;j++){
+          const steps=Math.ceil(8+11*quality);
+          for(let i=0;i<=steps;i++){
+            const t=.76*i/steps;
+            this.later(t,()=>{
+              const p=decoy(d,j,t);
+              this.parts.add({...p,type:1,add:1,c:hot,life:.106,s0:1.02,s1:.32});
+              this.parts.add({...p,type:0,c:[.59,.58,.52],life:.85,a:.46,s0:.17,s1:.68,vy:.49});
+            });
+          }
+        }
+        const end=divert?decoy(1,2,e.flight??.46):{x,y,z};
+        this.launchInterceptor(e,{x:tx,y:ty,z:tz},end);
+      }
       event(u) {
         const m = (r, t) => at.height(r, t),
           p = Math.random;
         switch (u.type) {
-          case 'flak':
-            this.streak(u,u.side,u.aa);
-            this.sparkle(u.tx,u.ty,u.tz,u.aa?10:5,[7,3.6,.7],3.4);
+          case 'burst':{
+            // One committed round per event. Each burst can be interrupted.
+            const {x,y,z,tx,ty,tz}=u,dx=tx-x,dy=ty-y,dz=tz-z,run=Math.hypot(dx,dz);
+            const range=Math.hypot(run,dy);
+            if(range<.06)break;
+            // A cannon pulse leaves a short train of visible tracers.
+            for(let j=0;j<(u.air?3:1);j++)this.beams.push({x,y,z,dx,dy,dz,range,yaw:Math.atan2(dx,dz),pitch:Math.atan2(dy,run),
+              size:u.air?.143:u.tier<=12?.085:.106,color:[3.5,1.61,.56],duration:u.air?.218:.142,delay:this.time+j*.047});
+            this.light(x,y,z,[12,6.2,1.4],3,.112);
+            this.parts.add({x,y,z,type:1,add:1,s0:.81,s1:.21,c:[8.7,3.9,.7],life:.116,soft:.1});
+            this.sparkle(tx,ty,tz,3,[4.8,2.3,.49],2.3);
             break;
-          case 'unitdown':this.down(u);break;
+          }
+          case 'refit':{
+            const y=m(u.x,u.z);
+            this.sparkle(u.x,y+1.7,u.z,11,[.32,3.9,2.1],2.7);
+            this.parts.add({x:u.x,y:y+.2,z:u.z,vy:3.7,type:2,add:1,s0:2.3,s1:1.7,c:[.34,2.4,1.55],life:.73});
+            break;
+          }
+          case 'beam':this.beam(u);break;
+          case 'operation':this.operation(u.kind);break;
+          case 'flare':
+          case 'sam':this.airDefense(u);break;
+          case 'flak':
+            if(u.aa){this.gunBurst(u);break}
+            this.streak(u,u.side,false);
+            this.sparkle(u.tx,u.ty,u.tz,5,[7,3.6,.7],3.4);
+            break;
+          case 'unitdown':{
+            // The committed Patriot schedules its own hit at the airframe.
+            const shot=u.air&&this.interceptors?.find(m=>m.e.type==='sam'&&m.e.uid===u.uid&&m.start===this.time);
+            if(shot)shot.fatal=true;
+            else this.down(u);
+            break;
+          }
           case 'droneLost':
             this.sparkle(u.x,u.y,u.z,10,[3,1.6,.5],2);
             this.parts.add({x:u.x,y:u.y,z:u.z,vy:-1,life:1.1,s0:.4,s1:1.54,type:0,c:[.18,.17,.16],a:.61});
@@ -572,16 +907,15 @@
           }
           case 'volley': if(this.beams.length<230)this.streak(u,u.side,false);break;
           case 'intercept': {
-            this.streak(u,u.side,true);
-            this.later(.20,()=>{
-              this.light(u.tx,u.ty,u.tz,[48,19,6],11,.47);
-              this.sparkle(u.tx,u.ty,u.tz,32,[9,5.7,1.5],9);
-              this.parts.add({x:u.tx,y:u.ty,z:u.tz,s0:2.8,s1:5.5,life:.35,type:2,add:1,c:[4.4,2,.5]});
-              this.parts.add({x:u.tx,y:u.ty,z:u.tz,s0:1,s1:4,life:1.7,vy:1.3,type:0,a:.62,c:[.19,.16,.15]});
-            });break;
+            if(u.defense==='laser'){this.laserIntercept(u);break}
+            if(u.defense==='dome'){this.domeIntercept(u);break}
+            else if(u.escort)this.streak(u,u.side,true);
+            else {this.gunBurst(u);break}
+            this.later(.20,()=>this.interceptFlash(u));break;
           }
           case 'brick':{
-            for(let i=0;i<6;i++)this.later(i*.1,()=>this.sparkle((u.side?1:-1)*46,7,(Math.random()-.5)*12,22,[2,6,10],5));
+            this.satellite?.start(this.time,u.side);
+            for(let i=0;i<4;i++)this.later(.32+i*.16,()=>this.sparkle((u.side?1:-1)*46,7,(Math.random()-.5)*12,22,[2,6,10],5));
             break;
           }
           case "hit":
@@ -939,7 +1273,8 @@
         (this.queue || (this.queue = [])).push({ t: u, f: m });
       }
       reset() {
-        this.beams=[];this.flashes=[];
+        this.satellite?.reset();
+        this.interceptors=[];this.bursts=[];this.beams=[];this.flashes=[];this.rays=[];this.pulse=null;
         (this.crumble = [0, 0]),
           (this.coins = []),
           this.scorch.fill(0),
@@ -1107,7 +1442,7 @@
           t = St(0, 1, (u - p[0]) / (r[0] - p[0])),
           a = (w) => et.mix(p[w], r[w], t),
           e = -0.55 - 0.75 * Math.cos(u * 6.2832),
-          n = 0.8 + 0.22 * Math.sin(u * 6.2832 - 0.3);
+          n = 0.74 + 0.25 * Math.sin(u * 6.2832 - 0.3);
         return {
           sun: et.norm([Math.sin(e) * Math.cos(n), Math.sin(n), Math.cos(e) * Math.cos(n) * 0.75]),
           sunC: a(1),
@@ -1117,10 +1452,58 @@
           night: St(0.7, 0.82, u) * (1 - St(0.94, 1, u)),
         };
       }
+      // Bake new parts only when an HQ changes appearance. Both render passes
+      // share its existing instance, faction transform and destruction clock.
+      fitBase(side,base){
+        const key=(base?.ciws>0)|((base?.dome>0)<<1)|((base?.laser>0)<<2)|((base?.patriot>0)<<3);
+        const old=this.m.castle[side];
+        if((old.upgradeKey||0)===key)return;
+        const next=this.mesh(ut.Models.castle(side,base));
+        next.upgradeKey=key;
+        this.m.castle[side]=next;
+        old.free();
+      }
+      // Reconstruct both plumes from the same clock as the trucks. A bounded
+      // tail of the existing soft-particle buffer keeps combat effects first.
+      exhaustStacks(data,n,time){
+        const count=Math.round(11+9*this.q.parts),interval=3/count;
+        for(const [i,stack] of ut.Models.flues.entries()){
+          const phase=time+i*.83,head=Math.floor(phase/interval);
+          for(let j=count-1;j>=0&&n<data.length/12;j--){
+            const id=head-j,t=phase-id*interval,f=t/3;
+            const spin=(id*2.41+i*1.2)%6.283,wind=1+.19*Math.sin(phase-t*.8);
+            const shade=.078+.47*St(.08,.73,f)+.046*Math.cos(spin);
+            const k=n++*12;
+            data[k]=stack.x-.96*t*t*wind+.26*t*Math.sin(spin);
+            data[k+1]=stack.y+t*(3.85-.41*t+.28*Math.cos(spin));
+            data[k+2]=stack.z+.19*t*(Math.sin(spin*3)+1);
+            data[k+3]=.52+f*(2.76+.44*Math.sin(spin));
+            data[k+4]=shade;data[k+5]=shade*.98;data[k+6]=shade*.94;
+            data[k+7]=.88*(20/count)*Math.min(1,t*14)*(1-f)*St(1,.52,f);
+            data[k+8]=spin+t*.16;data[k+9]=0;data[k+10]=0;data[k+11]=.26;
+          }
+        }
+        return n;
+      }
+      dock(time){
+        const mesh=this.m.scenery;
+        let moved=false;
+        for(let bay=-1;bay<=1;bay++){
+          const opening=Math.fround(ut.Freight.door(time,bay));
+          if(mesh.data[5+bay]!==opening){mesh.data[5+bay]=opening;moved=true}
+        }
+        if(moved)mesh.upload();
+      }
       fill(u, m, p) {
         const {castle:D,tracers:b}=this.m,N=Math.random,I=this.parts;
         this.invest(u,p);this.today(u,p);b.clear();this.men=u.men;
+        this.yardTime=u.time-(1-m)*ut.TUNE.STEP;
+        this.dock(this.yardTime);
+        for(const mesh of this.m.rounds)mesh.clear();
+        this.drawInterceptors(u,m);
         this.roster.fill(u,this.time,p,m,this.cam);
+        this.lateTech(u,m,p);
+        this.drawBursts(u);
         this.beams=this.beams.filter(l=>this.time-l.delay<l.duration);
         for(const l of this.beams){
           const a=(this.time-l.delay)/l.duration;
@@ -1135,9 +1518,12 @@
         }
         if(p>0)for(const w of u.wreckage||[]){
           const now=Math.max(0,w.age-(1-m)*ut.TUNE.STEP);
+          const delay=this.roster.hitDelay.get(w)||0;
           const n=Math.max(1,Math.min(5,Math.ceil(p*54*this.q.parts)));
           for(let j=0;j<n;j++){
-            const {x,y,z}=ut.crashPose(w,Math.max(0,now-p*j/n));
+            const age=Math.max(0,now-p*j/n);
+            if(age<delay)continue;
+            const {x,y,z}=ut.crashPose(w,age,delay);
             I.add({x,y,z,s0:.58,s1:2.38,vy:1+N()*1.83,vx:.55,life:1.38+N()*.6,vr:N()*2-1,type:0,c:[.104,.092,.082],a:.76});
             I.add({x,y,z,s0:.88,s1:1.42,vy:1.71,life:.18+N()*.12,type:4,c:[6,2.46,.54],add:.51});
           }
@@ -1170,7 +1556,7 @@
           }
         }
         const projectiles=this.m.rounds;
-        for(const mesh of projectiles)mesh.clear();
+
         for(const s of u.atRounds||[]){
           const x=V(s.px,s.x,m),y=V(s.py,s.y,m),z=V(s.pz,s.z,m),size=.53+.12*St(45,106,this.cam.dist);
           projectiles[1].push(x,y,z,s.yaw,0,0,0,0,...W[s.side],0,size,1.12,s.pitch,0);
@@ -1224,6 +1610,7 @@
             M = W[s],
             $ = (s ? 1 : -1) * at.CASTLE_X,
             g = 1 - x.gate / x.gateMax;
+          this.fitBase(s,x.base);
           (this.recoil[s] += p), this.crumble[s] > 0 && (this.crumble[s] += p);
           for (const [Q, ot] of [
             [this.fort, 0],
@@ -1374,7 +1761,10 @@
           this.roster.draw(),
           this.G.gl.enable(this.G.gl.CULL_FACE),
           p.rounds.forEach(mesh=>{if(mesh.count)mesh.draw()}),
+          Object.values(p.walkers).forEach(mesh=>{if(mesh.count)mesh.draw()}),
           !m && p.tracers.draw(),
+          !m && p.energy.count && p.energy.draw(),
+          !m && this.satellite?.draw(),
           u.set({ uCastle: 1 }),
           p.castle[0].draw(),
           p.castle[1].draw(),
@@ -1409,10 +1799,14 @@
         (this.night = w.night),
           (this.rain = F(this.rain || 0, u.is("rain") && u.phase !== "over" ? 1 : 0, 0.8, p));
         const E = this.rain;
+        const fallout=St(0,2,u.fallout||0),emp=this.pulse?.emp;
+        const age=this.pulse?this.time-this.pulse.start:2;
+        const wave=1-St(.86,1.42,age),flash=1-St(0,.44,age);
+        if(!wave)this.pulse=null;
         if (
           ((this.wet = F(this.wet || 0, E > 0.5 ? 1 : 0, E > 0.5 ? 0.35 : 0.08, p)),
           (w.sunC = et.mul(w.sunC, 1 - 0.62 * E)),
-          (w.sky = et.mix(w.sky, et.mul([0.42, 0.5, 0.6], 1 - 0.75 * w.night), 0.55 * E)),
+          (w.sky = et.mix(w.sky, et.mul([0.5, 0.56, 0.64], 1 - 0.51 * w.night), 0.55 * E)),
           (this.fade = F(this.fade, u.phase === "over" ? 0.45 : 0, 1.2, p)),
           this.camera(p),
           this.fill(u, m, p),
@@ -1493,6 +1887,7 @@
               uNight: w.night,
               uRain: E,
               uWet: this.wet,
+              uPulse: [age*53,wave,Number(!!emp),fallout],
               uGlow: Math.abs(u.lead),
               uHalf: [at.HX, at.HZ],
               uBand: [at.ZMIN - 2, at.ZMAX + 2],
@@ -1503,7 +1898,7 @@
           t.disable(t.DEPTH_TEST),
           t.depthMask(!1);
         const x = [e.near, e.far],
-          M = this.parts.write(this.quads.data);
+          M = this.exhaustStacks(this.quads.data,this.parts.write(this.quads.data),this.yardTime);
         a.over.bind(),
           t.enable(t.BLEND),
           t.blendFunc(t.ONE, t.ONE_MINUS_SRC_ALPHA),
@@ -1544,7 +1939,7 @@
             uFade: this.fade,
             uNight: w.night,
             uRain: E,
-            uTint: [1, 1, 1],
+            uTint: [1-.115*fallout+flash*(emp?-.21:1.12), 1+.092*fallout+flash*.67, 1-.19*fallout+flash*(emp?1.63:.14)],
           });
       }
     }

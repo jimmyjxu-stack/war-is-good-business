@@ -20,6 +20,7 @@
         TABLE: 14,
         GATE: 15,
         RUBBLE: 16,
+        SHUTTER: 29,
       },
       gt = (l) =>
         [((l >> 16) & 255) / 255, ((l >> 8) & 255) / 255, (l & 255) / 255].map((c) => Math.pow(c, 2.2)),
@@ -283,7 +284,66 @@
       }
       if(x<0){hvac(o,.45,6.92,.34,1.22);o.at(x-.91,6.84,z-.92);aerial(o,3.46);}
     }
-    S.castle=side=>{
+    // Armored replenishment rack above the ammunition pallets, below the mast.
+    function magazine(o,dir,team){
+      const x=-1.58,z=-5.58*dir;
+      o.at(x,.92,z).col(tar).box(0,0,0,4.26,.17,2.05)
+        .col(team).box(0,.17,0,4.22,.24,2);
+      for(let i=-1;i<=1;i++){
+        o.at(x+1.39*i,1.33,z).col(olive).box(0,0,0,1.31,.86,1.83)
+          .col(0x969569).box(0,.86,0,1.34,.15,1.89)
+          .col(0xeab94f).box(0,1.01,-.55,.57,.025,.24);
+        for(const k of both)o.col(tar).box(k*.435,.015,0,.104,1.01,1.95)
+          .col(zinc).box(0,.39,k*.924,.4,.16,.066);
+      }
+    }
+    // Use the same tilted local frame as baseEmitter. All three installations
+    // ride their supporting structure's collapse transform.
+    function mount(o,dir,team,key){
+      const {x,y,z,tilt,reach}=ut.baseMounts[key],h=key==='patriot'?2.505:2.85;
+      if(key==='dome')for(const d of both)
+        o.at(x-.33,h-.57,z*dir+d*.74,0,1,0,.69).col(steel).box(0,-.77,0,.135,1.54,.15);
+      o.at(x,h,z*dir).mat(0,.25).col(tar).box(0,0,0,1.78,.16,2.12)
+        .col(team).box(0,.16,0,1.66,.19,2.09);
+      if(key==='laser'){
+        // Directed-energy turret with a gimballed sapphire lens and cooling fins.
+        o.col(steel).cyl(0,.35,0,.83,.5,12,.67).col(tar).cyl(0,.85,0,.7,.23,12);
+        for(const d of both)o.col(0xc7c6ac).box(-.09,1.08,d*.672,.94,1.37,.18,.7);
+        o.at(x,y,z*dir,0,1,0,-tilt).col(0x9ea99d).box(0,-.94,0,1.13,1.3,1.13,.87)
+          .col(tar).cyl(0,.36,0,.535,.31,12)
+          .col(zinc).cyl(0,.67,0,.47,.09,12)
+          .col(0x106477).cyl(0,.76,0,.383,.055,12)
+          .col(0x52eaf2).mat(.7).cyl(0,.815,0,.247,reach-.815,12);
+        for(let i=0;i<4;i++)o.mat().col(tar).box(0,-.88+i*.165,0,1.19,.078,1.19);
+        return;
+      }
+      const patriot=key==='patriot',coat=patriot?0x68734d:0xcaa575;
+      // Load-bearing side cheeks clear the center of the launcher as it elevates.
+      for(const d of both)o.col(steel).box(0,.35,d*1.035,1.55,y-h-.08,.135,.44)
+        .col(tar).box(0,y-h-.19,d*1.103,.45,.42,.19);
+      o.at(x,y,z*dir,0,1,0,-tilt);
+      if(patriot){
+        // Four long square Patriot canisters with paired collars and recessed caps.
+        for(const a of both)for(const b of both){
+          const i=a*.46,j=b*.46;
+          o.col(coat).box(i,-reach,j,.878,2*reach-.09,.878);
+          for(const r of [-1.84,-.74,.95,2.17])o.col(tar).box(i,r,j,.912,.094,.912);
+          o.col(0x343c33).box(i,reach-.09,j,.782,.09,.782)
+            .col(0xdbc78f).box(i-.28,reach,j,.061,.01,.65)
+            .col(steel).cyl(i,reach,j,.107,.013,8);
+        }
+      }else{
+        // A shorter twenty-cell interceptor pod. Rings sit proud of the face.
+        o.col(coat).box(0,-reach,0,1.61,reach*2-.14,1.98)
+          .col(0x534938).box(0,reach-.14,0,1.63,.065,2);
+        for(const r of [-1.44,-.68,.71,1.24])o.col(0x817055).box(0,r,0,1.67,.087,2.04);
+        for(let a=-1.5;a<=1.5;a++)for(let b=-2;b<=2;b++)
+          o.col(sand).cyl(a*.38,reach-.075,b*.38,.179,.063,8)
+            .col(tar).cyl(a*.38,reach-.012,b*.38,.137,.012,8);
+      }
+      o.mat();
+    }
+    S.castle=(side,base={})=>{
       const o=new Z(),rnd=ct(2026+side),team=teamPaint[side],orient=side?-1:1;
       function chunk(x,z,deep=false){
         o.at(x,0,z).mat().bone(W.CRUMBLE,x,z,(deep?10:0)+.08+(6-x)*.043+rnd()*.12);
@@ -303,6 +363,8 @@
           .col(j%3?0xafa183:0xb8a17e).mat(0,4).box(0,1.48,0,1.2,1.26,1.27).col(0x917b5b).box(0,2.73,0,1.21,.075,1.28).col(0xad9e82).box(0,2.81,0,1.12,.04,1.17);
         o.col(0x736650).box(0,1.42,0,1.35,.061,1.28);
         for(const d of both)o.col(0x655844).box(0,-.2,d*.601,1.34,2.86,.035);
+        if(i===1&&j===(side?9:2)&&base.dome>0)mount(o,orient,team,'dome');
+        if(i===1&&j===(side?2:9)&&base.laser>0)mount(o,orient,team,'laser');
       }
       for(const dir of both){
         const x=dir>0?5.23:-5.68,z=dir*orient*7.45;
@@ -381,7 +443,9 @@
       o.col(0x252a27).cyl(0,9.61,0,.126,2.22,8,.053);
       lamp(o,0,11.85,0,.15,.165,.156,0xec5022);
       chunk(-1.1,5.56*orient);o.at(-1.1,.09,5.56*orient);iso(o,side?0x485c62:0x77624a);
+      if(base.patriot>0)mount(o,orient,team,'patriot');
       for(let j=0;j<3;j++){chunk(-3+j*1.42,-5.58*orient);caseBox(o);}
+      if(base.ciws>0)magazine(o,orient,team);
       for(let i=0;i<98;i++){
         const x=rnd.range(-7.5,7.2),z=rnd.range(-9.1,9.1);
         o.bone(W.RUBBLE,x,z,rnd()*1.16).at(x,-.17,z,rnd()*6,rnd.range(.62,1.33),rnd.range(-.52,.52))
@@ -659,6 +723,177 @@
     S.works=(id,n)=>site(S.WORKS[id],n);
     S.day=id=>site({...S.STALL,make:S.DAYS[id]});
 
+    // The incoming service road runs beside the numbered bays, leaving the
+    // two dispatch circuits free. Terrain and road share one grade beyond HZ.
+    const serviceX=z=>G.SERVICE_X+6*at(53,79,z);
+    const serviceY=z=>.18-F((z-53)/24,0,1)*4.38;
+    // The mouth and the plume share a single attachment point.
+    S.flues=[0,1].map(i=>({x:-8.83+i*1.79,y:.26+10.51-i*1.84+.16,z:42.8+2.66}));
+    function factory(o) {
+      const floor=.26, P=yardPaint, trim=0x465053, rust=0x9e5732, wall=0xb0a38a;
+      const c=(x=0,y=0,z=0,...r)=>o.bone().mat().at(x,floor+y,z+42.8,...r);
+      const kit=yardTools(o,c);
+      c();
+      o.col(0x817a6d).box(0,-.65,0,21.7,.65,9.9)
+        .col(0x645c52).box(0,0,0,19.6,1.18,7.46)
+        .col(wall).box(0,1.18,0,19.52,2.02,7.36)
+        .col(rust).box(0,2.68,0,19.68,.45,7.54)
+        .col(trim).box(0,3.11,0,19.87,.21,7.68);
+      // Three north-light roof spans, with glazed clerestories facing
+      // the camera. Closed triangular ends survive rotation either way.
+      for(let j=0;j<3;j++){
+        const z=-3.72+j*2.51,back=z+2.45, rise=.59+j*.31;
+        const panel=(x,y,lip=0)=>[x,3.32+rise*y+lip,z+(back-z)*y];
+        o.col(j%2?0x667271:0x737e7a).quad(panel(-9.84,1),panel(9.84,1),panel(9.84,0),panel(-9.84,0));
+        for(let i=0;i<19;i++){
+          const x=-9.68+i*1.07;
+          o.col(0x49585c).quad(panel(x,1,.018),panel(x+.06,1,.018),panel(x+.06,0,.018),panel(x,0,.018));
+        }
+        o.col(trim).box(0,3.3,back,19.72,rise,.14)
+          .col(0x486677).mat(.13,.42).box(0,3.42,back+.063,19.42,rise-.22,.058)
+          .mat().col(0xb5b2a1).box(0,3.29+rise,back,19.81,.093,.22);
+        for(let i=-6;i<=6;i++)o.col(trim).box(i*1.42,3.37,back+.09,.095,rise-.07,.09);
+        for(const sign of both){
+          const x=sign*9.84;
+          o.col(wall).tri(panel(x,0),sign>0?panel(x,1):[x,3.32,back],sign>0?[x,3.32,back]:panel(x,1));
+        }
+      }
+      // Ventilation plant sits on rubber isolators over the right trusses.
+      c(6.99,3.33,1.16);
+      o.col(P.seal).box(0,0,0,4.72,1.21,2.48)
+        .col(0x9e9b86).box(0,1.19,0,4.83,.28,2.59);
+      for(const d of both){
+        const x=6.99+d*1.145;
+        c(x,4.78,1.16);
+        o.col(0x5c6666).cyl(0,0,0,1.014,.156,12)
+          .col(0x233235).cyl(0,.15,0,.874,.04,12)
+          .col(zinc).cyl(0,.19,0,.158,.086);
+        for(let i=-3;i<=3;i++){
+          const w=2*Math.sqrt(.755-i*i*.049);
+          o.col(0x72807b).box(0,.295,i*.221,w,.038,.068);
+        }
+        kit.beam([1.56,4.51,d*.37+1.18],[4.61,4.51,d*.37+1.18],.43,0xb4ac91);
+      }
+      kit.cooler(.44,4.25,1.16,2.28,1.74);
+      // Orbital delta stencil from mark.svg. Mount on the maintenance
+      // deck so neither a roof rib nor the clerestory breaks the silhouette.
+      c(-3.68,4.55,.12,0,1,.075);
+      o.col(trim).box(0,-.91,0,4.91,.9,3.09)
+        .col(0x293638).box(0,-.012,0,4.96,.095,3.21);
+      const stencil=(u,v,h=.108)=>[(u-64)*.034,h,(v-44)*.034];
+      const triangle=(a,b,c,h)=>o.tri(stencil(...a,h),stencil(...c,h),stencil(...b,h));
+      o.col(0xffab37);triangle([7,81],[88,5],[46,70],.108);
+      o.col(0xe79126);triangle([88,5],[79,80],[57,62],.108);
+      // Sweep the launch arc and four-point orbital glint on the roof.
+      o.col(0xfff1cf);
+      function sweep(t,outer){
+        const q=1-t;
+        return stencil(3*q*q+2*t*q*(outer?84:73)+104*t*t,
+          (outer?84:76)*q*q+130*t*q+25*t*t,.123);
+      }
+      for(let i=0;i<12;i++)o.quad(sweep(i/12,false),sweep(i/12,true),sweep((i+1)/12,true),sweep((i+1)/12,false));
+      o.col(0xffd27b);
+      const star=[[106,2],[110,14],[123,17],[110,21],[105,34],[102,21],[89,18],[102,14]];
+      for(let i=0;i<8;i++)triangle([106,17],star[i],star[(i+1)%8],.139);
+      // Shuttered bays and amber awnings face the lower yard.
+      for(let bay=-1;bay<=1;bay++){
+        const x=bay*4.45;
+        c(x,0,3.73);
+        o.col(P.seal).box(0,0,0,3.93,2.68,.25)
+          .col(0x171d1e).box(0,.08,.12,3.48,2.43,.021)
+          .col(0xc58941).box(0,2.62,.29,4.19,.213,.84);
+        // Roll into the header as the truck reverses. The darker recess
+        // stays fixed in the wall while the pallet slides into the building.
+        o.bone(W.SHUTTER,bay+1,floor+2.49)
+          .col(0x7d8277).box(0,.1,.153,3.44,2.36,.039)
+          .col(0x454b4d).box(0,1.65,.178,3.45,.48,.046);
+        for(let i=0;i<6;i++)o.col(0x555b58).box(0,.18+i*.26,.18,3.38,.034,.035);
+        o.bone().col(0x434548).box(0,.08,.53,2.52,.71,.64);
+        for(const d of both)o.col(P.stripe).box(d*1.21,.79,.53,.09,.025,.64);
+        for(const d of both)o.col(P.stripe).box(d*1.948,0,.41,.147,.82,.15);
+        lamp(o,0,2.45,.16,1.52,.076,.09,0xffdba5);
+        kit.hazard(x,.04,4.64,3.45,.23,8);
+      }
+      // Furnace flues with sooted rims, bands, pipe feeds and service gallery.
+      for(let i=0;i<2;i++){
+        const flue=S.flues[i],x=flue.x,h=flue.y-floor-.16;
+        c(x,0,flue.z-42.8);
+        o.col(trim).cyl(0,0,0,.862,3.96,12,.752)
+          .col(0xb9ae96).cyl(0,3.94,0,.655,h-3.94,12,.537)
+          .col(0xb75336).cyl(0,h-.68,0,.585,.69,12,.568).cyl(0,h-2.05,0,.641,.643,12,.621)
+          .col(0x342f2b).lathe(0,h,0,[[.62,-.1],[.62,.16],[.448,.16],[.428,.012],[0,.012]],12);
+        for(let k=0;k<3;k++)o.col(P.edge).cyl(0,.18+k*1.43,0,.892-k*.032,.139,10);
+        o.col(P.edge).cyl(0,5.11,0,.736,.2,10);
+        lamp(o,-.558,h-.1,.19,.129,.16,.124,0xff6036);
+      }
+      c(-8.01,2.83,4.12);
+      o.col(P.edge).box(0,0,0,3.86,.14,.91);
+      kit.rail(-8.01,2.98,4.49,3.84,0,.68);
+      for(const d of both)kit.beam([-8.01+d*1.3,1.91,3.67],[-8.01+d*1.3,2.86,4.52],.111);
+      kit.beam([-9.57,4.9,2.62],[-9.57,4.9,-1.97],.36,P.conduit);
+      kit.beam([-9.57,4.92,-1.96],[-9.57,3.54,-1.96],.36,P.conduit);
+      // Ventilation deck and wall louvers on the east end.
+      c(8.28,0,3.67);
+      o.col(P.panel).box(0,0,0,2.71,2.76,1.83)
+        .col(P.seal).box(0,.42,.92,2.29,1.97,.067);
+      for(let i=0;i<8;i++)o.col(trim).box(0,.46+i*.245,.986,2.36,.104,.126);
+      kit.cooler(8.31,2.76,3.71,2.45,1.56);
+      for(const sign of both){
+        c(sign*9.78,0,0,sign*Math.PI*.5);
+        o.col(trim).box(0,1.24,.03,6.94,1.37,.09);
+        for(let i=-2;i<=2;i++)o.col(glass).mat(.17,.52).box(i*1.34,1.45,.09,1.17,.97,.03);
+        o.mat().col(steel).box(0,.44,.04,6.64,.19,.18);
+      }
+      // A concrete apron reaches the inbound road through a break in its
+      // shoulder. Keep clear space for a full-length truck at each door.
+      c(0,-.084,7.48);
+      const shoulder=G.SERVICE_X+2.5;
+      o.col(0x877e6f).box((10.85+shoulder)*.5,0,0,10.85-shoulder,.062,5.17);
+      for(let i=-2;i<=2;i++)o.col(0x6f675e).box(4.45*i,.063,0,.06,.012,5.08);
+      for(let i=-2;i<=1;i++)o.col(0xd6ae66).box(4.45*i+2.225,.078,-.09,.12,.011,4.32);
+      for(let i=-1;i<=1;i++)for(const d of both){
+        const x=4.45*i+d*.74;
+        o.col(0x776f63).box(x,.067,-.14,.26,.01,4.01);
+        for(let j=0;j<5;j++)o.col(0x675e54).box(x,.08,-1.74+j*.68,.215,.01,.14);
+      }
+      for(let i=0;i<6;i++)o.col(0xcabe9b).box(shoulder+1.43,.083,i*.8-2,1.78,.013,.29);
+      for(let i=0;i<4;i++){
+        c(7.73+i%2*1.46,-.029,5.62+Math.floor(i/2)*1.13);
+        caseBox(o,i%2?olive:0x83583b);
+      }
+      o.at().mat().bone();
+    }
+
+    function serviceRoad(o) {
+      const paint=0xdccdac, stripe=0xdfa047;
+      // Join the painted junction onto the terrain apron, then descend
+      // between the mesas. Ground shading fades out past the texture edge.
+      o.at().mat().bone();
+      const strip=(x,w,a,b,y,color)=>{
+        const pt=(j,z)=>[serviceX(z)+x+j*w*.5,serviceY(z)+y,z];
+        o.col(color).quad(pt(-1,b),pt(1,b),pt(1,a),pt(-1,a));
+      };
+      for(let z=29;z<221;){
+        const end=Math.min(z+(z<53?1:z<81?4:10),221);
+        if(z>=38){
+          strip(0,5.48,z,end,.025,0x8c7862);
+          strip(0,5.12,z,end,.038,0x655e57);
+          for(const x of [-2.07,-.76,.76,2.07])strip(x,.21,z,end,.043,0x5c554f);
+        }
+        for(const d of both)if(d<0||end<=48||z>=53)strip(d*2.37,.10,z,end,.05,paint);
+        z=end;
+      }
+      for(let z=29;z<220;z+=3.0)strip(0,.117,z,z+1.42,.058,stripe);
+      strip(1.34,2.37,29.26,29.52,.069,paint);
+      // Roadside guide posts, leaving a turning gap at the service apron.
+      for(const d of both)for(let z=38;z<76;z+=6){
+        if(z===50&&d>0)continue;
+        const X=serviceX(z)+3.29*d;
+        o.at(X,serviceY(z),z).col(0x43423c).box(0,-.17,0,.183,1.04,.167)
+          .col(stripe).box(0,.57,0,.197,.303,.182);
+      }
+      o.at().bone().mat();
+    }
     function laneDist(x,z){
       // Nearest point on the dispatch spline, without stair-stepped tire tracks.
       x=Math.abs(x);
@@ -675,7 +910,8 @@
       let c=et.mix(gt(0xae7955),gt(0xe8c899),at(.2,.76,broad));
       const field=at(20,9,Math.abs(z+3))*at(47,30,Math.abs(x));
       c=et.mix(c,gt(0xb29676),field*(.19+.51*at(.32,.63,fine)));
-      const road=laneDist(x,z)+(dust-.5)*.13;
+      const entry=Math.abs(x-G.SERVICE_X)+.31-1.24*at(31.2,27.6,z);
+      const road=(z>26.5?Math.min(laneDist(x,z),entry):laneDist(x,z))+(dust-.5)*.13;
       const yard=Math.min(Math.hypot(x,z-26)-5.46,Math.hypot(Math.abs(x)-37,z-17)-4,Math.max(Math.abs(Math.abs(x)-49)-7.11,Math.abs(z)-8.74));
       c=et.mix(c,gt(0x987e64),at(1.17,-.48,yard+fine-.51));
       c=et.mix(c,gt(0xd4ad7d),at(3.52,2.96,road));
@@ -686,7 +922,17 @@
       c=et.mix(c,gt(0x6b625a),at(5.37,4.66,loop));
       c=et.mix(c,gt(0x5c5755),at(.56,-.54,lot));
       const tracks=at(.28,.06,Math.abs(Math.abs(road-1.55)-.74));
-      return et.mul(c,(.79+fine*.21+dust*.19)*(1-.23*tracks*at(5,9,Math.abs(x))*at(30.72,27.3,Math.abs(x))));
+      // Baked once into the existing terrain map. The tank route crosses
+      // both gates at z=-1. Dust interrupts the tread marks in exposed sand.
+      const shoulder=at(.49,.02,Math.abs(road-2.9)+.27*(fine-.5));
+      const ruts=tracks*at(5,9,Math.abs(x))*at(30.72,27.3,Math.abs(x));
+      const lane=Math.abs(z+1+.11*Math.sin(x*.35));
+      const tread=at(.45,.19,Math.abs(lane-1.29)+.15*(dust-.5))*at(47,39,Math.abs(x));
+      const print=tread*(.11+.17*dust+.065*Math.cos(x*9.2))*at(.22,.67,fine);
+      const scuff=at(2.74,1.55,lane+fine*.56)*at(47,38,Math.abs(x));
+      const apron=at(2.35,.28,yard+fine*.62);
+      const bank=at(1.39,.12,Math.abs(Math.abs(z-G.riverZ(x))-2.35)+fine*.45);
+      return et.mul(c,(.76+fine*.23+dust*.22)*(1-.23*ruts-.12*shoulder-print-.07*scuff-.13*apron-.23*bank));
     };
     S.paint = (l, c) => {
         const s = new Uint8Array(l * c * 4);
@@ -717,12 +963,20 @@
               Rt = et.mul([1, 1, 1], c.range(0.94, 1.06));
             l.tri(bt, Lt, Ft, [It, It, It]).tri(bt, Ft, Tt, [Rt, Rt, Rt]);
           }
-        l.bone();
+        // Continue both banks through the outer rim, sampling the last
+        // playable cross-section along the bend for terrain and water depth.
+        const riverEnd=76;
+        function riverBed(X,Z){
+          const edge=F(X,-G.HX,G.HX);
+          if(edge===X)return x(X,Z);
+          const taper=1+.12*at(0,9,Math.abs(X-edge));
+          return x(edge,G.riverZ(edge)+(Z-G.riverZ(X))*taper);
+        }
         l.bone(W.WATER);
-        for (let U = -G.HX; U < G.HX; U++)
-          for (let q = -12; q < 12; q++) {
-            const dt = (Rt, Xt) => [U + Rt, G.WATER_Y, G.riverZ(U + Rt) + (q + Xt) * 0.35],
-              bt = (Rt) => [F(G.WATER_Y - x(Rt[0], Rt[2]) + 0.5, 0, 2), 0, 0],
+        for (let U = -riverEnd; U < riverEnd; U++)
+          for (let q = -9; q < 9; q++) {
+            const dt = (Rt, Xt) => [U + Rt, G.WATER_Y, G.riverZ(U + Rt) + (q + Xt) * (4.2/9)],
+              bt = (Rt) => [F(G.WATER_Y - riverBed(Rt[0], Rt[2]) + 0.5, 0, 2), 0, 0],
               Tt = dt(0, 1),
               Ft = dt(1, 1),
               Lt = dt(1, 0),
@@ -736,7 +990,15 @@
         let dx=Math.max(0,Math.abs(X)-G.HX),dz=Math.max(0,Math.abs(Z)-G.HZ);
         const edge=Math.max(dx,dz);
         const y=H(X,Z), m=at(0,14,edge);
-        return [X,_t(y,-4.2+at(8,37,edge)*(V(.04*X,.052*Z)-.2)*5,m),Z];
+        let floor=_t(y,-4.2+at(8,37,edge)*(V(.04*X,.052*Z)-.2)*5,m);
+        if(dx>0 && Math.abs(X)<=riverEnd && Z< -15)
+          floor=_t(floor,riverBed(X,Z),at(10,5,Math.abs(Z-G.riverZ(X))));
+        if(Z>=G.HZ){
+          const lane=at(14,8,Math.abs(X-serviceX(Z)));
+          const yard=at(30,25,Math.abs(X))*at(62,53,Z);
+          floor=_t(floor,serviceY(Z),Math.max(lane,yard)*at(38,41,Z));
+        }
+        return [X,floor,Z];
       }
       function rim(X,Z,X1,Z1,step){
         for(let xx=X;xx<X1;xx+=step)for(let zz=Z;zz<Z1;zz+=step){
@@ -778,12 +1040,27 @@
         mesa(i*16+rnd.range(-4,4),rnd.range(-91,-68),rnd.range(11,23),rnd.range(12,33));
         mesa(i*12+rnd.range(-5,5),rnd.range(-58,-48),rnd.range(6,13),rnd.range(6,16));
       }
-      for(const d of both)for(let i=-4;i<=5;i++)mesa(d*rnd.range(70,85),i*13,rnd.range(7,17),rnd.range(4,18));
+      for(const d of both)for(let i=-4;i<=5;i++){
+        // Bury the end of the water strip beneath an existing cliff.
+        const side=d*rnd.range(70,85), X=i===-2?d*(riverEnd+2):side;
+        const Z=i===-2?G.riverZ(X):i===-3?-42:i*13;
+        mesa(X,Z,rnd.range(7,17),rnd.range(4,18));
+      }
       for(const [x,z,r,h] of [[-47,-36,7,7],[-39,-37,4,5],[-14,-39,5,6],[24,-39,7,5],[39,-36,4,6],[46,-38,6,9],[52,-36,3,4],[-54,27,6,4],[-49,29,3,3],[55,28,7,4],[28,37,3,2],[-38,32,3,3]])mesa(x,z,r,h);
-      function rock(X,Z,size){
-        const y=H(X,Z);
-        o.bone(18).at(X,y-.15*size,Z,rnd()*6.28,size).col(rnd.pick([0xb59070,0xc7946b,0x906d55,0x987c69,0xd4af88]))
-          .lathe(0,0,0,[[.7,-.2],[.62,.24],[.29,.53],[0,.59]],6,.33,rnd);
+      function rock(X,Z,size,r=rnd){
+        const y=riverBed(X,Z);
+        o.bone(18).at(X,y-.15*size,Z,r()*6.28,size).col(r.pick([0xb59070,0xc7946b,0x906d55,0x987c69,0xd4af88]))
+          .lathe(0,0,0,[[.7,-.2],[.62,.24],[.29,.53],[0,.59]],6,.33,r);
+      }
+      // Overlapping spurs hide the channel as it bends behind the canyon rim.
+      for(const d of both){
+        mesa(d*72,G.riverZ(d*72)+3.6,4.9,5.3);
+        mesa(d*70,G.riverZ(d*70)-4.2,3.6,4.2);
+      }
+      const shoal=ct(536);
+      for(const side of both)for(const bank of both)for(let i=0;i<3;i++){
+        const X=side*(G.HX+shoal.range(.3,5.1));
+        rock(X,G.riverZ(X)+bank*shoal.range(2.3,3.4),shoal.range(.7,2.1),shoal);
       }
       // Layered, jointed date palm fronds with lighter folded upper surfaces.
       function palm(X,Z,k){
@@ -808,7 +1085,7 @@
         }
         o.bone().at();
       }
-      for(const [a,b,n] of [[-51,-21,5],[-28,-21,4],[7,-23,3],[32,-21,4],[52,-23,3],[-48,17,3],[47,16,2],[-31,29,2],[37,28,3],[-22,39,2],[55,24,1]]){
+      for(const [a,b,n] of [[-51,-21,5],[-28,-21,4],[7,-23,3],[32,-21,4],[52,-23,3],[-48,17,3],[47,16,2],[-31,29,2],[37,28,3],[-31,42,2],[55,24,1]]){
         for(let k=0;k<n;k++)palm(a+(k-n*.5)*2.52,b+rnd.range(-1.3,1.51),rnd.range(.65,1.25));
       }
       function clear(X,Z){
@@ -837,6 +1114,7 @@
       // Gravel, scree and desert scrub around outcrops, stream and the back of the yard.
       for(let i=0;i<485;i++){
         const X=geology.range(-57,57),Z=i<195?geology.range(-36,-31):i<386?geology.range(37.52,43.8):G.riverZ(X)+geology.range(2.45,3.3);
+        if(Z>37&&X>-26&&X<12)continue;
         const k=geology.range(.18,1.39),Y=bed(X,Z)[1];
         o.bone(18).at(X,Y-k*.24,Z,geology()*4,k).col(geology.pick([0x85634c,0xb29373,0xb29980,0xa27c60])).lathe(0,0,0,[[.57,-.27],[.69,.19],[.5,.47],[0,.65]],6,.33,geology);
         if(i%3===0)for(let j=0;j<9;j++){
@@ -961,7 +1239,7 @@
         // Two functional sides to the compound: vehicle service to the west
         // and an elevated dispatch office facing the loading line to the east.
         for(const side of both){
-          const X=15.11*side,Z=33.17,Y=H(X,Z)+.125;
+          const X=side<0?-21.64:15.11,Z=side<0?38.98:33.17,Y=bed(X,Z)[1]+.125;
           const c=(x=0,y=0,z=0,...args)=>o.bone().mat().at(X+x,Y+y,Z+z,...args);
           const kit=yardTools(o,c);
           kit.pad(5.59,6.92);
@@ -1054,10 +1332,12 @@
         }
         o.at().bone().mat();
       }
+      factory(o);
+      serviceRoad(o);
       o.at().bone();
-      for(const [X,Z,r,h] of [[-36,49,10,7],[-29,45,6,4],[21,47,8,5],[14,47,4,3],[37,51,13,9],[2,54,12,9],[-12,58,14,11],[-41,66,17,12],[31,64,12,12]])mesa(X,Z,r,h);
+      for(const [X,Z,r,h] of [[-36,49,10,7],[-30,47,6,4],[21,49,8,5],[14,53,4,3],[37,51,13,9],[6,66,10,9],[-28,58,9,11],[-41,66,17,12],[31,64,12,12]])mesa(X,Z,r,h);
       for(const d of both){
-        palm(d*20,40,.9);palm(d*21.6,41,1.23);
+        palm(d<0?-28:20,40,.9);palm(d<0?-29.6:21.6,41,1.23);
       }
       return o.done();
     };
@@ -1103,7 +1383,537 @@
    }
    return o.done();
  };
- S.tracer=()=>new Z().bone(17).col(0xffcf77,1).mat(3).box(0,-.5,0,1,1,1).done();
+ // All three aircraft share the roster's shadow pass and rotor joints.
+ // Dimensions use a nose-forward (+Z) frame, with the belly below Y=0.
+ S.supportAircraft=kind=>{
+   const o=new Z().bone(30),quad=kind==='quad',ac=kind==='ac130',
+     body=quad?0x696967:ac?0x636c73:0x8e8977,edge=0x969d98,
+     shadow=0x42484c,black=0x202629,glass=0x233e4a,pi=Math.PI;
+   const metal=c=>o.col(c).mat(.012,.34);
+   const band=()=>o.col(0xf8f5e6,1).mat(.21,.21);
+   const lamp=()=>o.col(0xffd795).mat(2.08,.11);
+   // Loft parallel bulkheads, from the tail toward the nose.
+   const hull=(rows,c=body)=>{
+     let last;
+     for(const [z,y,w,h] of rows){
+       const ring=[[1,0],[.82,.68],[.45,.95],[0,1],[-.45,.95],[-.82,.68],
+         [-1,0],[-.85,-.67],[-.49,-.93],[0,-1],[.49,-.93],[.85,-.67]]
+         .map(([u,v])=>[w*u,y+h*v,z]);
+       if(last)for(let i=0;i<12;i++){
+         const j=(i+1)%12;
+         metal(i<6?c:shadow).quad(last[i],last[j],ring[j],ring[i]);
+       }
+       last=ring;
+     }
+   };
+   // Horizontal rotors turn about joint 44. Forward-facing propellers
+   // use joint 45. Leave the cowling and spinner fixed to each nacelle.
+   const fan=(x,y,z,r,n)=>{
+     o.bone(ac?45:44,x,y,z);
+     for(let i=0;i<n;i++){
+       const a=i*2*pi/n;
+       if(ac)o.at(x,y,z,0,1,0,a);
+       else o.at(x,y,z,a,1,-pi/2);
+       metal(black).box(0,.08*r,0,.145*r,.92*r,.037*r,.72);
+       metal(edge).box(0,.92*r,0,.108*r,.07*r,.04*r);
+     }
+     o.at(x,y,z,0,1,ac?pi/2:0).bone(30);
+     metal(shadow).cyl(0,-.16*r,0,.206*r,.28*r,10,.164*r);
+     metal(edge).cyl(0,.12*r,0,.136*r,.041*r,10,.096*r);
+     o.at();
+   };
+   if(quad){
+     hull([[-4.72,.49,0,0],[-4.1,.44,.35,.21],[-2.26,.21,.59,.406],
+       [-.23,.03,.88,.62],[2.11,.024,.74,.57],[3.89,-.03,.55,.421],
+       [4.44,-.103,.31,.28],[4.49,-.116,0,0]]);
+     for(let j=0;j<2;j++){
+       const z=1.19+1.22*j,h=.84-.155*j;
+       hull([[z-.8,h-.52,.31,.156],[z-.53,h-.13,.49,.31],[z+.09,h-.09,.472,.26],[z+.88,h-.46,.352,.11]],glass);
+       metal(edge).box(0,h+.115,z-.33,.92,.058,.086);
+     }
+     metal(shadow).box(0,.47,-1,.98,.343,2.06,.81);
+     for(let i=0;i<7;i++)metal(black).box(0,.818,-1.73+i*.176,.645,.04,.09);
+     for(const d of [-1,1]){
+       metal(body).box(.335*d,.48,-4.16,.122,.875,1.09,.53,.59);
+       band().box(.335*d,1.018,-4.16,.1,.178,.841);
+       metal(shadow).box(1.34*d,-.157,.084,1.77,.318,4.241,.87);
+       for(const f of [-1,1]){
+         const x=d*2.497,z=f*1.936;
+         metal(body).lathe(x,0,z,[[1.53,-.237],[1.723,-.24],[1.808,-.089],
+           [1.808,.236],[1.698,.402],[1.517,.402],[1.517,-.237]],24);
+         metal(edge).lathe(x,0,z,[[1.706,.386],[1.693,.423],[1.508,.423],[1.504,.327]],24);
+         metal(black).lathe(x,0,z,[[1.502,.323],[1.502,-.24]],24);
+         fan(x,.105,z,1.46,7);
+         for(let i=0;i<8;i++){
+           o.at(x,.402,z,i*pi/4);
+           metal(shadow).box(0,.003,1.625,.05,.024,.168);
+         }
+         o.at();
+         for(const i of [-1,1])band().box(x+i*.166,-.1,z+1.791,.207,.41,.059);
+         lamp().box(x+d*1.8,.029,z,.049,.108,.28);
+       }
+       const x=1.58*d;
+       metal(body).box(x,-.373,3.017,.907,.61,1.572,.865);
+       metal(black).box(x,-.319,3.796,.807,.47,.144);
+       o.at(x,-.074,3.84,0,1,pi/2);
+       for(const i of [-1,0,1])for(const j of [-1,1])
+         metal(0xb19e72).cyl(i*.244,0,j*.115,.092,.129,7,.053);
+       o.at();
+       band().box(.817*d,.016,.031,.125,.489,.56);
+     }
+     metal(shadow).ball(0,-.15,4.417,.214,10);
+     lamp().ball(0,-.147,4.569,.085,8);
+     metal(black).ball(0,-.45,3.241,.435);
+     o.at(0,-.788,0,0,1,pi/2);
+     metal(shadow).cyl(0,2.891,0,.219,1.523,10,.19);
+     for(let j=0;j<6;j++)metal(black).cyl(.117*Math.sin(j*pi/3),4.34,.117*Math.cos(j*pi/3),.049,1.28,6);
+     for(const z of [4.73,5.397])metal(edge).cyl(0,z,0,.19,.112,10);
+     return o.done();
+   }
+   const span=ac?9.54:5.42,tail=ac?-5.91:-4.11,wingY=ac?.85:.834;
+   hull(ac?[[-7.39,1,0,0],[-6.54,.91,.314,.297],[-4.742,.536,.82,.73],
+     [-2.79,.113,1.22,1.16],[3.586,.05,1.31,1.27],[5.14,.06,1.148,1.213],
+     [6.211,-.216,.826,.799],[6.754,-.237,.514,.541],[7.036,-.221,0,0]]:
+     [[-5.13,.409,0,0],[-4.16,.346,.42,.462],[-2.556,.09,1.085,.864],
+     [-1.912,.038,1.196,1.133],[2.617,.025,1.115,1.114],[3.34,.068,.89,1.037],
+     [4.014,-.116,.674,.744],[4.466,-.226,0,0]]);
+   const nose=ac?5.55:3.44;
+   hull([[nose-.87,.53,.01,.01],[nose-.709,.568,.91,.547],[nose-.41,.674,.984,.636],
+     [nose+.33,.499,.994,.317],[nose+.576,.362,.731,.112],[nose+.59,.362,0,0]],glass);
+   // Reinforced glazing struts, nose radome and dorsal service panels.
+   for(let j=-2;j<=2;j++){
+     o.at(j*.355,1.291-Math.abs(j)*.105,nose-.397,0,1,.652);
+     metal(body).box(0,-.05,.001,.075,.096,1.128);
+   }
+   o.at();
+   metal(shadow).ball(0,-.22,ac?6.652:4.142,ac?.503:.365,12,.94);
+   metal(black).ball(0,ac?-.864:-.718,nose,.23,10);
+   const top=ac?1.294:1.16;
+   metal(shadow).box(0,top,-.286,.917,.081,1.927,.897);
+   metal(body).box(0,top+.083,-.286,.733,.072,1.785,.934);
+   for(let j=0;j<5;j++)metal(shadow).box(0,top+.151,-.912+j*.181,.58,.032,.087);
+   metal(shadow).box(0,top-.095,1.356,.074,.527,.272,.457);
+   lamp().box(0,top+.434,1.356,.05,.083,.107);
+   for(const d of [-1,1]){
+     // Tapered upper wing, two IFF chevrons, wingtip marker, tailplane.
+     const foil=(x0,x1,z,w,v,c,team=false)=>{
+       const x=(x0+x1)*d*.5;
+       o.at(x,wingY,z,0,1,0,-d*pi/2);
+       (team?band():metal(c)).box(0,(x0-x1)/2,0,.31,x1-x0,w,1,v/w);
+       o.at();
+     };
+     const mark=ac?.753:.633;
+     foil(.32,span*mark,.236,2.48,2.133,body);
+     foil(span*mark,span*(mark+.046),.236,2.133,2.041,edge,true);
+     foil(span*(mark+.046),span*(mark+.069),.236,2.041,1.982,body);
+     foil(span*(mark+.069),span*(mark+.111),.236,1.982,1.924,edge,true);
+     foil(span*(mark+.111),span,.236,1.924,1.486,body);
+     // Flap hinges on the trailing edge and chordwise panel joins.
+     for(let j=0;j<5;j++){
+       const section=(span*mark-1.1)/5;
+       o.at((1.1+section*(j+.5))*d,wingY+.155,-.889+.029*j);
+       metal(shadow).box(0,.002,.272,section-.016,.011,.041);
+       metal(shadow).box(section*.5,.002,1.109,.021,.008,2.074);
+       metal(edge).box(-.137,.006,.197,.067,.028,.186);
+     }
+     o.at();
+     lamp().box(d*span,wingY,.31,.112,.122,.31);
+     metal(body).box(d*(ac?1.862:1.333),.84,tail,ac?3.712:2.672,.21,1.357,.907);
+     for(const offset of ac?[3.03,6.46]:[5.076]){
+       const x=offset*d;
+       if(ac){
+         o.at(x,.64,0,0,1,pi/2);
+         metal(body).cyl(0,-1.08,0,.297,2.916,12,.549);
+         metal(shadow).cyl(0,1.836,0,.55,.321,12,.43);
+         metal(black).cyl(0,2.145,0,.386,.347,12,.265);
+         fan(x,.64,2.463,1.482,5);
+       }else{
+         metal(shadow).cyl(x,-.644,.286,.312,2.645,10,.51);
+         metal(body).box(x,-.462,.286,1.143,2.047,1.379,.858);
+         metal(edge).cyl(x,1.585,.286,.51,.451,10,.367);
+         fan(x,2.11,.286,2.574,4);
+         metal(body).box(2.586*d,.365,tail,.144,1.836,1.33,.78,.639);
+         band().box(2.586*d,1.427,tail,.145,.266,1.114);
+         metal(shadow).box(.77*d,-1.55,-.42,.089,.88,2.834);
+       }
+     }
+     for(let j=0;j<3;j++)metal(black).ball((ac?1.29:1.14)*d,.225,2.01-j*.786,.173,8);
+     metal(shadow).box((ac?1.21:1.056)*d,-.66,-.192,.416,.477,3.51,.876);
+   }
+   if(ac){
+     o.at(0,.894,tail,0,1,-.274);
+     metal(body).box(0,0,0,.272,3.581,2.524,.48,.496);
+     for(const h of [2.226,2.692])band().box(0,h,0,.195,.286,1.789-(h-2.226)*.32);
+     lamp().box(0,3.571,0,.101,.103,.306);
+     for(const z of [1.35,-1.971]){
+       o.at(0,-.48,z,0,1,0,-pi/2);
+       metal(shadow).cyl(0,1.16,0,.237,.626,10,.196);
+       metal(black).cyl(0,1.736,0,.106,.904,10);
+       metal(edge).cyl(0,2.461,0,.143,.117,10);
+     }
+   }else{
+     metal(black).box(0,-1.139,-.42,1.518,.183,2.82);
+     metal(shadow).cyl(0,-1.189,-.42,.198,.074,10);
+     for(const z of [-1.33,-.42,.49])lamp().box(0,-1.151,z,1.392,.036,.046);
+   }
+   return o.done();
+ };
+
+ // Single instanced mesh per chassis. Legs are drawn in local joint space
+ // (hip, knee, ankle), with the torso on a separate traversing ring.
+ S.mech=tier=>{
+   const o=new Z(),dog=tier===12,humanoid=tier===13,escort=tier===16,end=ut.mechReach(tier);
+   const frame=0x202631,iron=0x515b62,armor=dog?0xdda631:humanoid?0xd7ddde:tier===11?0x888e8c:0xbca27e,
+     rim=0xe5e0d1,core=escort?0xffad38:0x51ceff;
+   const paint=()=>o.col(0xd6d6d6,1).mat(.11,.24);
+   const hot=()=>o.col(core).mat(2.25,.3);
+   const metal=c=>o.col(c).mat(.014,.36);
+   // Common belt-fed gun with a muzzle brake, slotted handguard, ammunition
+   // box, optic and exposed feed. Joint 25 pivots about the bore.
+   function machineGun(){
+     const y=ut.mechPivot(tier)/ut.mechScale(tier);
+     o.at().bone(25,y,tier===11?1:0);
+     metal(frame).box(0,y-.108,.19,.234,.217,.803,.942);
+     metal(iron).box(0,y-.087,.61,.192,.161,.536,.921);
+     metal(frame).box(0,y+.085,.224,.161,.061,.52);
+     for(let j=0;j<6;j++)metal(frame).box(0,y-.029,.422+.073*j,.199,.061,.04);
+     metal(0x636545).box(-.202,y-.238,.231,.227,.326,.406,.88);
+     metal(frame).box(-.211,y+.039,.231,.235,.062,.411);
+     for(let j=0;j<5;j++)metal(0xd8a444).box(-.2+.035*j,y+.113,.205,.024,.047,.163);
+     o.at(0,y,0,0,1,Math.PI/2);
+     metal(frame).cyl(0,.831,0,.052,end-.87,10);
+     metal(iron).cyl(0,.813,0,.096,.194,10,.067);
+     metal(iron).cyl(0,end-.179,0,.092,.172,10,.084);
+     metal(frame).cyl(0,end-.018,0,.055,.018,10);
+     for(let i=0;i<3;i++)metal(frame).cyl(0,end-.145+i*.039,0,.096,.016,8);
+     metal(iron).cyl(0,.663,.106,.044,.521,7);
+     metal(frame).cyl(0,-.053,-.17,.072,.268,8);
+     hot().cyl(0,.214,-.17,.05,.008,8);
+   }
+   if(tier===11){
+     // Six individually treaded hubs with sprung axles. The armored tub
+     // faces down the lane, while the gun and paired optics track targets.
+     const rubber=0x222328,brass=0xf0ac3d;
+     for(const d of [-1,1]){
+       for(const z of [-.711,0,.711]){
+         const x=.693*d;
+         o.bone(26,.334,z,d).at(x,.334,z,0,1,0,-d*Math.PI/2);
+         o.col(rubber).mat(.003,.018).cyl(0,-.146,0,.306,.292,14);
+         metal(iron).cyl(0,.14,0,.204,.036,10);
+         metal(frame).cyl(0,.169,0,.157,.044,10);
+         metal(brass).cyl(0,.208,0,.063,.029,6);
+         for(let i=0;i<12;i++){
+           o.at(x,.334,z,0,1,i*Math.PI/6);
+           o.col(0x383936).mat(.004,.079).box(0,.294,0,.29,.041,.094,.93);
+           if(i%3===0)metal(armor).box(.219*d,.066,0,.029,.104,.042);
+         }
+       }
+     }
+     o.at().bone(27);
+     metal(frame).box(0,.209,0,1.22,.419,1.876,1.013,1.039);
+     metal(armor).box(0,.576,0,1.266,.235,2.083,.886,.868);
+     paint().box(0,.726,-.015,1.232,.139,1.866,.904);
+     metal(iron).box(0,.423,.98,.993,.214,.172,.973);
+     for(let j=-2;j<=2;j++)metal(frame).box(j*.094,.461,1.058,.061,.139,.026);
+     for(const d of [-1,1]){
+       metal(frame).box(.684*d,.68,0,.431,.077,2.152,.941);
+       paint().box(.701*d,.741,.081,.318,.091,1.856,.893);
+       metal(brass).box(.71*d,.812,.632,.329,.044,.147);
+       metal(frame).box(d*.432,.521,1.004,.247,.185,.142);
+       hot().box(d*.432,.578,1.071,.169,.072,.024);
+       for(let i=0;i<4;i++)metal(frame).box(.304*d,.85,-.803+.094*i,.343,.041,.046);
+     }
+     metal(frame).cyl(0,.842,0,.448,.094,12);
+     o.bone(28);
+     metal(iron).cyl(0,.923,0,.381,.131,12,.337);
+     paint().box(0,1.017,-.151,.796,.256,.649,.893);
+     metal(frame).box(0,1.243,-.213,.68,.132,.415,.783);
+     metal(iron).cyl(-.217,1.302,-.291,.034,.462,7,.021);
+     metal(brass).cyl(-.217,1.735,-.291,.034,.067,6);
+     metal(iron).box(.294,1.189,.058,.176,.289,.19);
+     metal(frame).box(.282,1.411,.059,.412,.241,.332,.908);
+     o.at(.26,1.532,.222,0,1,Math.PI/2);
+     metal(armor).cyl(0,0,0,.104,.077,10);
+     hot().cyl(0,.068,0,.071,.02,10);
+     metal(brass).cyl(.137,.009,0,.036,.039,6);
+     machineGun();
+     return o.done();
+   }
+   if(dog){
+     // The front and opposite rear paws plant together. The forward pair
+     // folds back at the elbow, while the hind knees point forward.
+     for(const d of [-1,1])for(const pair of [-1,1]){
+       const x=.403*d,offset=pair*.688;
+       o.bone(21,d*pair,offset).at(x-.114,0,0,0,1,0,-Math.PI/2);
+       metal(frame).cyl(0,0,0,.188,.228,10);
+       metal(iron).cyl(0,-.016,0,.128,.26,10);
+       metal(rim).cyl(0,-.022,0,.061,.272,6);
+       o.at();
+       metal(frame).box(x,-.579,0,.132,.562,.147);
+       paint().box(x,-.474,0,.188,.38,.209,1.12);
+       metal(armor).box(x,-.468,0,.191,.082,.214);
+       o.bone(22,d*pair,offset).at(x-.109,0,0,0,1,0,-Math.PI/2);
+       metal(frame).cyl(0,0,0,.115,.218,8);
+       metal(iron).cyl(0,-.011,0,.078,.24,8);
+       o.at();
+       metal(iron).box(x,-.57,0,.091,.552,.092,1.2);
+       metal(frame).box(x,-.351,0,.131,.349,.143);
+       metal(rim).cyl(x,-.536,pair*.071,.024,.448,6);
+       o.bone(23,d*pair,offset);
+       metal(frame).ball(x,-.035,.023,.121,8,.83);
+       metal(iron).box(x,-.112,.051,.206,.067,.25,.847);
+     }
+     o.bone(24).at();
+     metal(frame).box(0,.813,0,.681,.428,1.911,.904);
+     metal(armor).box(0,.906,0,.738,.304,1.826,.944);
+     paint().box(0,1.138,-.045,.709,.167,1.732,.891);
+     metal(frame).box(0,.945,.918,.548,.238,.19,.837);
+     for(const d of [-1,1]){
+       o.at(d*.139,1.067,1.003,0,1,Math.PI/2);
+       metal(iron).cyl(0,0,0,.104,.061,10);
+       hot().cyl(0,.058,0,.066,.012,8);
+       o.at();
+       for(let j=0;j<5;j++)metal(iron).box(.366*d,.984,-.27+j*.136,.034,.128,.075);
+       metal(frame).box(.188*d,1.222,-.577,.153,.129,.387);
+     }
+     metal(iron).cyl(0,1.247,-.062,.279,.118,12);
+     metal(frame).cyl(0,1.361,-.062,.17,.143,8);
+     machineGun();
+     return o.done();
+   }
+   if(humanoid){
+     // A narrow waist, separate optical head, elbow actuators and a two-hand
+     // grip distinguish this upright industrial unit from a powered suit.
+     for(const d of [-1,1]){
+       const x=.323*d;
+       o.at().bone(21,d);
+       metal(frame).box(x,-.84,0,.236,.794,.24);
+       metal(armor).box(x,-.641,.027,.292,.473,.304,1.197);
+       metal(iron).cyl(x+d*.136,-.72,-.126,.048,.6,6);
+       o.bone(22,d).at(x-.181,0,0,0,1,0,-Math.PI/2);
+       metal(frame).cyl(0,0,0,.178,.362,10);
+       metal(rim).cyl(0,-.015,0,.1,.392,8);
+       o.at();
+       metal(iron).box(x,-.83,0,.163,.798,.191,1.44);
+       metal(frame).cyl(x,-.79,-.108,.061,.618,8);
+       metal(armor).box(x,-.613,.108,.241,.506,.171,1.28);
+       paint().box(x,-.399,.128,.322,.198,.17);
+       o.bone(23,d);
+       metal(frame).box(x,-.268,.084,.356,.121,.679,.951);
+       metal(armor).box(x,-.163,.062,.322,.264,.522,.839,.584);
+       o.bone(24);
+       metal(frame).ball(x,1.577,-.09,.194,8);
+       metal(iron).box(.301*d,1.557,-.014,.23,.332,.382,.781);
+       metal(armor).box(.522*d,2.424,.006,.322,.386,.528,.811);
+       paint().box(.522*d,2.552,.007,.329,.187,.551,.881);
+       metal(frame).cyl(.572*d,1.971,.017,.107,.546,8);
+       metal(iron).ball(.569*d,2.012,.079,.151,8);
+       // Swept forearms converge at the pistol grip and forward support.
+       const grab=d===-1?.775:.282;
+       o.at(.556*d,2.027,.099,-d*Math.atan2(.44,grab-.099),1,1.399);
+       const reach=Math.hypot(.44,grab-.099);
+       metal(frame).cyl(0,0,0,.096,reach,8);
+       metal(armor).cyl(0,.095,0,.131,reach-.226,8,.091);
+       metal(frame).box(0,reach-.133,.01,.216,.176,.223,.918);
+       o.at();
+     }
+     metal(frame).box(0,1.471,-.049,.76,.27,.425,.819);
+     metal(iron).cyl(0,1.72,-.064,.247,.577,8,.323);
+     for(let j=0;j<3;j++)metal(frame).cyl(0,1.768+j*.13,-.061,.277,.068,8);
+     metal(frame).box(0,2.068,-.075,.625,.638,.565,1.33);
+     paint().box(0,2.384,-.035,.811,.342,.667,1.1,.847);
+     metal(armor).box(0,2.421,.192,.673,.298,.251,.848);
+     metal(frame).box(0,2.491,.312,.353,.144,.079);
+     hot().box(0,2.543,.357,.226,.037,.018);
+     metal(iron).cyl(0,2.685,0,.143,.26,8);
+     metal(armor).ball(0,3.055,.064,.284,10,1.189);
+     metal(frame).box(0,2.952,.23,.494,.249,.29,.984,.84);
+     hot().box(0,3.02,.382,.327,.061,.019);
+     for(const d of [-1,1])metal(iron).box(d*.242,2.971,.028,.116,.251,.271);
+     machineGun();
+     return o.done();
+   }
+
+   if(escort){
+     // Low armored tub on twin tracks. Each side has five driven road
+     // wheels, a skirt over the return run and pads around both end wheels.
+     const y=ut.mechPivot(tier)/ut.mechScale(tier);
+     for(const d of [-1,1]){
+       const x=.956*d;
+       o.at().bone(27);
+       metal(frame).box(x,.038,0,.441,.576,2.104);
+       for(const side of [-1,1]){
+         for(let i=-5;i<=5;i++)metal(iron).box(x,side<0?0:.583,i*.21,.484,.053,.178);
+         for(let j=1;j<5;j++){
+           o.at(x,.314,side*1.05,0,1,side*j*Math.PI/5);
+           metal(iron).box(0,.267,0,.484,.054,.164);
+         }
+         o.at();
+       }
+       for(let i=-2;i<=2;i++){
+         const z=i*.525;
+         o.bone(26,.314,z,2*d).at(x,.314,z,0,1,0,-d*Math.PI/2);
+         metal(frame).cyl(0,-.21,0,.279,.442,12);
+         metal(iron).cyl(0,.229,0,.219,.041,12);
+         metal(armor).cyl(0,.261,0,.148,.037,8);
+         metal(frame).cyl(0,.288,0,.059,.023,6);
+         metal(rim).box(.104,.289,0,.04,.021,.043);
+       }
+       o.at().bone(27);
+       metal(armor).box(x,.633,0,.561,.209,2.709,.96,.905);
+       paint().box(x,.751,.901,.563,.126,.214);
+       metal(frame).box(x,.655,1.328,.384,.14,.116);
+       hot().box(x,.704,1.388,.263,.059,.02);
+       for(let j=0;j<4;j++)metal(frame).box(x,.832,-1.066+.128*j,.4,.025,.063);
+     }
+     metal(frame).box(0,.224,0,1.687,.478,2.689);
+     metal(armor).box(0,.626,0,1.827,.347,2.898,.911,.79);
+     paint().box(0,.957,-.162,1.707,.089,1.827,.927);
+     for(let i=-3;i<=3;i++)metal(iron).box(i*.124,.416,1.362,.077,.16,.044);
+     metal(frame).cyl(0,1.022,0,.69,.149,14);
+     o.bone(28);
+     metal(armor).box(0,1.127,-.141,1.487,.579,1.247,.847,.829);
+     for(const d of [-1,1]){
+       paint().box(d*.586,1.178,-.122,.272,.436,1.179,.809);
+       metal(frame).box(d*.586,1.344,.453,.193,.099,.054);
+     }
+     metal(iron).cyl(0,1.651,-.364,.228,.389,8);
+     metal(frame).box(0,1.936,-.378,1.434,.604,.352,.952);
+     metal(armor).box(0,2.023,-.38,1.496,.498,.296,.945);
+     metal(iron).box(0,2.079,-.377,1.343,.337,.393);
+     for(let i=1;i<=3;i++){
+       o.bone(28,i);
+       hot().box((i-2)*.412,2.15,-.377,.33,.124,.412);
+     }
+     o.bone(25,y,1);
+     for(const d of [-1,1]){
+       o.at(d*ut.escortBore,y,0,0,1,Math.PI/2);
+       metal(frame).cyl(0,.181,0,.18,.63,10,.147);
+       metal(iron).cyl(0,.714,0,.128,.414,10,.087);
+       metal(frame).cyl(0,.831,0,.066,end-.831,10);
+       metal(iron).cyl(0,end-.261,0,.101,.248,10,.091);
+       for(let i=0;i<3;i++)metal(frame).cyl(0,end-.201+i*.053,0,.103,.026,8);
+     }
+     return o.done();
+   }
+   for(const d of [-1,1]){
+     const x=.46*d;
+     // Recessed drive joints, shin plate, hydraulic piston and split toe.
+     o.bone(21,d).at();
+     metal(frame).box(x,-.85,0,.32,.88,.32);
+     metal(armor).box(x,-.62,.04,.415,.55,.42,1.16);
+     metal(iron).cyl(x,-.81,-.186,.056,.64,6);
+     metal(rim).cyl(x+d*.209,-.815,-.112,.041,.578,6);
+     metal(frame).box(x,-.476,.269,.284,.136,.026);
+     for(let j=0;j<3;j++)metal(iron).box(x,-.434+.044*j,.291,.241,.019,.032);
+     metal(armor).box(x,-.304,.235,.356,.123,.108,.816);
+     o.bone(22,d).at(x-.28,0,0,0,1,0,-Math.PI/2);
+     metal(frame).cyl(0,0,0,.248,.56,10);
+     metal(iron).cyl(0,-.016,0,.175,.592,8);
+     metal(rim).cyl(0,-.034,0,.092,.628,6);
+     metal(frame).cyl(0,-.047,0,.048,.654,6);
+     o.at();
+     metal(iron).box(x,-.82,0,.272,.845,.267);
+     metal(frame).box(x,-.64,.038,.44,.56,.36,1.1);
+     paint().box(x,-.585,.175,.425,.51,.169,1.17);
+     metal(rim).box(x,-.573,.187,.427,.067,.18);
+     metal(armor).box(x,-.373,.276,.36,.241,.096,.834);
+     metal(frame).box(x,-.342,.325,.24,.077,.02);
+     metal(rim).cyl(x+.157*d,-.82,-.16,.043,.607,6);
+     metal(0xe69e22).box(x,-.327,.339,.197,.039,.022);
+     o.bone(23,d);
+     metal(frame).box(x,-.265,.052,.54,.13,.824,.94);
+     metal(iron).box(x,-.14,.014,.52,.257,.57,.74);
+     for(const f of [-1,1]){
+       metal(armor).box(x+.127*f,-.154,.339,.214,.143,.355,.71,.65);
+       metal(frame).box(x+.127*f,-.173,.379,.215,.058,.309);
+     }
+     metal(iron).box(x,-.198,-.322,.429,.127,.184,.726);
+   }
+   o.bone(24);
+   metal(frame).box(0,1.39,-.055,1.36,.36,.682,.85);
+   metal(iron).cyl(0,1.66,0,.462,.39,10,.39);
+   metal(rim).cyl(0,1.76,0,.467,.066,10);
+   // Faceted shoulder yoke with a raised optical block and rear power pack.
+   metal(frame).box(0,1.91,0,1.07,.61,.986,1.32,1.17);
+   paint().box(0,2.5,0,1.448,.363,1.199,.79,.8);
+   metal(armor).ball(0,3.018,.154,.441,10,1.119);
+   metal(0xe6a528).ball(0,3.067,.19,.407,10,1.13);
+   metal(iron).box(0,2.82,.134,.726,.271,.655,.817);
+   metal(frame).box(0,2.847,.231,.801,.171,.632,.94);
+   o.col(0x4db6ff).mat(.79,.41).box(0,2.878,.468,.653,.308,.369,.851);
+   metal(frame).box(0,3.187,.262,.684,.082,.708,.81);
+   // Optical rangefinder, protective cheeks and transverse coolant lines.
+   for(const d of [-1,1]){
+     metal(iron).box(.468*d,2.704,.33,.141,.218,.468,.68);
+     metal(armor).box(.461*d,2.767,.478,.176,.214,.219,.683);
+     metal(frame).box(.49*d,2.03,.427,.223,.283,.217,.848);
+     for(let j=0;j<3;j++)metal(iron).box(.49*d,2.084+.07*j,.54,.164,.033,.046);
+     metal(rim).box(.488*d,2.488,.579,.14,.113,.061);
+     metal(frame).box(.488*d,2.509,.612,.087,.067,.024);
+   }
+   for(const d of [-1,1]){
+     metal(frame).box(d*.412,1.94,-.596,.475,.882,.489,.849);
+     for(let j=0;j<4;j++)metal(iron).box(d*.412,2.1+.152*j,-.828,.367,.061,.097);
+     metal(iron).box(d*.819,2.298,0,.621,.289,.515);
+     // Power armor encloses the shoulder, vents and gauntlet.
+     const sx=d*.934;
+     metal(frame).box(sx,1.867,-.017,.579,.764,.776,.948);
+     metal(armor).box(sx,2.302,0,.638,.881,1.29,.807);
+     paint().box(sx,2.566,0,.624,.503,1.33,.88);
+     metal(rim).box(sx,2.601,0,.638,.071,1.343,.99);
+     const front=.656;
+     metal(iron).box(sx,2.333,front,.386,.181,.07,.89);
+     for(let j=0;j<3;j++)metal(frame).box(sx,2.357+.049*j,front+.036,.301,.023,.032);
+     // Stencilled diagonal stripes on the outboard armor panel.
+     metal(iron).box(d*1.193,2.373,-.044,.115,.369,.714,.887);
+     for(let j=0;j<3;j++){
+       o.at(d*1.252,2.443,-.292+.183*j,0,1,.368);
+       metal(0xf4b438).box(0,0,0,.034,.278,.107);
+     }
+     o.at();
+     metal(frame).box(sx,3.04,-.16,.431,.357,.954,.824);
+     for(let j=0;j<3;j++)hot().box(sx,3.387,-.389+.186*j,.25,.025,.093);
+     metal(iron).box(1.212*d,1.89,.103,.196,.584,.774,.82);
+     // Both armored forearms converge on the rotary weapon's handles.
+     o.at(sx,2.06,.076,-d*.627,1,1.781);
+     metal(frame).cyl(0,0,0,.198,1.058,8);
+     metal(armor).box(0,.198,0,.443,.559,.468,.841);
+     paint().box(0,.59,0,.416,.117,.447);
+     o.at();
+     metal(frame).box(.419*d,1.686,.899,.318,.366,.389,.86);
+     for(let j=-1;j<=1;j++)metal(iron).box(.41*d,1.839+j*.092,1.099,.289,.066,.074);
+     metal(iron).box(.357*d,1.622,.907,.117,.474,.104);
+   }
+   // Six shoulder tubes. The rocket socket sits in the upper middle tube.
+   const pod=ut.siegePod;
+   metal(armor).box(pod.x,3.164,.035,.862,.531,1.325,.922);
+   metal(frame).box(pod.x,3.185,.678,.811,.448,.093,.95);
+   for(let j=-1;j<=1;j++)for(let i=0;i<2;i++){
+     o.at(pod.x+j*.243,pod.y-.195*i,pod.z,0,1,Math.PI/2);
+     metal(iron).cyl(0,-.064,0,.102,.055,10);
+     metal(0x101416).cyl(0,-.015,0,.074,.015,10);
+   }
+   const y=ut.mechPivot(tier)/ut.mechScale(tier);
+   o.bone(25,y).at(0,y,0,0,1,Math.PI/2);
+   metal(frame).cyl(0,.457,0,.344,.834,12);
+   metal(armor).cyl(0,.612,0,.372,.528,12);
+   metal(iron).cyl(0,1.162,0,.394,.215,12,.339);
+   o.bone(25,y,0,1);
+   for(let j=0;j<6;j++){
+     const angle=j*Math.PI/3,x=.197*Math.sin(angle),z=.197*Math.cos(angle);
+     metal(frame).cyl(x,1.302,z,.074,end-1.302,8);
+     metal(iron).cyl(x,end-.083,z,.083,.073,8);
+     metal(0x090c0e).cyl(x,end-.012,z,.053,.012,8);
+   }
+   for(const z of [1.486,2.04,end-.24]){
+     metal(iron).cyl(0,z,0,.305,.143,12);
+     metal(frame).cyl(0,z+.052,0,.317,.044,12);
+   }
+   return o.done();
+ };
+ S.Builder=Z;
+ S.tracer=(color=0xffcf77)=>new Z().bone(17).col(color,1).mat(3).box(0,-.5,0,1,1,1).done();
  (ut.Models = S),
       (ut.BONE = W),
       (ut.hex = gt);

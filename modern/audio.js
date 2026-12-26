@@ -1,5 +1,5 @@
 // Tactical mix. The controller forwards each simulation event, then plays its UI cues.
-// Unit IDs are the 26 dry, mono WAVs in the embedded asset bank.
+// Unit IDs refer to mono WAVs in the embedded asset bank.
 ((WG) => {
   'use strict';
   const factions = ['east','west'];
@@ -106,7 +106,7 @@
     if (!ctx || !window.unitSounds) return;
     if(warming) return warming;
     warming=(async()=>{
-      const ids=Array.from(new Set([...trucks,'east-rifle','west-rifle',...Object.keys(window.unitSounds)]));
+      const ids=Array.from(new Set(['ciws-burst',...trucks,'east-rifle','west-rifle',...Object.keys(window.unitSounds)]));
       for(let i=0;i<ids.length;i+=2) {
         await Promise.all(ids.slice(i,i+2).map(load));
       }
@@ -340,6 +340,16 @@
       play('shot',{pan:loc.pan,gain:.8*loc.volume});
     }
   }
+  // One rotary burst per firing solution. Both batteries can answer a volley
+  // together. Start deeper into the sample for each half of a split volley.
+  function ciwsBurst(e,sim) {
+    if(!running()||sim.offline?.(e.side))return;
+    const delay=e.fireDelay||0;
+    sample('ciws-burst',e,delay?.253:.342,{
+      key:'ciws:'+e.side+(delay?':follow':''),gap:.055,priority:4,unit:'ciws',electronic:1,
+      delay,offset:(e.paired||delay) ? .06 : 0,rate:e.side?1.04:.97,hold:.62
+    });
+  }
   function impact(e) {
     stopFlight(e);
     const kind=payload(e);
@@ -376,7 +386,7 @@
     const loc=locate(e), {hiss,pulse,clack}=fx(world,loc.pan,loc.volume);
     if(e.air) {
       // A tearing airframe, a turbine or rotor spinning down and debris.
-      const jet=role==='jet', id=jet?'jet':role==='heli'?'gunship':
+      const jet=role==='jet', id=jet?'jet':role==='heli'||role==='quad'?'gunship':role==='ac130'||role==='carrier'?'airlift':
         e.kind==='airlift'?'airlift':'medevac';
       const wreck=WG.game?.sim?.wreckage?.find(w=>w.uid===e.uid);
       sample(id,e,.249,{key:'engine-loss',gap:.604,priority:3,rate:1.15,wreck,
@@ -588,21 +598,57 @@
       case 'sale': {
         if(good===0&&tier>=6){
           if(disabled(1))break;
-          sample(support[tier],e,.302,{gap:3.21,priority:3,electronic:1,
-            unit:tier<=7?'evac':support[tier]});
+          sample(support[tier]||'rover',e,.302,{gap:3.21,priority:3,electronic:1,
+            unit:tier<=7?'evac':support[tier]||'rover'});
         }
-        if(good===1&&tier>=8&&!disabled(1)){
+        if(good===1&&tier>=8&&tier<=10&&!disabled(1)){
           sample(tier===8?'drone':'swarm',e,.175,{gap:3.04,length:1.58,priority:1,electronic:1});
         }
         if(good===2&&tier>=2&&!disabled(1)){
           sample(faction+(tier>=7?'-suit':'-powered'),e,.22,{gap:2.387,length:2.06,priority:2,electronic:1});
         }
-        if(good===3&&tier>=9&&!disabled(2)){
-          sample(tier===9?'gunship':'jet',e,.341,{gap:3.891,priority:3,electronic:2,
-            unit:tier===9?'heli':'jet'});
+        if(good===3&&!disabled(2)){
+          const role=WG.flights[tier];
+          if(role){
+            const id=role==='jet'?'jet':role==='carrier'||role==='ac130'?'airlift':'gunship';
+            sample(id,e,.341,{gap:3.891,priority:3,electronic:2,unit:role,rate:role==='quad'?1.23:role==='ac130'?.77:1});
+          }
         }
         break;
       }
+      case 'operation': {
+        for(const v of voices)if(v.unit||v.wreck||v.projectile)stopVoice(v);
+        if(e.kind==='emp')play('brick');
+        else{
+          const {blast,pulse,hiss}=fx(ui,0,.85);
+          focus(.9);blast(0,1.1);pulse(.03,2.2,136,29,.25,.018);hiss(.19,1.87,960,.26,.21,'lowpass');
+        }
+        break;
+      }
+      case 'beam': {
+        if(!running()||['chain','sweep','penetration'].includes(e.source)||!ready('beam:'+e.source,e.heavy?.21:.13))break;
+        const loc=locate(e),{pulse,hiss}=fx(world,loc.pan,loc.volume*(e.heavy?.86:.42));
+        if(e.kind==='rail'){
+          hiss(0,.09,3710,.25);pulse(0,.215,515,45,.18,.003,'triangle');
+          pulse(.025,.46,128,43,.14);
+        }else{
+          pulse(0,.16,e.kind==='arc'?1560:1080,231,.1,.006,'triangle');
+          hiss(.01,.074,2650,.105);
+        }
+        break;
+      }
+      case 'flare':
+      case 'sam': {
+        const loc=locate(e),{hiss,pulse}=fx(world,loc.pan,loc.volume);
+        hiss(0,.52,3400,.3,.012,'bandpass',380);
+        pulse(0,.29,690,110,.12,.005,'triangle');
+        break;
+      }
+      case 'burst':
+        if(e.air){
+          sample(faction+'-ciws',e,.28,{key:'gunRun'+side,gap:.32,priority:2,length:.49,rate:e.tier===16?.7:1.15});break;
+        }
+        sample(faction+'-rifle',e,.21,{gap:.51,priority:1,length:.47,electronic:1});break;
       case 'volley': {
         if(now()<(cooldowns.get('unit:'+faction+'-rifle')||0))break;
         const interval=(.935-.27*intensity-.103*tension)*random(.84,1.312);
@@ -615,8 +661,7 @@
       case 'unitdown':unitDown(e);break;
       case 'crash':crash(e);break;
       case 'flak':
-        if(e.aa)sample(faction+'-ciws',e,.222,
-          {gap:.484,priority:2,length:.619,electronic:1,unit:'ciws'});
+        if(e.aa)ciwsBurst(e,sim);
         else sample(faction+'-rifle',e,.166,
           {key:'cover:'+side,gap:.576,priority:2,length:.438});
         break;
@@ -632,16 +677,21 @@
           offset:.72,length:clamp(e.remaining||.54,.07,.84),rate:.956,glide:1.55,travel:1,dive:true});
         break;
       case 'boom':impact(e);break;
-      case 'intercept':
+      case 'intercept': {
         stopFlight(e);
-        if(!running()||!ready('ciws',.583))break;
-        sample(faction+'-ciws',e,.241,{gap:1.067,priority:2,length:1.01,electronic:1,unit:'ciws'});
-        if(payload(e)==='drone'){
-          const loc=locate({x:e.tx,z:e.tz});
+        if(!running())break;
+        if(!e.defense&&!e.escort)ciwsBurst(e,sim);
+        // Muzzle report and airburst are separate spatial cues. Follow the
+        // tracer flight time and let each target of a split volley resolve.
+        if(!ready('airburst:'+side+(e.fireDelay?':follow':''),.17))break;
+        const drone=payload(e)==='drone', at=(e.fireDelay||0)+(e.flight??(drone?.078:.14));
+        const loc=locate({x:e.tx,z:e.tz});
+        if(drone){
           const {hiss,pulse}=fx(world,loc.pan,loc.volume);
-          hiss(.078,.182,3340,.214);pulse(.081,.174,545,96,.116);
-        }else fx(world,locate({x:e.tx,z:e.tz}).pan,.358).blast(.14,.83);
+          hiss(at,.182,3340,.214);pulse(at+.003,.174,545,96,.116);
+        }else fx(world,loc.pan,.358).blast(at,.83);
         break;
+      }
       case 'ram':
         // The tracks sample belongs to deployment, the main gun to actual fire.
         sample('east-tank',e,.316,{key:'tracks:'+side,gap:3.1,priority:3,

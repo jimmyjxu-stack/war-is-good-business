@@ -54,7 +54,7 @@ header{position:absolute;top:0;width:100%;height:var(--head);padding:0 var(--pad
 #track{display:block;width:100%}.teams,.opsTitle,.brickTitle{justify-content:space-between}
 .east{--t:255,85,66;--cl:var(--red)}.west{--t:56,149,255;--cl:var(--blue)}
 .side{color:var(--cl);gap:9px;text-transform:uppercase;font-size:clamp(14px,1.22vw,23px);letter-spacing:.6px;font-weight:800}
-.side i svg{width:1.25em;height:1.25em}.side b{font:var(--mono);color:var(--fg);font-size:12px;letter-spacing:0;background:#ffffff12;border-radius:3px;padding:3px 6px}
+.side b{font:var(--mono);color:var(--fg);font-size:12px;letter-spacing:0;background:#ffffff12;border-radius:3px;padding:3px 6px}
 .side.west{flex-direction:row-reverse}
 #line{height:7px;position:relative;margin:7px 0 8px;background:#308eea}#terr{height:100%;background:#e84c3e;transition:width .25s}
 #line:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#12171a99 0 1px,transparent 1px 5%)}
@@ -257,7 +257,10 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line)}th{color:#9cabb1;text
 .match{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--center) - 26px)}
 .side{height:calc(var(--center) - 9px);gap:10px;color:white;background:linear-gradient(90deg,rgba(var(--t),.23),transparent 76%),#101819ee;text-align:left;padding:0 calc(var(--center)*.34 + 7px) 0 16px;clip-path:polygon(0 0,100% 0,100% 100%,16px 100%);border-radius:5px 0 0 0}
 .side.west{padding:0 16px 0 calc(var(--center)*.34 + 7px);text-align:right;clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);background:linear-gradient(-90deg,rgba(var(--t),.26),transparent 76%),#101819ee;border-radius:0 5px 0 0}
-.side i svg{width:29px;height:29px;color:var(--cl)}.side strong{display:block;font-size:clamp(14px,min(1.23vw,2.1vh),22px);font-weight:700;letter-spacing:.045em;line-height:1}
+.side .flag{display:block;position:relative;flex:none;width:clamp(40px,3.3vw,56px);overflow:hidden;border-radius:2px;box-shadow:0 2px 4px #070a0b77}
+.flag svg{width:100%;height:auto}
+.flag:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #fff3;background:linear-gradient(106deg,#fff2,transparent 25%,#04091a2e 46%,#fff2 68%,#06091322)}
+.side strong{display:block;font-size:clamp(14px,min(1.23vw,2.1vh),22px);font-weight:700;letter-spacing:.045em;line-height:1}
 .side b{background:none;font:600 clamp(17px,1.42vw,26px)/1 Barlow;color:var(--cl);margin-left:auto;padding:0;letter-spacing:0}
 .side.west b{margin-left:0;margin-right:auto}
 .stats{display:flex;gap:12px;font:500 clamp(10px,.76vw,13px)/1.15 Plex;color:#d7dcda;text-transform:none;letter-spacing:0;margin-top:6px;white-space:nowrap}
@@ -283,16 +286,21 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line)}th{color:#9cabb1;text
 #inventoryLine strong{font:400 clamp(20px,min(1.7vw,2.88vh),32px)/1.1 Anton;text-transform:uppercase;letter-spacing:.018em}
 #best,#wagons{font:500 clamp(10px,.74vw,14px)/1.2 Plex;color:var(--muted)}
 .depotTop{gap:10px;min-height:clamp(30px,4.65vh,51px);justify-content:flex-start}
-#trucks{gap:4px;margin-left:0}#trucks i.ready{color:var(--am)}
-#trucks svg{width:clamp(17px,1.35vw,24px);height:auto}#trucks u{bottom:0}
+#trucks{gap:4px;margin-left:0;min-width:0}#trucks i{min-width:0}#trucks svg{max-width:100%}#wagons{white-space:nowrap}#trucks i.ready{color:var(--am)}
+#trucks svg{width:clamp(22px,1.8vw,31px);height:auto}
+#trucks u{bottom:-3px}
+#trucks i.repair{color:#ee8172}#trucks i.repair svg{opacity:.42}
+#trucks i.repair:after{position:absolute;content:"";left:8%;top:46%;height:1.5px;width:84%;background:#ff9679;transform:rotate(-40deg)}
 #guide{font:600 14px/1 Barlow;color:var(--am);margin-left:auto;max-width:40%;text-align:right}
 #goods{flex:1;display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:0}
 article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;border-radius:0;padding:0 0 clamp(7px,1.26vh,16px);background:none;overflow:visible}
 .cargo{position:relative;padding-left:1px;gap:2px;display:flex;justify-content:center;flex:1;min-height:0;isolation:isolate}
-.cargo img{height:100%;width:43%;max-width:43%;object-fit:contain;right:-3px;bottom:0;filter:drop-shadow(0 5px 5px #0005);opacity:1}
+#goods .cargo img{width:auto;height:auto;max-width:42%;max-height:calc(100% - 8px);object-fit:contain;right:1px;bottom:auto;top:50%;transform:translateY(-50%);filter:none;opacity:1;border-radius:5px;box-shadow:0 0 0 1px #fff3}
+#goods .locked .cargo img{filter:grayscale(.65);opacity:.63}
 .cargo:after{display:none}
 .cargo small{font:700 clamp(10px,.78vw,13px)/1 Barlow;color:#9faeaa;letter-spacing:.18em}
 .cargo h3{font-weight:700;font-size:clamp(18px,min(1.58vw,2.5vh),28px);letter-spacing:.01em;color:#fffdf5}
+article:not(.locked) .cost::before{content:"Cost "}
 .cost{margin-top:2px;font:500 clamp(10px,.78vw,14px)/1.2 Plex;color:var(--am)}
 .split{gap:6px}
 .split button{justify-content:flex-start;gap:clamp(7px,1vw,14px);border-radius:6px;background:linear-gradient(115deg,rgba(var(--t),.22),rgba(var(--t),.1));border:1px solid rgba(var(--t),.42);padding:0 clamp(7px,.76vw,12px);height:clamp(40px,5.35vh,59px);text-align:left}
@@ -321,7 +329,7 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
 }
 @media(max-width:1080px){
  #track{width:76%;max-width:650px}
- .side .stats{display:grid;gap:1px;margin-top:3px}.side i svg{width:23px;height:23px}
+ .side .stats{display:grid;gap:1px;margin-top:3px}.side .flag{width:34px}
  .side strong{font-size:13px}.side{padding-left:14px;gap:5px}.side.west{padding-right:14px}
  #control,#viewTools{gap:0}
  #viewTools button{width:29px;height:30px}
@@ -353,18 +361,20 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
  .split button kbd,#forge kbd{min-width:13px;height:20px;padding:0 2px;font-size:11px}
  .split button b{font-size:14px}.split button small{font-size:9px;margin-top:0}
  .ops{display:flex;gap:5px;align-items:center;padding-top:6px}
- .ops>*{flex:1}#forge{font-size:14px;padding:0 5px;gap:4px;flex:1}#forge svg,.ops .split i{display:none}
+ .ops>*{flex:1}#forge{font-size:14px;padding:0 5px;gap:4px;flex:1}#forge svg{width:16px;height:16px}.ops .split i{display:none}
  .ops .split{flex:1.4}.ops .split button,#forge{height:32px}
  .ops .split b{margin-left:1px}.brickTitle{font-size:13px;flex-direction:column;gap:2px;text-align:center;flex:.8}.brickTitle i{font-size:10px}
  #control{flex-direction:row;top:auto;left:auto;bottom:7px;right:10px;gap:1px}
- #viewTools{bottom:7px}.side i svg{width:19px;height:19px}#track{width:96%;--center:65px}
+ #viewTools{bottom:7px}.side .flag{width:28px}#track{width:96%;--center:65px}
  #newsArea{bottom:55px;padding:6px 10px;font-size:14px;min-height:0;left:50%;max-width:94%}
  #notices{top:79px;max-width:90%}#notices>div{font-size:12px;padding:5px 8px}
  #letter{top:76px;width:95%}#floats small{display:none}#floats div{font-size:18px}
- .side{padding-left:10px}.side.west{padding-right:10px}.side b{font-size:16px}.side strong{font-size:12px}
+ .side{padding-left:14px}.side.west{padding-right:14px}.side b{font-size:16px}.side strong{font-size:12px}
 }
 @media(max-width:420px){
- .side i{display:none}.side b{font-size:14px}.stats{font-size:9px}
+ article:not(.locked) .cost::before{content:none}
+
+ .side .flag{width:24px}.side b{font-size:14px}.stats{font-size:9px}
  #purse>div{gap:4px}#purse b,#purse .income b{font-size:16px}#purse{gap:8px}
  .ops .split button,#forge{font-size:13px}
  .split button small{font-size:8px}
@@ -384,7 +394,7 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
  .brickTitle{flex-flow:column;font-size:10px;gap:2px;max-width:44px;text-align:center}.brickTitle i{display:none}
  #control{flex-flow:column}#control button,#viewTools button{height:23px;width:23px}
  #control svg,#viewTools svg{width:15px;height:15px}
- #track{--center:55px;width:78%}.side i{display:none}.side b{font-size:16px}.stats{font-size:9px;gap:0}
+ #track{--center:55px;width:78%}.side .flag{width:25px}.side b{font-size:16px}.stats{font-size:9px;gap:0}
  #letter{top:63px;width:92%}#newsArea{font-size:12px;padding:5px;min-height:31px}
 }
 
@@ -398,7 +408,8 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
 }
 .shopHeading,.outlook,.daily,.daily>div,.offer strong{display:flex;align-items:center;justify-content:space-between}
 .shop .eyebrow{font-size:14px;letter-spacing:.16em;gap:10px;color:var(--am)}
-.shop .eyebrow svg{width:30px;height:21px}
+.shopTitle{display:flex;align-items:center;gap:15px}
+.shopTitle .emblem svg{width:clamp(62px,5.7vw,86px);height:auto}
 .shop h2{font-size:clamp(38px,min(4.7vw,5.8vh),58px);margin:7px 0 0;letter-spacing:.006em}
 .wallet{text-align:right;align-self:flex-end}
 .shop small,.daily span{font:700 14px Barlow;text-transform:uppercase;color:#becbc6;letter-spacing:.115em}
@@ -415,8 +426,9 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
  flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;border-radius:9px;
  box-shadow:0 3px 12px #0002;border:1px solid #cbebdf40;text-align:left
 }
-.offer .art{position:relative;aspect-ratio:2/1;overflow:hidden;border-bottom:1px solid #f9eed11c}
-.offer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+.offer .art{position:relative;aspect-ratio:621/307;overflow:hidden;border-bottom:1px solid #f9eed11c;background:linear-gradient(115deg,#24312f,#0d1213)}
+.offer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:filter .18s ease}
+.offer .art:before{content:"";position:absolute;inset:-15px;background:var(--scene) center/cover;filter:blur(13px) brightness(.5)}
 .offer kbd{position:absolute;top:11px;left:11px;font-size:14px;color:white;min-width:27px;height:27px;box-shadow:0 2px 4px #0005;background:#0e1615ed;border-color:#fff7}
 .cardname{margin:clamp(10px,1.6vh,18px) var(--inner) 0;gap:10px}
 .cardname svg{color:var(--am);width:25px;height:25px}
@@ -425,7 +437,7 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
 .offer strong{border-top:1px solid var(--line);margin:0 var(--inner);padding:clamp(9px,1.4vh,16px) 0;color:var(--am);font:800 clamp(22px,3.13vh,29px)/1 Barlow}
 .offer strong svg{width:27px;height:27px;border-radius:5px;padding:3px;color:#20201a;background:var(--am)}
 .offer.buyable:is(:hover,:focus-visible){border-color:var(--am);background:#343a30}
-.offer.buyable:is(:hover,:focus-visible) img{transform:scale(1.047)}
+.offer.buyable:is(:hover,:focus-visible) img{filter:brightness(1.1)}
 .offer.owned{background:#1a322a;border-color:#82daa181}
 .offer.owned strong,.offer.owned .cardname svg{color:#8adeaa}
 .offer.owned strong svg{background:#8adeaa}
@@ -448,9 +460,9 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
 .shop:has(.owned){animation:none}
 @media(max-height:710px) and (min-width:701px){
  .page.shop{--gap:12px;--pad:18px 23px}
- .offer .art{aspect-ratio:2.45}.daily{padding:8px 0}
+.daily{padding:8px 0}
  .offer p{min-height:1.95em}.cardname{margin-top:10px}
- .shop h2{font-size:34px;margin-top:4px}.shop .eyebrow svg{height:17px;width:25px}
+ .shop h2{font-size:34px;margin-top:4px}.shopTitle .emblem svg{width:56px}
  #denial{margin:8px 0}.inventory{padding:7px 0}
 }
 @media(max-width:850px){
@@ -460,7 +472,7 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
 @media(max-width:700px){
  #screen:has(.shop){padding:7px}
  .page.shop{--gap:12px;padding:16px 13px;max-width:510px;flex-shrink:0}
- .shop .eyebrow{font-size:11px;gap:7px}.shop .eyebrow svg{height:15px;width:22px}
+ .shop .eyebrow{font-size:11px;gap:7px}.shopTitle{gap:8px}.shopTitle .emblem svg{width:40px}
  .shop h2{font-size:clamp(21px,6.35vw,30px);margin-top:4px}
  .wallet b{font-size:clamp(22px,6vw,30px);line-height:1.2}
  .shop small,.daily span{font-size:11px;letter-spacing:.075em}
@@ -496,4 +508,284 @@ article{min-height:0;position:relative;border:0;border-top:1px solid #edf7ec29;b
  .daily{padding:6px 0}.offers{gap:6px}
  .inventory{padding:7px 0}
  .outlook{gap:8px}.outlook button{height:40px}
+}
+
+/* A field order is reserved until Start day. Keep purchases and prices visible. */
+.shop.refresh{animation:none}
+.fieldOrders{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.order{--signal:#ffb36d;background:#111919;border:1px solid #626454;border-radius:7px;gap:11px;padding:10px 13px;text-align:left}
+.order.emp{--signal:#86d7ff;border-color:#41595f}
+.order>svg{color:var(--signal);width:28px;height:28px}
+.order>span{flex:1}.order b{display:block;font-size:19px;line-height:1.1}
+.order em{color:var(--signal);margin-left:5px;font-weight:700}
+.order span span{display:block;color:#d0d9d6;margin-top:3px;font-size:15px;line-height:1.15}
+.order kbd{font:700 14px Barlow}
+.order[aria-pressed=true],.order:hover{border-color:var(--signal);background:color-mix(in srgb,var(--signal) 10%,#131c1a)}
+.order[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--signal)}
+.recharge{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:#e1c997;font-size:16px}
+.shop:has(.fieldOrders){--gap:12px;padding:clamp(14px,2.2vh,26px)}
+
+.shop:has(.fieldOrders) .daily{padding:8px 0}
+.shop:has(.fieldOrders) #denial{margin:9px 0}
+.shop:has(.fieldOrders) .inventory{padding:7px 0}
+@media(min-width:691px) and (max-height:740px){
+ .shop:has(.fieldOrders){--gap:8px;padding:13px 20px}
+
+ .shop:has(.fieldOrders) .offer p{min-height:1.8em}
+ .order{padding:7px 10px}
+ .fieldOrders{margin-bottom:8px}
+}
+@media(max-width:690px){
+ .shop:has(.fieldOrders){padding:12px;--gap:10px}
+
+ .fieldOrders{grid-template-columns:1fr;gap:6px;margin-bottom:8px}
+ .order{padding:7px 8px;gap:8px}.order b{font-size:16px}
+ .order span span,.recharge{font-size:14px}
+ .order>svg{width:21px;height:21px}
+}
+@media(max-width:400px){
+ #goods .sell{gap:1px;padding-inline:1px}#goods .sell kbd{min-width:10px;padding:0}
+}
+@media(max-width:350px){.cargo h3{font-size:14px}#goods .sell b{font-size:13px}}
+
+/* The field markers track the hardware. Only immobilized squads get a marker. */
+#durability i svg{display:none}
+#durability .stalled svg{display:block;position:absolute;bottom:7px;left:5px;width:20px;height:20px;padding:2px;background:#35180df2;color:#ffcb76;border:1px solid #fe9f52;border-radius:4px;box-shadow:0 1px 4px #0009}
+#durability .full{background:none;box-shadow:none;border:0}
+#durability .full u{visibility:hidden}
+#notices #failure{display:flex;gap:10px;align-items:center;max-width:335px;background:#221714f5;border-left:3px solid var(--cl);color:#fff1dd;box-shadow:0 3px 14px #0004}
+#failure b{color:#ffac7d;font-weight:800;letter-spacing:.02em;display:block;margin-bottom:2px}
+#failure svg{width:26px;height:26px;color:#ff9568}
+#notices #hazard{color:#ffeea5;border-color:#ffe46e}
+.angry .stats span:last-child{color:#ffa27e}
+@media(max-width:690px){#notices #failure{font-size:13px;gap:7px;max-width:260px}#failure svg{width:21px;height:21px}}
+
+@media(min-width:701px) and (max-height:820px){
+ .page.shop,.page.shop:has(.fieldOrders){--gap:10px;padding:14px 19px}
+ .shop h2{font-size:36px;margin-top:4px}
+ .shop .daily{padding:7px 0}
+
+ .shop .offer p,.shop:has(.fieldOrders) .offer p{min-height:1.8em;margin-block:4px;font-size:16px}
+ .shop .cardname{margin-top:8px}.offer strong{padding:7px 0}
+ .shop .inventory{margin-bottom:8px}.shop .inventory svg{width:20px;height:20px}
+ .shop .fieldOrders{margin-bottom:0}.shop .order{padding:8px 10px}
+ .shop .outlook button{height:44px}
+}
+/* Closing the day. One defense contract and one optional perk. */
+.shop .daily{justify-content:flex-start;gap:22px;padding:8px 0;margin:12px 0}
+.shop .daily span{font:600 16px Barlow;letter-spacing:0;text-transform:none}
+.shop .daily b{font-size:17px}
+.system,.buyers,.contract,.perkHead,.intel li{display:flex;align-items:center;gap:10px}
+.baseMarket{display:grid;grid-template-columns:minmax(0,1fr) 42%;gap:9px 14px;align-items:center}
+.systems{display:flex;grid-column:1/-1;background:#0912105c;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
+.systems:has(+.refillAll){grid-column:1}
+.systems button{flex:1;flex-direction:column;min-width:0;min-height:46px;border:1px solid transparent;border-radius:5px;gap:1px;color:#e0e8e4;font:700 17px/1 Barlow}
+.systems button:hover{background:#ffffff09}
+.systems button[aria-pressed=true]{background:#ffad3318;color:var(--am);border-color:#ffbe5799;box-shadow:inset 0 -2px var(--am)}
+.systems span,.refillAll em{color:#becbc6;display:block;font:600 14px/1.15 Barlow}
+.systems .complete,.contract .complete{display:flex;gap:3px;align-items:center;color:#97ebc1}
+.complete svg{width:14px;height:14px}
+.refillAll{min-height:46px;gap:11px;border-radius:6px;background:#8adeaa10;color:#a0efbf;border:1px solid #8adeaa70;font:700 17px/1 Barlow}
+.refillAll span{text-align:left}.refillAll em{margin-top:2px}.refillAll b{font-size:20px}
+.refillAll:hover:enabled{background:#8adeaa21;border-color:#8adeaa}
+.refillAll:disabled{border-color:var(--line);background:transparent;color:#becbc6}
+.refillAll:first-child{grid-column:1/-1}
+
+.system{min-width:0;flex:1;gap:10px}
+.system>div{flex:1;min-width:0}
+.defenseArt{width:clamp(105px,11vw,146px);aspect-ratio:1.5;object-fit:contain;display:block;background:#162121;border-radius:6px;box-shadow:0 0 0 1px #fff3}
+.system small{color:var(--am);font-size:12px}
+.system h3{font:700 26px/1.12 Barlow;margin-top:3px}
+.system p,.intel p{color:#c1cec9;font:600 16px/1.2 Barlow;margin-top:4px}
+.buyers{align-items:stretch}
+.contract{flex:1;flex-flow:column;gap:2px;min-width:0;background:rgba(var(--t),.14);border:1px solid rgba(var(--t),.44);border-radius:7px;min-height:82px}
+.contract span{color:var(--cl);font:700 17px Barlow}.contract em{color:#d6dedb;font-size:14px;margin-left:6px}
+.contract b{font:700 23px/1 Barlow}.contract small{font:600 14px Barlow;letter-spacing:0;text-transform:none}
+.contract:hover{background:rgba(var(--t),.3);border-color:var(--cl)}
+.receipt b{color:#97ebc1}
+.perkHead{margin:14px 0 10px;border-top:1px solid var(--line);padding-top:12px;justify-content:space-between}
+.perkHead h3{font:700 20px/1 Barlow}
+.intel{position:relative}
+.intel summary{cursor:pointer;font:600 16px Barlow;color:#d8e1dc;padding:4px}
+.intel>div{position:absolute;right:0;top:100%;z-index:4;background:#13201f;border:1px solid #ffffff47;box-shadow:0 6px 23px #0008;border-radius:7px;padding:13px;width:min(430px,80vw)}
+.intel ul{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:0;margin:0 0 10px;font-size:15px}
+.intel li{gap:6px}.intel li svg{color:var(--am);width:16px}
+.intel b{color:#fff;padding-right:5px}
+.offer.passed{opacity:.53;filter:saturate(.56)}
+#denial:empty{display:none}
+.shop .fieldOrders,.shop .recharge{margin-top:12px;margin-bottom:0}
+.shop .recharge{color:#bac8c4}
+.shop .outlook{border-top:1px solid var(--line);padding-top:12px}
+.shop .brief p{font-size:15px}
+
+.shop .offer p{min-height:2.15em}
+@media(min-width:701px) and (max-height:820px){
+
+ .shop .daily{margin:8px 0;padding:6px 0}
+ .shop .perkHead{margin:9px 0;padding-top:7px}
+ .shop .outlook{padding-top:8px}
+ .contract{min-height:76px}
+}
+@media(max-width:700px){
+ .baseMarket{display:flex;flex-direction:column;align-items:stretch;gap:7px}.system{gap:7px;min-height:64px}
+ .systems button{font-size:15px;min-height:43px}
+ .systems span{font-size:12px}
+ .refillAll{order:1;min-height:44px;font-size:15px}
+ .refillAll em{font-size:13px}.refillAll b{font-size:18px}
+ .defenseArt{width:clamp(74px,22vw,113px)}
+ .system small{font-size:10px}.system h3{font-size:21px;margin-top:1px}
+ .system p,.intel p{font-size:14px;line-height:1.15;margin-top:2px}
+ .buyers{gap:7px}
+ .contract{gap:1px}
+ .contract span{font-size:15px}.contract em{margin-left:4px;font-size:12px}
+ .contract b{font-size:17px}.contract small{font-size:13px}
+ .shop .recharge{font-size:13px}
+ .shop .daily{display:flex;gap:6px;justify-content:space-between;padding:6px 0;margin:8px 0}
+ .shop .daily span,.shop .daily b{font-size:14px;margin:0}
+ .shop .perkHead{margin:10px 0 6px;padding-top:6px}
+ .perkHead h3{font-size:17px}.intel summary{font-size:14px}
+ .intel ul{font-size:14px;grid-template-columns:1fr;max-height:28vh;overflow:auto}
+
+ .shop .offer p{min-height:0;margin-block:3px}
+ .shop .offer strong{padding:4px 0}.shop .cardname{margin-top:5px}
+ .shop .brief p{font-size:14px}
+ .shop .outlook{gap:7px;margin-top:10px;padding-top:9px}
+ .shop .fieldOrders{gap:5px;margin-top:10px}
+ .shop .order{padding:7px}.shop .order span span{font-size:13px}
+}
+@media(max-width:350px){
+ .shop .daily span,.shop .daily b{font-size:12px}
+ .contract{gap:2px}.contract b{font-size:15px}
+ .shopTitle .emblem svg{width:33px}.shopTitle{gap:5px}
+ .system{gap:5px}.systems button{font-size:14px}.defenseArt{width:65px}
+ .system p{font-size:13px}
+}
+/* Touch buyers are named, with one profit figure and generous tap areas. */
+.touch kbd{display:none!important}
+.touch #goods .sell{align-items:center;justify-content:center;min-height:36px}
+.touch #goods .sell span{display:flex;flex-direction:column-reverse;align-items:center;gap:2px}
+.touch #goods .sell small{display:block;font:700 12px/1 Barlow;color:#f4f2eb;margin:0}
+.touch #goods .sell b{font:700 16px/1 Barlow}
+.touch #goods .sell:active{filter:brightness(1.3)}
+.touch .ops .split i{display:inline;color:white;font-size:13px}
+.touch .ops .split button{gap:3px;justify-content:center}
+.touch #forge{justify-content:center}.touch #forge b{margin-left:1px}
+.touch #guide,.touch #best,.touch #closer,.touch #farther{display:none}
+.touch .stats span:empty{display:none}
+.touch .manualgrid{display:block}
+.touch #floats small{display:none}
+.touch .titleGroup .actions button{padding-inline:14px}
+.touch .titleGroup .actions{gap:10px}
+@media(max-width:700px){
+ .touch #goods .sell{height:39px}
+ .touch .ops .split button{height:36px}
+ .touch .ops .split b{font-size:13px}
+ .touch #market{padding-inline:10px}
+ .touch #viewTools button,.touch #control button{width:35px;height:35px}
+ #goods .cargo img{max-width:34%;max-height:calc(100% - 5px);border-radius:3px}
+ .touch .cargo h3{font-size:15px}
+ .touch #newsArea{font-size:13px;line-height:1.16}
+}
+@media(max-width:350px){
+ .touch #goods .sell{height:35px;min-height:35px}
+ .touch #goods .sell b{font-size:14px}.touch #goods .sell small{font-size:11px}
+ .touch .ops .split i{font-size:11px}
+ .touch .ops .split b{font-size:11px}
+ #goods .cargo img{max-width:29%}
+ .touch .cargo h3{font-size:14px}.touch #purse{height:36px}
+}
+@media(max-height:539px) and (min-width:550px){
+ .touch #goods .sell{height:30px;min-height:30px}
+ .touch #goods .sell span{flex-flow:row-reverse;gap:5px}
+ .touch #goods .sell b{font-size:14px}
+ .touch #forge span{display:none}
+ .touch .ops .split i{font-size:11px}.touch .ops .split b{font-size:11px}
+ .touch #goods{min-height:260px}
+ .touch #market{padding:0 6px 4px}
+}
+
+.contract kbd{margin-right:6px;vertical-align:2px;min-height:17px;min-width:17px;padding:2px;font-size:10px}
+@media(max-width:950px){.contract kbd{display:none}}
+
+/* Preserve the equipment photograph on short and narrow screens. */
+@media(min-width:701px) and (max-width:920px){
+ .baseMarket{gap:8px;grid-template-columns:minmax(0,1fr) 45%}.systems button{font-size:15px}.systems span{font-size:12px}.system{gap:7px}.defenseArt{width:94px}
+ .system h3{font-size:22px}.system p{font-size:14px}
+}
+@media(min-width:701px) and (max-height:820px){
+ .shop .outlook{margin-top:9px}.shop .offer p{min-height:1.25em}
+ .shop .fieldOrders{margin-top:9px}
+ #screen:has(.shop){padding:9px}
+}
+@media(min-width:701px) and (max-height:725px){
+ .shop .order span span{font-size:14px}.shopTitle .emblem svg{width:48px}
+ .shop .daily{margin-block:6px}.shop .shopTitle h2{font-size:31px}
+ .shop .offer strong{padding:5px 0}.shop .cardname h3{font-size:20px}
+ .defenseArt{max-width:113px}
+}
+@media(max-width:420px){
+ .side{padding-left:13px;gap:4px}.side.west{padding-right:13px}
+ .side .stats{font-size:9px}
+ .side strong{font-size:12px}
+ .touch #forge{padding-inline:2px;gap:3px;font-size:12px}
+ #forge svg{width:14px;height:14px}
+ #trucks svg{width:19px}
+}
+@media(max-width:350px){
+ #track{--center:58px}
+ .side .flag{width:19px}
+ .side{gap:2px;padding-right:23px}.side.west{padding-left:23px}
+ .side .stats{font-size:8px}
+ .side b{font-size:13px}
+ .touch #forge{gap:2px;font-size:11px}
+ .touch #forge svg{width:12px}
+}
+
+/* Keep the satellite and interceptor visible above the title controls. */
+.title #screen>.utility{top:auto;bottom:4vh;right:3vw}
+.awaiting{display:flex;gap:10px;align-items:center;font:600 16px/1.25 Barlow;color:#bccac6}
+.awaiting b{font-weight:700;color:#f0f2ed;margin-right:.4em}
+.awaiting svg{width:22px;color:var(--am);flex:none}
+.contract{padding:6px 3px;min-height:94px}
+.contract small:last-child{color:#c3ceca}
+.contract:disabled{opacity:1;background:rgba(var(--t),.054);border-color:rgba(var(--t),.24);cursor:default}
+.contract.receipt:disabled{background:#97ebc10b;border-color:#97ebc13d}
+.contract:disabled strong{font:650 16px/1.2 Barlow;color:#cad0cf}
+@media(max-width:700px){
+ .contract{min-height:82px;gap:1px}
+ .contract:disabled strong,.awaiting{font-size:14px}
+ .title #screen>.utility{bottom:auto;top:2.5vh;right:auto;left:5vw}
+}
+@media(max-width:365px){.contract small:last-child{font-size:11px}}
+
+@media(max-aspect-ratio: 3/2) and (min-width:701px){
+ .cover{background-position:70% center}
+}
+@media(max-aspect-ratio: 4/5){
+ .cover{background-size:cover,cover,auto max(58%,57vw);background-position:center,center,96% top;background-repeat:no-repeat;background-color:#070f18}
+ .cover::after{background:linear-gradient(0deg,#070f18 0%,#070f18 42%,#070f18bf 47%,transparent 60%)}
+}
+@media(min-aspect-ratio:2/1){
+ .cover{background-position:center 18%}
+}
+
+/* Keep the orders and starting control in reach on portrait phones. */
+@media(min-width:366px) and (max-width:690px){
+ .shop:has(.baseMarket) .fieldOrders{grid-template-columns:1fr 1fr}
+ .shop:has(.baseMarket) .order{gap:6px;padding:6px}
+ .shop:has(.baseMarket) .order b{font-size:15px}
+ .shop:has(.baseMarket) .order>svg{width:17px;height:17px}
+ .shop:has(.baseMarket) .order span span{font-size:12px;margin-top:2px}
+}
+@media(max-width:700px){
+ .shop:has(.baseMarket) .daily{padding:5px 0;margin:6px 0}
+ .shop:has(.baseMarket) .perkHead{margin:7px 0 4px;padding-top:4px}
+ .shop:has(.baseMarket) .offers{gap:6px}
+ .shop:has(.baseMarket) .outlook{gap:6px;margin-top:7px;padding-top:6px}
+ .shop:has(.baseMarket) .fieldOrders{margin-top:7px}
+ .shop:has(.baseMarket) .system p{text-wrap:pretty}
+ .shop:has(.baseMarket) .system>div{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px}
+ .shop:has(.baseMarket) .system h3{order:-1;margin:0}
+ .shop:has(.baseMarket) .system p{width:100%;margin:0}
+ .shop:has(.baseMarket) .system small{font-size:10px;letter-spacing:.06em}
 }

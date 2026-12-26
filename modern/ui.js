@@ -2,13 +2,11 @@
  const el=id=>document.getElementById(id),all=s=>document.querySelectorAll(s),
  text=(id,v)=>{let e=typeof id==='string'?el(id):id;if(e.textContent!==String(v))e.textContent=v},
  html=(id,v)=>{if(el(id).dataset.v!==v){el(id).innerHTML=v;el(id).dataset.v=v}},
- cash=U.fmt,sign=n=>U.fmt(n,true),
+ cash=U.fmt,exact=U.fmtExact,sign=n=>U.fmt(n,true),
  pad=n=>String(n).padStart(2,'0'),side=s=>U.SIDES[s].name,team=['east','west'],keys=['1234','7890'],
  categories=['Logistics','Weapons','Protection','Firepower'],
- artwork={med:'med',hospital:'tent',airlift:'airlift',logistics:'rover',robot:'medbot',autonomous:'rover',rifle:'ammo',machine:'ammo',ap:'ammo',advanced:'ammo',optics:'radio',smart:'ammo',swarm:'swarm',autogun:'drone',exo:'exo',powered:'exo',armored:'exo',combat:'exo',heavy:'exo',adaptive:'exo',suits:'west-suit',nextgen:'east-suit',heavyM:'mortar',rocket:'himars',swarmAdvanced:'swarm-carrier',heli:'heli',support:'jet'},
- art=item=>window.art[(item.slot===3&&item.art==='swarm')?'swarm-carrier':artwork[item.art]||item.art]||window.art.ammo,
  emblem='<span class="emblem">'+window.emblem+'</span>',kbd=t=>'<kbd>'+t+'</kbd>',
- upgrades={wagon:'depotTruck',axle:'motor',bulk:'pallet',tongue:'accord',bonds:'vault',crate:'rack',mason:'bunker',orders:'handset'},
+ upgrades={plating:'shield',engineers:'casualty',service:'cash',wagon:'depotTruck',axle:'motor',bulk:'pallet',tongue:'accord',bonds:'vault',crate:'rack',mason:'bunker',orders:'recall'},
  small=(l,n,t='')=>'<div><small>'+l+'</small><b class="'+t+'">'+n+'</b></div>',
  top=(l)=>'<div class="eyebrow">'+emblem+l+'</div>',
  button=(action,txt,key,cls='primary')=>'<button class="'+cls+'" data-a="'+action+'"><span>'+txt+'</span>'+(key?kbd(key):icon('arrow'))+'</button>',
@@ -18,22 +16,82 @@
  manual=el('manual');
  let was=false,hover=null;
  function hideHint(){hover=null;el('hint').hidden=true}
+ const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches;
+ document.documentElement.classList.toggle('touch',touch);
+ U.touch=touch;
+ const defenseList=(g,k)=>U.DEFENSES.filter(d=>k.base[d.id]).map(d=>{
+   const {ammo,capacity}=g.defenseAmmo(k.i,d.id);
+   return d.name+' '+ammo+'/'+capacity;
+ }).join(' · ')||'No air defenses';
+ function baseMarket(g,selection){
+  const stock=g.defenseStock(),system=stock.find(d=>d.id===selection);
+  if(!system)return '<div class="awaiting">'+icon('target')+'<div><b>No defense orders</b> HQs request counters after an enemy attack with artillery, drones or aircraft.</div></div>';
+  const kind=system.id,sales=g.baseSales,bulk=g.refillQuote();
+  const unit=n=>kind==='laser'?(n===1?'cell':'cells'):kind==='ciws'?(n===1?'round':'rounds'):(n===1?'missile':'missiles');
+  let open=0;
+  const buttons=stock.map(d=>{
+    const requests=g.k.map(k=>g.baseQuote(k.i,d.id)).filter(q=>q.unlocked&&q.quantity);
+    const n=requests.length,refills=requests.filter(q=>q.restock).length;
+    open+=n;
+    const label=refills&&refills<n?'Install + refill':n+' '+(refills?'refill':'install')+(n>1?'s':'');
+    return '<button data-system="'+d.id+'" aria-pressed="'+(d.id===kind)+'"><b>'+(d.id==='laser'?'Laser':d.name)+'</b>'+
+      (n?'<span>'+label+'</span>':'<span class="complete">'+icon('check')+' Full</span>')+'</button>';
+  }).join('');
+  // Keep the action in place after a sale so a second tap cannot hit another order.
+  const done=sales.filter(q=>q.restock),needed=bulk.count>0;
+  let refill='';
+  if(needed||done.length){
+    const gain=needed?bulk.gain:done.reduce((sum,q)=>sum+q.gain,0);
+    const title=needed?'Refill '+bulk.count+' batteries · Cost '+exact(bulk.totalCost)+' · Bid '+exact(bulk.bid)+' · Requires '+exact(bulk.cost)+' available':'All batteries restocked';
+    const terms=needed?(bulk.reason?'Need '+cash(bulk.cost):'Start with '+cash(bulk.cost)+' · Bid '+cash(bulk.bid)):'Ammo full';
+    refill='<button class="refillAll" data-a="refill" title="'+title+'" '+(bulk.reason||!needed?'disabled':'')+'>'+
+      (needed?(bulk.reason?icon('lock'):kbd('A')):icon('check'))+'<span>'+(needed?'Refill all · '+bulk.count:'Refilled · '+done.length)+'<em>'+terms+'</em></span>'+
+      '<b title="'+exact(gain,true)+'">'+sign(gain)+'</b></button>';
+  }
+  const offers=g.k.map(k=>{
+    const d=k.i,q=g.baseQuote(d,kind),name=d?'West':'East',hp=Math.ceil(k.gate/k.gateMax*100);
+    const sale=sales.find(receipt=>receipt.side===d&&receipt.kind===kind);
+    const action=q.restock?'Refill':'Install',amount=q.quantity+' '+unit(q.quantity);
+    const terms=action+' · '+amount;
+    const summary=q.capacity+'/'+q.capacity+' '+unit(q.capacity);
+    const status=sale?(sale.restock?'Refilled':'Installed'):q.reason;
+    const title=side(d)+' · '+system.name+' · '+(status?status+' · ':'')+
+      (sale?summary+' · Profit '+exact(sale.gain,true):q.unlocked&&q.quantity?terms+' · Cost '+exact(q.cost)+' · Bid '+exact(q.bid)+' · Profit '+exact(q.gain,true):q.unlocked?summary:'');
+    const details=sale?'<b>'+sign(sale.gain)+'</b><small class="complete">'+icon('check')+status+'</small><small>'+summary+'</small>':
+      (q.reason?'<strong>'+(q.reason==='Insufficient funds'?'Need '+cash(q.cost):q.reason)+'</strong>':'<b>'+sign(q.gain)+'</b>')+
+      (q.unlocked&&q.quantity?'<small>'+terms+'</small><small>Cost '+cash(q.cost)+' · Bid '+cash(q.bid)+'</small>':q.unlocked?'<small>'+summary+'</small>':'');
+    return '<button class="contract '+team[d]+(sale?' receipt':'')+'" data-base="'+kind+'" data-side="'+d+'" aria-label="'+title+'" title="'+title+'" '+(q.reason?'disabled':'')+'>'+
+      '<span>'+(q.reason?'':kbd(d?'W':'Q'))+name+' <em>'+hp+'% HQ</em></span>'+details+'</button>';
+  }).join('');
+  const tabs=stock.length>1?'<div class="systems" role="group" aria-label="Defense systems">'+buttons+'</div>':'';
+  const progress=sales.length+open?' · '+sales.length+'/'+(sales.length+open)+' filled':' · Ammo full';
+  return '<section class="baseMarket" aria-label="Defense orders">'+tabs+refill+
+   '<div class="system"><img class="defenseArt" alt="" src="'+window.art['defense-'+kind]+'">'+
+   '<div><small role="status">Defense orders'+progress+'</small><h3>'+system.name+'</h3><p>'+system.text.replace('AC-130','AC‑130')+'</p></div></div>'+
+   '<div class="buyers">'+offers+'</div></section>';
+ }
  function help(){
   if(manual.open)return manual.close();
   const game=U.game,g=game.sim;
   was=game.mode==='play'&&!game.paused&&g.phase==='war';if(was)UI.act.pause();
   manual.innerHTML='<button id="exitHelp" class="x" aria-label="Close manual">'+icon('close')+'</button>'+top('Modern warfare')+
   '<h2>Field manual</h2><p>Sell to both armies for as many days as possible. Each day lasts 45 seconds. Prices use millions (M), billions (B) and trillions (T). The leader pays more. Supply its opponent before either headquarters falls. Your score is total profit.</p>'+
-  '<div class="manualgrid"><div><h3>Dispatch</h3><p>Pay the cargo cost up front. Each button shows your profit on delivery and the buyer’s bid. A gold border marks a premium order. Repeated sales lower demand. Returning trucks become available when parked. A truck lost to crossfire takes five seconds to replace. Undelivered cargo is lost.</p>'+
-  '<h3>Control the front</h3><p>Send logistics to recruit, weapons for damage, exoskeletons for protection and firepower to stop tanks. Tanks fight enemy armor, overrun troops in their path and fire on the HQ. From day 4, each weapons delivery includes two single-use anti-tank launchers. Crews need a clear shot. Wrecks block direct fire. A destroyed launcher takes 9 seconds to rebuild. A destroyed CIWS battery takes 12.</p>'+
-  '<h3>Air defense</h3><p>CIWS intercepts shells, rockets and drones. From level 3 it also fires on aircraft. Troops with machine guns or better can help. Shooting down a flight cancels its unused missiles. Drones can circle to find a target, then dive once. They can be shot down even while searching.</p>'+
+  '<div class="manualgrid"><div><h3>Dispatch</h3><p>Pay the cargo cost up front. Each button shows your profit on delivery.'+(touch?'':' The bid appears below it.')+' A gold border marks a premium order. Repeated sales lower demand. Returning trucks become available when parked. A truck lost to crossfire takes five seconds to replace. Undelivered cargo is lost.</p>'+
+  '<h3>Control the front</h3><p>Send logistics to recruit, weapons for damage, exoskeletons for protection and firepower to stop tanks. During an outbreak, any logistics delivery restarts recruiting. Only a few infantry can attack an HQ at once. Tanks bypass that limit, fire at enemy armor and overrun infantry in their path. From day 4, each weapons delivery includes two single-use anti-tank launchers. Crews need a clear shot. Wrecks block direct fire. A destroyed launcher takes 9 seconds to rebuild. A destroyed CIWS battery takes 12.</p>'+
+  '<h3>Four supplies</h3><p>Each slot upgrades automatically. Firepower starts with mortars and advances through rockets, drone swarms and aircraft. Send another truck whenever one is ready. Trucks on the road keep their original cargo and bid. Earlier deliveries can keep firing alongside the new ones.</p>'+
+  '<h3>Defense sales</h3><p>Each HQ orders defenses only after its opponent uses that weapon. Artillery opens CIWS orders, rockets open Iron Dome, drones open lasers and combat aircraft open Patriot. The AC-130 can divert Patriot missiles with flares.</p>'+
+  '<p>Select a system, then sell to either or both HQs. Fill as many orders as you can finance between waves. Cover each cost up front and collect the bid immediately. The large number shows your profit. Batteries reload from finite supplies. Check Inventory for remaining ammunition. Refill all replaces spent ammo across both HQs and skips new installations. It starts with the cheapest refill and uses the proceeds to fund the next one.</p>'+
+  '<h3>Depot perks</h3><p>Buy one perk per wave or save your money. Offers cover fleet capacity, earnings and survival. A damaged HQ can draw a repair offer. Perks last for the campaign. Fake recalls are single use. Check Inventory to see both armies’ defenses and your purchases.</p>'+
+  '<h3>Between days</h3><p>After day 3, select one optional order. Select it again to cancel. Starting the day pays for it. Both HQs, your fleet and shipments survive. A nuclear reset costs 10% of closing cash (at least $1.4B). It clears both armies and their stock. Fresh infantry lose 4 HP/s for 15s. From day 11, send logistics for decontamination. Sealed suits cut damage to 1 HP/s.</p>'+
+  '<p>An EMP costs 5% (at least $700M). It destroys deployed mechs, tanks, drones and aircraft on both sides, silences electronics for 8s and leaves infantry in place. Both orders then lock for one day after an EMP or two after a nuclear reset.</p>'+
+  '<h3>Mechanized support</h3><p>From day 11, protection delivers a robot and suits. Sentry rovers guard HQ, gun dogs escort the lead squad, then heavier units take on armor. Each side fields two machines. Another load refits the weaker one. Rifle fire, fire support and rival mechs can destroy them. A shutdown stops them. From day 13, logistics repairs them.</p>'+
   '<h3>Intervene</h3><p>Fake recalls send the leader back. Each electronic shipment adds 25% dependency. You can brick one side each day. It loses 50 points of dependency and cuts bids by 25% for the rest of the day.</p>'+
   '<p>25% disables electronics and CIWS for 5s. At 50%, ground vehicles and heavy fire stop for 8s. Planes keep flying without firing. At 75%, troops stop moving for 10s. At 100%, combat and recruitment also stop for 15s.</p></div>'+
-  '<div class="shortcuts"><h3>Controls</h3>'+[
-  ['1 2 3 4','Sell to Eastern Coalition'],['7 8 9 0','Sell to Western Alliance'],['5 6','Answer radio calls'],['F','Fake recall'],['Z X','Brick East / West'],['H','Map overview'],['V','Hide or show the depot'],['Space','Focus on front'],['WASD / ↑↓←→','Pan map'],['Q E','Rotate view'],['P / Esc','Pause or resume'],['G / M','Graphics / sound'],['1 2 3','Buy daily upgrades'],['Enter','Start or advance day'],['R','Restart after loss'],['?','Field manual']].map(r=>shortcut(...r)).join('')+
-  '<p>Drag to pan. Zoom with the wheel or pinch. Right-drag or twist with two fingers to rotate.</p></div></div>'+
+  (touch?'<div><h3>Touch controls</h3><p>Tap an East or West profit to send a truck. Tap cargo for details. Pinch to zoom, drag to pan or twist with two fingers to rotate. Tap the box to hide the depot.</p></div>':'<div class="shortcuts"><h3>Controls</h3>'+[
+  ['1 2 3 4','Sell to Eastern Coalition'],['7 8 9 0','Sell to Western Alliance'],['5 6','Answer radio calls'],['F','Fake recall'],['Z X','Brick East / West'],['H','Map overview'],['V','Hide or show the depot'],['Space','Focus on front'],['WASD / ↑↓←→','Pan map'],['Q E','Rotate view'],['P / Esc','Pause or resume'],['G / M','Graphics / sound'],['1 2 3','Buy daily upgrades'],['← →','Change defense between waves'],['Q W','Sell defense to East / West'],['A','Refill all defenses between waves'],['N / E','Nuclear reset / EMP between days'],['Enter','Start or advance day'],['R','Restart after loss'],['?','Field manual']].map(r=>shortcut(...r)).join('')+
+  '<p>Drag to pan. Zoom with the wheel or pinch. Right-drag or twist with two fingers to rotate.</p></div>')+'</div>'+
   '<h3>Supply progression</h3><div class="tableScroll"><table><tr><th>Day</th>'+categories.map(t=>'<th>'+t+'</th>').join('')+'</tr>'+
-  Array.from({length:10},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
+  Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
   (U.stats.available?'<h3>Optional play stats</h3><p>Turn on Share play stats on the title screen to help tune difficulty. The game sends campaign starts, milestones, endings, game version and touch or desktop controls to PostHog. A random browser ID lasts 30 days. A separate random ID groups each campaign. Session replay is off. PostHog retention settings govern stored events. Turn sharing off on the title screen to stop sending stats and clear the browser ID.</p>':'')+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
@@ -44,11 +102,18 @@
  const UI=U.UI={
   ticker:new U.Ticker(o=>{el('newsArea').className=o?'show '+o.kind:'';if(o)text('news',o.text)}),
   news(...a){this.ticker.say(...a)},help,
+  recallBlock(g){
+   if(!g.orders)return 'No fake recalls left.';
+   if(g.is('inspection'))return 'Comms check blocks recalls today.';
+   if(g.k[g.lead>=0?0:1].rout)return 'The leading army is already falling back.';
+   return '';
+  },
   fullscreen(){try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})}catch{}},
   settings(muted,gfx,paused){
-   for(const e of all('#bMute,[data-a="mute"]')){e.innerHTML=icon(muted?'mute':'sound');e.title=(muted?'Enable':'Mute')+' sound (M)';e.ariaLabel=e.title}
-   for(const e of all('#bGfx,[data-a="gfx"]')){e.innerHTML=icon('speed')+'<span>'+gfx+'</span>';e.title='Graphics · '+gfx+' (G)';e.ariaLabel=e.title}
+   for(const e of all('#bMute,[data-a="mute"]')){e.innerHTML=icon(muted?'mute':'sound');e.title=(muted?'Enable':'Mute')+' sound'+(touch?'':' (M)');e.ariaLabel=e.title}
+   for(const e of all('#bGfx,[data-a="gfx"]')){e.innerHTML=icon('speed')+'<span>'+gfx+'</span>';e.title='Graphics · '+gfx+(touch?'':' (G)');e.ariaLabel=e.title}
    el('bPause').innerHTML=icon(paused?'play':'pause');
+   el('bPause').ariaLabel=paused?'Resume':'Pause';
    this.prefs=[muted,gfx,paused]
   },
   toggleDepot(){
@@ -59,6 +124,7 @@
   },
   init(){
    el('badge').innerHTML=emblem;
+   if(touch)for(const node of all('[title]'))node.title=node.title.replace(/ \([A-Za-z?]+\)$/,'');
    this.btn=[[],[]];
    el('depotToggle').onclick=()=>this.toggleDepot();
    for(const [id,k] of [['closer',.71],['farther',1.41]])el(id).onclick=()=>{
@@ -112,41 +178,72 @@
   damage(g,r,alpha){
    const layer=el('durability');
    let count=0;
-   const place=(side,x,y,z,ratio)=>{
-    if(ratio>=1||!(ratio>0))return;
+   const place=(side,x,y,z,ratio,offline=false,status='')=>{
+    if((ratio>=1&&!offline&&!status)||!(ratio>0))return;
     const m=r.cam.vp;
     if(m[3]*x+m[7]*y+m[11]*z+m[15]<1)return;
     const [sx,sy]=r.screen(x,y,z);
     if(sx<0||sy<0||sx>innerWidth||sy>innerHeight)return;
     let e=layer.children[count++];
-    if(!e){e=document.createElement('i');e.innerHTML='<u></u>';layer.append(e)}
+    if(!e){e=document.createElement('i');e.innerHTML='<u></u>'+icon('outage')+'<b></b>';layer.append(e)}
     e.hidden=false;
+    text(e.lastChild,offline?'':status);
     e.style.transform='translate3d('+Math.round(sx-15)+'px,'+Math.round(sy-5)+'px,0)';
-    e.className=team[side];
+    e.className=team[side]+(offline?' stalled':'')+(ratio>=1?' full':'');
     e.firstChild.style.transform='scaleX('+ratio+')';
    };
    for(const k of g.k){
     const tank=k.ram;
-    if(tank)place(k.i,tank.px+(tank.x-tank.px)*alpha,U.World.height(tank.x,tank.z)+3.3,tank.z,tank.hp/tank.max);
+    if(tank)place(k.i,tank.px+(tank.x-tank.px)*alpha,U.World.height(tank.x,tank.z)+3.3,tank.z,tank.hp/tank.max,g.disabled(k.i,2));
+    for(const m of g.mechs)if(m.s===k.i&&!m.dead)
+      place(k.i,m.px+(m.x-m.px)*alpha,U.World.height(m.x,m.z)+U.mechTop(m.tier),m.z,m.hp/m.max,g.offline(m.s));
+    if(g.disabled(k.i,3)){
+      // One movement warning per visible squad, capped to keep the fight readable.
+      let shown=0;
+      for(const u of g.men)if(u.s===k.i&&u.flag&&!u.dead&&shown<5){
+        place(k.i,u.x,U.World.height(u.x,u.z)+2.6,u.z,1,true);shown++;
+      }
+    }
     for(const a of Object.values(k.hardware)){
-     if(a.dead||a.hp>=a.max)continue;
+     const offline=a.key==='launcher'?g.disabled(k.i,2):a.key==='ciws'||['jet','gunship','quad','ac130','carrier'].includes(a.kind)?g.offline(k.i):g.disabled(k.i,2);
+     const status=a.key==='quad'&&a.cloaked?'Cloaked':'';
+     if(a.dead||a.hp>=a.max&&!offline&&!status)continue;
      const lag=(1-alpha)*U.TUNE.STEP;
      const pos=k.air[a.key]>0?U.airPose(a.kind,k.i,U.airTime(k,a.kind,lag)):a;
-     place(k.i,pos.x,pos.y+(a.air?2.12:2.35),pos.z,a.hp/a.max);
+     place(k.i,pos.x,pos.y+(a.air?2.12:2.35),pos.z,a.hp/a.max,offline,status);
     }
    }
-   for(;count<layer.children.length;count++)layer.children[count].hidden=true;
+   for(;count<layer.children.length;count++){
+    const e=layer.children[count];
+    if(!e.hidden){e.hidden=true;e.className='';text(e.lastChild,'')}
+   }
   },
   update(g,dt,best){
    this.ticker.step(dt);this.t=(this.t||0)-dt;if(this.t>0)return;this.t=.084;
    text('gold',cash(g.purse));text('profit',cash(g.profit));el('profit').className=trend(g.profit);
+   el('gold').title=exact(g.purse);el('profit').title=exact(g.profit);
    text('best','Best '+cash(best));text('dayn','DAY '+pad(g.day));text('clock','0:'+pad(Math.max(0,Math.ceil(U.TUNE.DAY-g.clock))));
    el('time').style.setProperty('--left',(100*(1-g.clock/U.TUNE.DAY))+'%');
    el('cond').hidden=!g.cond;if(g.cond){text('cond',g.cond.name+' · '+g.cond.brief)}
+   const cut=g.k.find(k=>k.freeze>0),failure=el('failure'),hazard=el('hazard');
+   failure.hidden=!cut;
+   if(cut){
+    const tier=cut.brickTier;
+    const angry=['','You fried our targeting systems!','Our vehicles are dead. Fix this!','We can’t move! What did you sell us?','My entire army is down. You’re paying for this!'];
+    const fault=['','Electronics offline','Vehicles stalled','Movement locked','Army immobilized'];
+    failure.className=team[cut.i];
+    html('failure',icon('rage')+'<span><b>'+U.SIDES[cut.i].king+' · '+fault[tier]+' · '+Math.ceil(cut.freeze)+'s</b>“'+angry[tier]+'”</span>');
+   }
+   hazard.hidden=!(g.fallout||g.emp);
+   if(!hazard.hidden){
+    const protectedSides=g.k.filter(k=>k.decon>0).map(k=>(k.i?'West':'East')+' safe '+Math.ceil(k.decon)+'s');
+    text('hazard',g.emp?'EMP · Both sides offline '+Math.ceil(g.emp)+'s':'Fallout '+Math.ceil(g.fallout)+'s · Infantry −4 HP/s'+(protectedSides.length?' · '+protectedSides.join(' · '):''));
+   }
    const pos=Math.min(100,Math.max(0,50+49*g.lead))+'%';
    el('terr').style.width=pos;el('cursor').style.left=pos;
-   text('orders','×'+g.orders);el('forge').classList.toggle('off',!g.orders||g.is('inspection'));
-   el('forge').dataset.tip=g.is('inspection')?'Comms check blocks recalls today.':'Recall the leading army for '+g.fooled().toFixed(1)+'s. Repeated orders lose effectiveness.';
+   const block=this.recallBlock(g);
+   text('orders','×'+g.orders);el('forge').classList.toggle('off',!!block);
+   el('forge').dataset.tip=block||'Recall the leading army for '+g.fooled().toFixed(1)+'s. Repeated orders lose effectiveness.';
    const ready=g.wagons.filter(x=>x.state==='idle').length;
    text('wagons',ready+'/'+g.wagons.length+' ready');
    if(this.fleet!==g.wagons.length){this.fleet=g.wagons.length;el('trucks').innerHTML=g.wagons.map(()=>'<i>'+icon('truck')+'<u></u></i>').join('')}
@@ -157,9 +254,23 @@
    for(let d=0;d<2;d++){
     const k=g.k[d],gun=k.ciws,hp=Math.max(0,Math.ceil(k.gate/k.gateMax*100));
     text('men'+d,k.alive);text('gate'+d,'HQ '+hp+'%');el('gate'+d).classList.toggle('warn',hp<45);
-    const down=k.hardware.ciws.dead?['CIWS',k.hardware.ciws]:k.hardware.launcher.dead?['Battery',k.hardware.launcher]:null;
-    const mood=k.freeze>0?'Offline '+Math.ceil(k.freeze)+'s':down?down[0]+' ↓ '+Math.ceil(down[1].rebuild)+'s':k.rout>0?'Recall '+Math.ceil(k.rout)+'s':k.ram?'Breacher':k.plague>0?'Outbreak':k.rally>0?'Rally':gun.reload>0?'Reload '+Math.ceil(gun.reload)+'s':'CIWS '+gun.level+' · '+gun.ammo+'/'+gun.max;
-    text('mood'+d,mood);el('mood'+d).classList.toggle('warn',!!(down||k.ram||k.freeze||k.rout));
+    el('gate'+d).title=Math.ceil(k.gate)+'/'+Math.ceil(k.gateMax)+' HP · '+defenseList(g,k);
+    const down=k.hardware.ciws?.dead?['CIWS',k.hardware.ciws]:k.hardware.launcher.dead?['Battery',k.hardware.launcher]:null;
+    const highAir=g.k[1-d].air.ac130>0;
+    const dry=U.DEFENSES.find(a=>k.base[a.id]&&!g.defenseAmmo(d,a.id).ammo);
+    const covered=k.base.patriot&&g.defenseAmmo(d,'patriot').ammo;
+    // Time-sensitive warnings need the status line even while bids are reduced.
+    const mood=g.emp?'EMP '+Math.ceil(g.emp)+'s':
+      k.freeze>0?'Offline '+Math.ceil(k.freeze)+'s':
+      k.plague>0?'Outbreak '+Math.ceil(k.plague)+'s':
+      highAir?(covered?'Patriot':'Air raid'):
+      down?down[0]+' ↓ '+Math.ceil(down[1].rebuild)+'s':
+      dry?({ciws:'CIWS',dome:'Dome',laser:'Laser',patriot:'Patriot'})[dry.id]+' empty':
+      k.rout>0?'Recall '+Math.ceil(k.rout)+'s':k.ram?'Breacher':k.rally>0?'Rally':
+      gun.reload>0?'Reload '+Math.ceil(gun.reload)+'s':k.penalty?'Bids −25%':'';
+    text('mood'+d,mood);
+    el('mood'+d).classList.toggle('warn',!!(g.emp||k.freeze||k.plague||highAir&&!covered||dry||down||k.ram||k.rout));
+    el('mood'+d).closest('.side').classList.toggle('angry',k.penalty>0);
     const b=el('z'+d),why=g.brickReason(d),info=g.brickInfo(d);
     b.classList.toggle('off',!!why);
     text(b.lastElementChild,k.freeze>0?Math.ceil(k.freeze)+'s':k.dependency+'%');
@@ -171,23 +282,23 @@
     const item=g.item(i),a=el('g'+i),on=g.unlocked(i),cost=g.cost(i);
     a.classList.toggle('locked',!on);
     const [cat,h,desc,img]=a.firstChild.children;
-    if(img.dataset.key!==item.art){img.src=art(item);img.dataset.key=item.art}
-    text(cat,i===1&&item.day>=4?'Weapons + 2 AT rockets':categories[i]);
-    text(h,item.name.length<=17?item.name:item.label);
-    text(desc,on?'Cost '+cash(cost)+(item.electronic?' · Linked':''):'Unlocks day '+g.stocked(i));
-    a.firstChild.dataset.tip=item.name+' · '+item.detail+(item.electronic?' Adds 25% dependency.':'');
+    if(img.dataset.key!==item.art){img.src=window.art[item.art];img.dataset.key=item.art}
+    text(cat,categories[i]);
+    text(h,item.name.length<=(innerWidth<360?15:17)?item.name:item.label);
+    text(desc,on?cash(cost)+(item.electronic?' · Linked':''):'Unlocks day '+g.stocked(i));
+    a.firstChild.dataset.tip=item.name+' · '+item.detail+(item.electronic?' Adds 25% dependency.':'')+(on?' Cost '+exact(cost)+'.':'');
     for(let d=0;d<2;d++){
      const b=this.btn[d][i],bid=g.price(d,i),margin=bid-cost,bonus=g.want?.side===d&&g.want.good===i,why=g.why(d,i);
      b.classList.toggle('off',!!why);b.classList.toggle('loss',margin<0);b.classList.toggle('wanted',bonus);
      b.classList.toggle('teach',!!(this.teach&&i===0&&g.time<14&&g.stats.sold===0&&ready===g.wagons.length));
-     text(b.children[1].firstChild,on?sign(margin):'—');text(b.children[1].lastChild,on?(g.glut(d,i)<.8?'Full ':'Bid ')+cash(bid):'');
+     text(b.children[1].firstChild,on?sign(margin):'—');text(b.children[1].lastChild,touch?(d?'West':'East'):on?(g.glut(d,i)<.8?'Full ':'Bid ')+cash(bid):'');
      if(bonus)b.lastChild.style.transform='scaleX('+g.want.t/g.want.max+')';
-     b.dataset.tip=(why?why+' · ':'')+side(d)+(on?' pays '+cash(bid)+' for '+item.name+'. Net '+sign(margin)+'.':'')+(bonus?' Priority order.':'');
-     b.ariaLabel='Sell '+item.name+' to '+side(d)+' ('+keys[d][i]+')';
+     b.dataset.tip=(why?why+' · ':'')+side(d)+(on?' pays '+exact(bid)+' for '+item.name+'. Net '+exact(margin,true)+'.':'')+(bonus?' Priority order.':'')+(g.k[d].penalty?' Angry buyer · bids down 25% today.':'');
+     b.ariaLabel='Sell '+item.name+' to '+side(d)+(touch?'':' ('+keys[d][i]+')')+'. '+b.dataset.tip;
     }
    }
    if(this.teach&&g.stats.sold>0){this.act.taught();this.teach=null}
-   text('guide',g.want?(g.want.side?'West':'East')+' requests '+g.item(g.want.good).label+' · '+Math.ceil(g.want.t)+'s':!ready?'Deployed':'');
+   text('guide',g.want?(g.want.side?'West':'East')+' requests '+(g.want.good===3?'firepower':g.item(g.want.good).label)+' · '+Math.ceil(g.want.t)+'s':!ready?'Deployed':'');
    const r=g.letter;el('letter').hidden=!r;
    if(r){text('lfrom',r.from);text('ltext',r.text);text('lhint',r.hint||'');text(el('la').lastElementChild,r.a);text(el('lb').lastElementChild,r.b);text('countdown',Math.ceil(r.t)+'s');el('lt').style.transform='scaleX('+r.t/r.max+')'}
    const deals=g.deals().join('  ·  ');el('pact').hidden=!deals||!!r;if(deals)text('pact',deals);
@@ -233,29 +344,60 @@
     this.show('<div class="page pause">'+top('Day '+pad(g.day))+'<h2>Paused</h2><p><b>'+g.cause.name+'</b> · '+g.cause.text+'</p><div class="nums">'+small('Cash',cash(g.purse))+small('Profit',cash(g.profit))+small('Delivered',g.stats.sold)+'</div><div class="actions">'+button('pause','Resume','P')+button('help','Field manual','?','secondary')+'</div>'+this.utility()+'<button data-a="home" class="quiet" id="retire">End campaign</button></div>');
     const retire=el('retire');retire.removeAttribute('data-a');retire.onclick=e=>{if(retire.dataset.a)return;e.stopPropagation();retire.textContent='Confirm end and return to title';retire.dataset.a='home'}
   },
+  cycle(n){
+   const g=U.game.sim,list=g.defenseStock(),i=list.findIndex(d=>d.id===this.system);
+   if(list.length>1)this.selectSystem(list[(i+n+list.length)%list.length].id);
+  },
+  selectSystem(kind,restoreFocus=false){
+   const g=U.game.sim;
+   if(g.phase!=='dawn'||!g.defenseStock().some(d=>d.id===kind))return;
+   const time=this.shownAt;
+   this.system=kind;
+   this.dawn(g);
+   this.shownAt=time;
+   if(restoreFocus&&!touch)el('screen').querySelector('[data-system][aria-pressed=true]')?.focus({preventScroll:true});
+  },
   dawn(g){
-   const newItems=change(g),stat=(pic,name,n,t='')=>'<div>'+icon(pic)+'<span>'+name+'</span><b class="'+t+'">'+n+'</b></div>';
+   const redraw=el('screen').querySelector('.shop'),scroll=redraw?el('screen').scrollTop:0;
+   const budget=g.purse-(g.operation?.cost||0);
+   const chosen=g.offers.find(o=>o.sold),newItems=change(g);
+   if(!redraw||!g.defenseStock().some(s=>s.id===this.system))this.system=g.suggestedDefense();
+   const heading='<div class="shopHeading"><div class="shopTitle">'+emblem+'<div><div class="eyebrow">Day '+pad(g.day)+' complete</div><h2>Between waves</h2></div></div>'+
+     '<div class="wallet"><small>'+(g.operation?'After order':'Available funds')+'</small><b title="'+exact(budget)+'">'+cash(budget)+'</b></div></div>';
+   const report='<div class="daily"><span>Profit <b class="'+trend(g.today.profit)+'">'+sign(g.today.profit)+'</b></span><span>'+g.today.sold+' deliveries</span><span>'+g.today.dead+' casualties</span></div>';
    const choices=g.offers.map((o,i)=>{
-     const u=U.UPGRADES.find(x=>x.id===o.id),c=o.paid||g.upCost(o.id),ok=g.purse-c>=g.breadMin()+4;
-     const state=o.sold?'owned':ok?'buyable':'limited';
-     return '<button data-buy="'+o.id+'" class="offer '+state+'" '+(o.sold?'disabled':'')+'>'+
-      '<div class="art"><img src="'+window.art['upgrade-'+o.id]+'" alt="">'+kbd(i+1)+'</div>'+
+     const u=U.UPGRADES.find(x=>x.id===o.id),c=o.paid||g.upCost(o.id),ok=budget-c>=g.breadMin()+4;
+     const state=o.sold?'owned':chosen?'passed':ok?'buyable':'limited';
+     const status=o.sold?'Purchased':chosen?'Passed':cash(c);
+     return '<button data-buy="'+o.id+'" class="offer '+state+'" '+(chosen?'disabled':'')+'>'+
+      '<div class="art"><img src="'+window.art['upgrade-'+o.id]+'" alt="">'+(chosen?'':kbd(i+1))+'</div>'+
       '<div class="cardname">'+icon(upgrades[o.id])+'<h3>'+u.name+'</h3></div><p>'+u.text+'</p>'+
-      '<strong>'+(o.sold?'Purchased':cash(c))+icon(o.sold?'check':ok?'plus':'lock')+'</strong></button>'
+      '<strong title="'+exact(c)+'">'+status+(chosen&&!o.sold?'':icon(o.sold?'check':ok?'plus':'lock'))+'</strong></button>'
    }).join('');
-   const heading='<div class="shopHeading"><div>'+top('Day '+pad(g.day)+' complete')+'<h2>Upgrade your depot</h2></div>'+
-     '<div class="wallet"><small>Available funds</small><b>'+cash(g.purse)+'</b></div></div>';
-   const report='<div class="daily">'+stat('balance','Day profit',sign(g.today.profit),trend(g.today.profit))+stat('depotTruck','Deliveries',g.today.sold)+stat('casualty','Casualties',g.today.dead)+'</div>';
-   const strip='<div class="inventory"><small>Inventory</small>'+U.UPGRADES.map(u=>{
-     const n=u.id==='orders'?g.orders:g.upg[u.id];
-     return '<span tabindex="0" aria-label="'+u.name+', '+n+'" class="'+(n?'':'void')+'">'+icon(upgrades[u.id])+'<b>'+n+'</b><i>'+u.name+'</i></span>'
-   }).join('')+'</div>';
+   const inventory=id=>id==='orders'?g.orders:g.upg[id];
+   const held=U.UPGRADES.filter(u=>inventory(u.id)).map(u=>'<li>'+icon(upgrades[u.id])+u.name+' × '+inventory(u.id)+'</li>').join('');
+   const intel='<details class="intel"><summary>Inventory</summary><div><ul>'+(held||'<li>No perks yet</li>')+'</ul>'+
+     g.k.map(k=>'<p><b>'+(k.i?'West':'East')+' HQ</b> '+defenseList(g,k)+'</p>').join('')+'</div></details>';
    const brief='<div class="brief">'+(newItems.length?'<p><b>New stock</b> '+newItems.join(' · ')+'</p>':'')+
-     (g.day===3?'<p><b>Armor</b> Weapons now include two anti-tank launchers per load. Use firepower to back them up.</p>':'')+
-     (g.tomorrow?'<p><b>'+g.tomorrow.name+'</b> '+g.tomorrow.text+'</p>':'')+'</div>';
-   this.show('<div class="page shop">'+heading+report+'<div class="offers">'+choices+'</div>'+
-    '<div id="denial" role="status">Buy upgrades or keep your funds for tomorrow’s shipments.</div>'+strip+
-    '<div class="outlook">'+brief+button('next','Start day '+pad(g.day+1),'Enter')+'</div></div>');
+     (g.day===3?'<p>Weapons now include anti-tank launchers.</p>':'')+
+     (g.tomorrow?'<p><b>'+g.tomorrow.name+'</b> '+g.tomorrow.brief+'</p>':'')+'</div>';
+   const orders=g.day<3?'':g.day<g.operationReady?
+     '<div class="recharge">'+icon('timer')+' Field orders rearm after day '+pad(g.operationReady)+'</div>':
+     '<section class="fieldOrders" aria-label="Optional field orders">'+['nuke','emp'].map(kind=>{
+      const q=g.operationQuote(kind),armed=g.operation?.kind===kind,nuke=kind==='nuke';
+      const desc=nuke?'Clear the field. Fallout lasts 15s.':'Destroy machines. Jam defenses for 8s.';
+      return '<button class="order '+kind+'" aria-pressed="'+armed+'" data-order="'+kind+'" title="'+(q.reason||exact(q.cost))+'">'+
+       icon(nuke?'nuclear':'pulse')+'<span><b>'+q.name+' <em>'+(armed?'Armed':cash(q.cost))+'</em></b>'+
+       '<span>'+desc+'</span></span>'+(q.reason?icon('lock'):kbd(nuke?'N':'E'))+'</button>'
+     }).join('')+'</section>';
+   const status=g.operation?g.operation.name+' · '+cash(g.operation.cost)+' reserved. Select again to cancel.':'';
+   this.show('<div class="page shop'+(redraw?' refresh':'')+'">'+heading+report+baseMarket(g,this.system)+
+    '<div class="perkHead"><h3>'+(chosen?'Perk purchased':'Buy one perk')+'</h3>'+intel+'</div><div class="offers">'+choices+'</div>'+
+    '<div id="denial" role="status">'+status+'</div>'+orders+
+    '<div class="outlook">'+brief+button('next',(g.operation?'Confirm & start ':'Start ')+'day '+pad(g.day+1),'Enter')+'</div></div>');
+   // Extend the colors of narrow art into the surround without zooming the picture.
+   for(const image of all('.offer .art img'))image.parentElement.style.setProperty('--scene','url("'+image.src+'")');
+   if(redraw)el('screen').scrollTop=scroll;
   },
   over(g,best,record,war){
    const broke=g.winner<0,n=g.lostControl(),rank=U.rank(g.profit),k=g.stats;

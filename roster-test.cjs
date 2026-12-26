@@ -21,6 +21,7 @@ function test(sim,d=105){
   for(const [key,m]of Object.entries(r.models)){
     assert.equal(m.count>0,r.active.includes(m));
     if(!m.count)continue;
+    if(key.endsWith("-ciws"))assert(sim.k[key.startsWith("east")?0:1].base.ciws);
     seen.add(key);count+=m.count*m.index.length/3;
     if(key.startsWith('truck-')) {
       assert(m.data.every(data=>data[12]===WG.TRAFFIC.scale));
@@ -39,6 +40,9 @@ for(let day=1;day<=10;day++){
    if(day>1)sim.equip(s,2,day);
  }
  for(const k of sim.k){
+   // Exercise the bare base first, then both faction-specific purchased guns.
+   assert.equal(k.base.ciws,0);
+   if(day>=4)sim.fitDefense(k,'ciws');
    for(let slot=0;slot<4;slot++) {
      const item=sim.item(slot,day);
      if(!item)continue;

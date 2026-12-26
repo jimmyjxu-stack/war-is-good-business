@@ -5,11 +5,14 @@ if(stats && (!['us','eu'].includes(stats.region) || typeof stats.token !== 'stri
     !/^phc_[a-zA-Z0-9_-]{16,150}$/.test(stats.token)))
  throw Error('Use the US or EU region and a public PostHog project token (phc_) only');
 const publicStats=stats && {region:stats.region,token:stats.token,build:require('../package.json').version};
-for(const f of fs.readdirSync(__dirname+'/assets').filter(f=>f.endsWith('.webp')&&!['command.webp','convoy.webp'].includes(f)))art[f.slice(0,-5)]=data('assets/'+f,'image/webp');
+// Bundle exactly the art in the current catalog and fail the build on a missing tier.
+for(const file of ['engine','sim','tech'])require('./'+file+'.js');
+const catalog=[...WG.hardware.map(item=>item.art), ...WG.DEFENSES.map(d=>'defense-'+d.id), ...WG.UPGRADES.map(u=>'upgrade-'+u.id)];
+for(const key of new Set(catalog))art[key]=data('assets/'+key+'.webp','image/webp');
 for(const f of fs.readdirSync(__dirname+'/sfx').filter(f=>f.endsWith('.wav')))sounds[f.slice(0,-4)]=data('sfx/'+f,'audio/wav');
 const fonts=[['Anton',400,'anton'],['Plex',500,'mono500'],...([600,700,800].map(w=>['Barlow',w,'barlow'+w]))].map(([name,w,f])=>'@font-face{font-family:'+name+';font-weight:'+w+';src:url('+data('fonts/'+f+'.woff2','font/woff2')+') format("woff2")}').join('\n');
 const logo=str('mark.svg'),code='window.art='+JSON.stringify(art)+';window.emblem='+JSON.stringify(logo)+';window.unitSounds='+JSON.stringify(sounds)+';window.rosterBytes=Uint8Array.from(atob("'+read('roster.bin').toString('base64')+'"),c=>c.charCodeAt(0));\n'+
-['engine','traffic','sim','tech','shaders','models','roster','renderer','audio','icons','chart','analytics','ui','controller'].map(f=>str(f+'.js').replace('/*ROSTER*/',()=>str('roster.glsl')).replace('/*PLAY_STATS*/null',()=>JSON.stringify(publicStats))).join('\n;\n');
+['engine','traffic','freight','sim','tech','shaders','models','satellite','roster','renderer','audio','icons','chart','analytics','ui','controller'].map(f=>str(f+'.js').replace('/*ROSTER*/',()=>str('roster.glsl')).replace('/*PLAY_STATS*/null',()=>JSON.stringify(publicStats))).join('\n;\n');
 const credits='Based on War Is Good Business by ltogniolli, adapted from the supplied HTML and Octant engine.\n'+['anton','barlowcondensed','ibmplexmono'].map(f=>str('fonts/'+f+'-OFL.txt')).join('\n');
 const html=str('index.html').replace('</body>',()=>'<script type="text/plain" id="credits">'+credits+'</script>\n</body>').replace('FAVICON',Buffer.from(logo.replace('currentColor','#ffab37')).toString('base64')).replace('/*STYLES*/',()=>fonts+str('style.css').replace('url(ART)',()=> 'url('+data('assets/convoy.webp','image/webp')+')')).replace('/*BUNDLE*/',()=>code.replaceAll('</script','<\\/script'));
 fs.writeFileSync(process.argv[2]||'War-Is-Good-Business.html',html);

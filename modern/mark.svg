@@ -1,5 +1,7 @@
-<svg viewBox="0 0 100 70" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-  <path d="M50 2 72 14 50 26 28 14ZM27 20 46 30 46 61 27 49ZM73 20 54 30 54 61 73 49Z"/>
-  <path d="M0 7 21 18V28L7 21ZM5 27 21 35V45L12 40ZM100 7 79 18V28L93 21ZM95 27 79 35V45L88 40Z"/>
-  <path d="m50 65-9-5v4l9 5 9-5v-4z"/>
+<svg viewBox="0 0 128 88" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true">
+  <title>Orbital delta</title>
+  <path d="M7 81 88 5 46 70Z"/>
+  <path fill="#e79126" d="m88 5-9 75-22-18Z"/>
+  <path fill="#fff1cf" d="M3 76Q73 65 104 25 84 65 3 84Z"/>
+  <path fill="#ffd27b" d="m106 2 4 12 13 3-13 4-5 13-3-13-13-3 13-4Z"/>
 </svg>

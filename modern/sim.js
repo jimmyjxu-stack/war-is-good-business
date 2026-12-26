@@ -17,7 +17,7 @@
       { id: "wagon", name: "Extra Truck", text: "Add one truck to your fleet.", cost: 170, grow: 2, max: 3 },
       { id: "axle", name: "Turbo Diesel", text: "Trucks move 14% faster.", cost: 90, grow: 1.8, max: 3 },
       { id: "bulk", name: "Bulk Supply", text: "All cargo costs 16% less.", cost: 80, grow: 1.8, max: 4 },
-      { id: "tongue", name: "Lobbyists", text: "Both sides pay 9% more.", cost: 120, grow: 1.8, max: 5 },
+      { id: "tongue", name: "Lobbyists", text: "Both sides pay 12% more.", cost: 120, grow: 1.8, max: 5 },
       {
         id: "bonds",
         name: "Credit Line",
@@ -29,7 +29,7 @@
       {
         id: "crate",
         name: "Cargo Racks",
-        text: "Carry 15% more. Sell for 10% more.",
+        text: "Carry 15% more. Sell for 15% more.",
         cost: 140,
         grow: 1.9,
         max: 3,
@@ -50,6 +50,19 @@
         grow: 1.5,
         max: 99,
       },
+      {id:"plating", name:"Armored Cabs", text:"Give each departing truck 30 extra HP.", cost:98, grow:1.6, max:2, day:3},
+      {id:"service", name:"Service Contracts", text:"Earn 35% more on defense sales.", cost:95, grow:1.7, max:3, day:2},
+      {id:"engineers", name:"Field Engineers", text:"Logistics deliveries repair 10 HQ health.", cost:145, grow:1.8, max:2, day:5},
+    ],
+    defenses = [
+      {id:'ciws', name:'CIWS', cost:180, margin:120, capacity:48, threat:'artillery',
+        text:'Tracks incoming shells. Later tiers also engage rockets, aircraft and drones.'},
+      {id:'dome', name:'Iron Dome', cost:320, margin:200, capacity:24, threat:'rockets',
+        text:'Intercepts shells, rockets and guided missiles.'},
+      {id:'laser', name:'Laser battery', cost:480, margin:300, capacity:48, threat:'drones',
+        text:'Spends one power cell per drone intercepted.'},
+      {id:'patriot', name:'Patriot', cost:640, margin:400, capacity:18, threat:'aircraft',
+        text:'Targets exposed combat aircraft, including the AC-130.'}
     ],
     at = [
       [-1 / 0, "Unpaid Volunteer"],
@@ -61,6 +74,7 @@
       [38e3, "Minister of Supply"],
       [6e4, "Enemy of the Peace Talks"],
       [85e3, "The Military-Industrial Complex"],
+      [1e5, "Trillionaire"],
     ],
     G = (r) => {
       let t = 0;
@@ -77,26 +91,33 @@
       DMG: 7,
       SPEED: 3.1,
       CORNERED: 1,
-      TIRE: 0.11,
+      TIRE: 0.06,
       CAP_DAY: 0.005,
+      CAP_EDGE: .24,
+      MIN_CORNERED: .38,
       SPAWN: 0.95,
       SPAWN_DAY: 0.08,
-      SNOW: 0.22,
-      SNOW_DAY: 0.077,
-      LATE: 0.11,
+      SNOW: 0.16,
+      SNOW_DAY: 0.028,
+      MAX_EDGE: 0.38,
       HOME: 2,
       DOUBT: 0.15,
       TRUST: 4,
       CLEAVE: 0.6,
       GATE: 120,
+      ARMORY_PERCENT: 5,
+      WALL_HP: 20,
       GATE_HIT: 0.38,
-      SIEGE: 0.5,
-      REPAIR: 1.6,
+      SIEGE: 0.06,
+      BREACH_RATE: 7,
+      BREACH_DAY: .25,
+      BREACH_MAX: 11,
+      REPAIR: 2.4,
       WAGONS: 3,
       WAGON_SPEED: 8.5,
       PURSE: 130,
       EVENT: 8,
-      EVENT_DAY: 12,
+      EVENT_DAY: 3,
       WINNER_PAY: 2.8,
       LOSER_PAY: 0.3,
       SATURATE: 0.8,
@@ -104,7 +125,8 @@
       WANT: 1.6,
       TRUCE: 3.5,
       LETTER_GAP: 5,
-      LETTER_DAY: 0.8,
+      MARKET_DAY: 0.03,
+      LETTER_DAY: 0.18,
       NEWS_GAP: 4,
       ROOM: 8,
       RAM_DAY: 4,
@@ -618,7 +640,7 @@
         id: "speech",
         go(r, t, a) {
           return (
-            (t.rally = 9 + r.day),
+            (t.rally = Math.min(13,9+r.day)),
             [
               `${F[t.i].king} approves overtime. ${F[t.i].name} hits harder.`,
               `${F[a.i].name} mocks the ${F[t.i].name} mascot on live TV. ${F[t.i].name} hits harder.`,
@@ -633,12 +655,12 @@
         when: (r, t, a) => !a.plague,
         go(r, t, a) {
           return (
-            (a.plague = 8 + r.day),
+            (a.plague = 8),
             [
-              `Food poisoning at ${F[a.i].name} HQ. Reinforcements are on hold.`,
-              `The ${F[a.i].name} payroll portal crashes. Recruiting stops.`,
-              `${F[a.i].name} puts all recruits through mandatory online training. Nobody deploys.`,
-              `The ${F[a.i].name} recruiting office loses its password. No new troops for now.`,
+              `${F[a.i].name} recruiting paused for 8s. Deliver logistics to restart it.`,
+              `${F[a.i].name} payroll outage. Send logistics or wait 8s for recruits.`,
+              `${F[a.i].name} recruits held for 8s. Send logistics to release them.`,
+              `${F[a.i].name} intake closed for 8s. A logistics delivery reopens it.`,
             ]
           );
         },
@@ -800,6 +822,11 @@
         (this.winner = -1),
         (this.loans = 0),
         (this.men = []),
+        (this.mechs = []),
+        (this.operation = null),
+        (this.baseSales = []),
+        (this.operationReady = 3),
+        (this.fallout = this.emp = 0),
         (this.shots = []),
         (this.tankRounds = []),
         (this.atRounds = []),
@@ -815,6 +842,8 @@
           shields: 0,
           powder: 0,
           fire: 0,
+          base: { ciws: 0, dome: 0, laser: 0, patriot: 0 },
+          threats: {},
           gate: W.GATE * (e.gate || 1),
           gateMax: W.GATE * (e.gate || 1),
           alive: 0,
@@ -823,6 +852,8 @@
           plague: 0,
           rout: 0,
           hitT: 9,
+          breachAt: -1,
+          breachRoom: 0,
           ram: null,
           ramT: 0,
           rammed: 0,
@@ -869,14 +900,19 @@
     is(t) {
       return !!this.cond && this.cond.id === t;
     }
-    cost(t) {
+    // New cargo already carries a higher base price. Raise both sides of
+    // each quote at the same rate so margins don't compound with tech.
+    marketScale(day = this.day, rate = W.MARKET_DAY) {
+      return 1 + rate * (Math.min(day, ut.lastTechDay) - 1);
+    }
+    cost(t, day = this.day, condition = this.cond, surcharge = this.costMul[t]) {
       return Math.round(
-        this.item(t).cost *
-          (1 + 0.08 * (this.day - 1)) *
-          this.costMul[t] *
+        this.item(t, day).cost *
+          this.marketScale(day) *
+          surcharge *
           (this.cause.cost ? this.cause.cost[t] : 1) *
           Math.pow(0.84, this.upg.bulk) *
-          (t === 0 && this.is("harvest") ? 0.5 : 1),
+          (t === 0 && condition?.id === "harvest" ? 0.5 : 1),
       );
     }
     rate(t) {
@@ -894,23 +930,28 @@
       const e = this.k[t];
       let n =
         this.item(a).sell *
-        (1 + 0.11 * (this.day - 1)) *
+        this.marketScale() *
         e.demand[a] *
-        Math.pow(1.09, this.upg.tongue) *
-        Math.pow(1.1, this.upg.crate);
+        Math.pow(1.12, this.upg.tongue) *
+        Math.pow(1.15, this.upg.crate);
       return (
         (n *= this.rate(t) * this.glut(t, a) * (1-e.penalty)),
         this.want && this.want.side === t && this.want.good === a && (n *= W.WANT),
         Math.round(n)
       );
     }
-    glut(t, a) {
+    glut(t, a, tier) {
       const e = this.k[t],
-        n = this.item(a).n * Math.pow(1.15, this.upg.crate) * W.ROOM;
-      return Math.min(1, n / Math.max(1, [e.queue, e.blades, e.shields, e.powder][a]));
+        load = this.item(a,tier),
+        n = load.n * Math.pow(1.15, this.upg.crate) * W.ROOM;
+      return Math.min(1, n / Math.max(1, a===3?(e.supply.powder.find(lot=>lot.tier===load.day)?.n||0):[e.queue, e.blades, e.shields][a]));
     }
     breadMin() {
-      return Math.round(this.cost(0) / this.costMul[0]);
+      // Purchases at dawn must leave enough for tomorrow's first load,
+      // even when a discount expires or the next tier costs more.
+      return this.phase === "dawn"
+        ? this.cost(0, this.day + 1, this.tomorrow)
+        : this.cost(0, this.day, this.cond, 1);
     }
     stocked(t) {
       return this.cause.early ? 1 : St[t].day;
@@ -922,6 +963,7 @@
       return this.wagons.find((t) => t.state === "idle");
     }
     why(t, a) {
+      if (!Number.isInteger(a) || !St[a]) return "Unknown supply";
       return this.phase !== "war"
         ? "Depot closed"
         : this.unlocked(a)
@@ -988,7 +1030,7 @@
         a.push(e)
       ) {
         const n = e.side ? e.side(this) : this.r.int(2),
-          w = Math.round(((45 + this.r.int(5) * 5) * (1 + W.LETTER_DAY * (this.day - 1))) / 5) * 5,
+          w = Math.round((9 + this.r.int(5)) * this.marketScale(this.day, W.LETTER_DAY)) * 5,
           R = Object.assign({ id: e.id, s: n, n: w, t: 13, max: 13 }, e.make(this, n, w));
         if (
           ((R.turn = this.turnOf(this.seen, e.id)),
@@ -1044,7 +1086,7 @@
       if (
         ((this.purse -= w),
         (this.costMul[a] *= 1.05),
-        Object.assign(n, { state: "out", side: t, good: a, t: 0, pt: 0, price: R, cost: w, load: this.item(a), hp:45, held:false, trip:null }),
+        Object.assign(n, { state: "out", side: t, good: a, t: 0, pt: 0, price: R, cost: w, load: this.item(a), hp:45+30*this.upg.plating, held:false, trip:null }),
         (this.k[t].demand[a] *= W.SATURATE),
         this.want && this.want.side === t && this.want.good === a
           ? ((n.wanted = !0), (this.want = null), (this.wantT = this.lull()))
@@ -1074,16 +1116,114 @@
           this.emit("retreat", { side: t, wary: this.forged + 1 - this.trust }),
           !0);
     }
+    // Each HQ buys counters only after encountering that threat. Keep full
+    // installations in the catalog so players can see why a bid is closed.
+    get baseSale(){return this.baseSales.at(-1)??null}
+    defenseStock(side) {
+      return defenses.filter(({id})=>this.k.some(k=>(side==null||k.i===side)&&k.threats[id]));
+    }
+    suggestedDefense() {
+      const stock=this.defenseStock();
+      // Prefer an actionable contract, then a dry battery or a newly
+      // threatened buyer over topping up a nearly full installation.
+      let choice=stock[0]?.id??null,best=-1;
+      for(const {id} of stock)for(const side of [0,1]){
+        const q=this.baseQuote(side,id);
+        if(q.reason)continue;
+        const rank=q.restock?(q.ammo?1-q.ammo/q.capacity:3):2;
+        if(rank>=best){best=rank;choice=id}
+      }
+      return choice;
+    }
+    defenseAmmo(side,kind) {
+      const team=this.k[side];
+      const rack=kind==='ciws'?team?.ciws:team?.defense[kind];
+      return rack?.capacity ? {ammo:rack.ammo+rack.reserve,capacity:rack.capacity} : {ammo:0,capacity:0};
+    }
+    baseQuote(side,kind) {
+      const system=defenses.find(d=>d.id===kind);
+      if(!system||(side!==0&&side!==1))return null;
+      const buyer=this.k[side],level=buyer.base[kind],installed=level>0;
+      const unlocked=!!buyer.threats[kind],restock=installed;
+      const {ammo}=this.defenseAmmo(side,kind),capacity=system.capacity;
+      const quantity=capacity-ammo;
+      // A full refill costs half the initial package. Charge and earn on
+      // exactly the expended rounds, including incomplete magazines.
+      const scale=this.marketScale()*(restock?.5*quantity/capacity:1);
+      const cost=Math.round(system.cost*scale);
+      const gain=Math.round(system.margin*scale*(1+.6*Math.max(0,this.terr(side)))*
+        (1-buyer.penalty)*(1+.35*this.upg.service));
+      const reason=this.phase!=="dawn"?"Available between waves":
+        !unlocked?"No hostile "+system.threat:
+        !quantity?"Ammo full":
+        this.purse-(this.operation?.cost||0)<cost?"Insufficient funds":"";
+      return {side,kind,level,installed,unlocked,restock,ammo,capacity,quantity,cost,bid:cost+gain,gain,reason};
+    }
+    refillQuote() {
+      // Buyers pay on the spot. Settle cheaper refills first so their
+      // margins can finance later ones. Check the whole batch before selling.
+      const orders=[];
+      for(const {id} of defenses)for(const {i} of this.k){
+        const q=this.baseQuote(i,id);
+        if(q.restock&&q.unlocked&&q.quantity>0)orders.push(q);
+      }
+      orders.sort((a,b)=>a.cost-b.cost);
+      let cost=0,totalCost=0,gain=0;
+      for(const q of orders){
+        cost=Math.max(cost,q.cost-gain);
+        totalCost+=q.cost;
+        gain+=q.gain;
+      }
+      const reason=this.phase!=="dawn"?"Available between waves":
+        !orders.length?"No refills needed":
+        this.purse-(this.operation?.cost||0)<cost?"Insufficient funds":"";
+      return {orders,count:orders.length,cost,totalCost,bid:totalCost+gain,gain,reason};
+    }
+    refillAll() {
+      const batch=this.refillQuote();
+      if(batch.reason)return false;
+      for(const {side,kind} of batch.orders)this.sellBase(side,kind);
+      return true;
+    }
+    sellBase(side,kind) {
+      const quote=this.baseQuote(side,kind);
+      if(!quote||quote.reason)return false;
+      const buyer=this.k[side];
+      this.purse-=quote.cost;
+      if(quote.restock)this.restockDefense(buyer,kind,quote.quantity);
+      else this.fitDefense(buyer,kind);
+      this.purse+=quote.bid;
+      this.profit+=quote.gain;
+      this.today.profit+=quote.gain;
+      this.baseSales.push({...quote,level:buyer.base[kind],installed:true,ammo:quote.capacity});
+      this.emit("baseSale",this.baseSale);
+      return true;
+    }
+    // One choice from each line of business, with crisis offers when useful.
+    perkOffers() {
+      const pool=_t.filter(p=>this.upg[p.id]<p.max&&(!p.day||p.day<=this.day));
+      const choose=ids=>{
+        const matches=pool.filter(p=>ids.includes(p.id));
+        if(!pool.length)return null;
+        const p=this.r.pick(matches.length?matches:pool);
+        pool.splice(pool.indexOf(p),1);
+        return {id:p.id,sold:false};
+      };
+      const damaged=this.k.some(k=>k.gate<k.gateMax*.75);
+      const lost=this.wagons.some(w=>w.state==='repair');
+      const pressure=damaged?['mason','engineers']:lost?['plating']:['mason','orders','engineers','plating'];
+      return [choose(['wagon','axle','crate']),choose(['tongue','bonds','bulk','service']),choose(pressure)].filter(Boolean);
+    }
     upCost(t) {
       const a = _t.find((e) => e.id === t);
       return Math.round(a.cost * Math.pow(a.grow, t === "orders" ? this.ordersBought || 0 : this.upg[t]));
     }
     buy(t) {
       const a = this.offers.find((n) => n.id === t);
-      if (this.phase !== "dawn" || !a || a.sold) return !1;
+      if (this.phase !== "dawn" || !a || a.sold || this.offers.some(o=>o.sold)) return !1;
       const e = this.upCost(t);
       if (this.purse < e) return this.emit("deny", { text: "Insufficient funds" }), !1;
-      if (this.purse - e < this.breadMin() + 4)
+      if (this.purse - e - (this.operation?.cost||0) < this.breadMin() + 4)
         return this.emit("deny", { text: "Keep enough cash to load a truck" }), !1;
       if (
         ((this.purse -= e),
@@ -1103,13 +1243,15 @@
         (this.cond = this.tomorrow),
         (this.tomorrow = null),
         this.day++, this.advanceSystems(),
+        (this.baseSales.length=0),
         (this.clock = 0),
         (this.today = { profit: 0, dead: 0, sold: 0 }),
+        this.executeOperation(),
         (this.offers = []),
         (this.eventT = this.r.range(7, 12)),
         this.emit("day", { day: this.day }),
         St.forEach((t, a) => {
-          (this.stocked(a) === this.day || this.item(a).name !== this.item(a,this.day-1).name) && this.emit("unlock", { good: a });
+          (this.stocked(a) === this.day || this.item(a,this.day).name !== this.item(a,this.day-1).name) && this.emit("unlock", { good: a });
         }));
     }
     squad(t, a = 0, e = this.r.range(V.ZMIN + 2, V.ZMAX - 2)) {
@@ -1187,9 +1329,11 @@
         this.emit("die", { x: t.x, z: t.z, side: t.s, big: n > 0 }));
     }
     hurt(t, a, e, n, w) {
+      if(t.kind==='mech')return this.hitMech(t,a);
       (t.hp -= a), (t.hurt = 0), t.hp <= 0 && this.kill(t, e, n, w);
     }
     cleave(t, a) {
+      if(t.tgt.kind==='mech')return;
       const e = this.cells,
         n = t.tgt.x,
         w = t.tgt.z;
@@ -1253,10 +1397,16 @@
         }
         this.stock(a,e,D);
       }
-      this.glut(t.side, t.good) < 0.8 &&
+      const recruits=t.good===0 && a.plague>0;
+      if(recruits)a.plague=0;
+      if(t.good===0 && this.upg.engineers && a.gate>0){
+        a.gate=Math.min(a.gateMax,a.gate+10*this.upg.engineers);
+        if(a.gate===a.gateMax)a.rammed=0;
+      }
+      this.glut(t.side, t.good, e.day) < 0.8 &&
         !this.told[t.side] &&
         ((this.told[t.side] = !0), this.emit("glut", { side: t.side, good: t.good, load:e })),
-        this.receiveTech(t.side,e), this.emit("sale", {load:e,
+        this.receiveTech(t.side,e), this.emit("sale", {load:e,recruits,
           side: t.side,
           good: t.good,
           price: t.price,
@@ -1267,8 +1417,8 @@
     }
     news() {
       const t = this.r,
-        a = Math.round(W.EVENT + W.EVENT_DAY * (this.day - 1)),
-        e = t() < 0.5 + 0.18 * this.lead ? 0 : 1,
+        a = Math.min(38,W.EVENT + W.EVENT_DAY * (this.day - 1)),
+        e = t() < 0.5 ? 0 : 1,
         n = this.k[e],
         w = this.k[1 - e],
         R = this.choose(j, this.heard, W.NEWS_GAP, (v) => !v.when || v.when(this, n, w));
@@ -1287,7 +1437,7 @@
         for (const a of this.k) {
           if(this.disabled(a.i,2)){
             a.coast+=t;
-            for(const key of ['jet','evac']){
+            for(const key of ['jet','evac','carrier','ac130']){
               const plane=a.hardware[key];
               if(plane&&!plane.dead&&plane.kind!=='medevac')a.air[key]=Math.max(0,a.air[key]-t);
             }
@@ -1312,10 +1462,12 @@
           this.defend(a,t);
         }
         this.landTankRounds(t);
+        this.mechStep(t);
         this.fight(t);
         for (const a of this.k) this.siege(a, t);
         this.moveAT(t);
         this.fly(t), this.measure(t);
+        if(this.phase==='war')this.hazardStep(t);
         for (const a of this.k) if(a.freeze>0){
           a.freeze = a.freeze<=t+1e-7 ? 0 : a.freeze-t;
           if(!a.freeze){a.brickTier=0;this.emit("restored",{side:a.i});}
@@ -1333,10 +1485,9 @@
           : this.day >= 3 && this.r() < 0.75
             ? this.r.pick(gt.filter((e) => e !== this.cond))
             : null);
-      const t = _t.filter((e) => this.upg[e.id] < e.max),
-        a = [];
-      for (; a.length < 3 && t.length; ) a.push(t.splice(this.r.int(t.length), 1)[0]);
-      (this.offers = a.map((e) => ({ id: e.id, sold: !1 }))), this.emit("dawn", {});
+      this.offers=this.perkOffers();
+      this.emit("dawn",{});
+      this.operationBudget=this.purse;
     }
     lull() {
       return this.is("auction") ? this.r.range(0.5, 1.5) : this.r.range(4, 9);
@@ -1385,11 +1536,13 @@
           (this.phase = "over"), (this.winner = -1), (this.want = null), this.emit("broke", {});
           return;
         }
-        (this.purse += 80),
-          (this.profit -= 100),
-          (this.today.profit -= 100),
+        // A single loan must still buy a load of late-game logistics.
+        const amount = Math.max(80, this.cost(0)), penalty = Math.ceil(amount * 1.25);
+        (this.purse += amount),
+          (this.profit -= penalty),
+          (this.today.profit -= penalty),
           this.loans++,
-          this.emit("loan", {});
+          this.emit("loan", { amount, penalty });
       }
     }
     count() {
@@ -1403,6 +1556,8 @@
       const e = t.i,
         n = e ? -1 : 1,
         w = this.phase === "war";
+      // Keep a front-line advantage, with room for the defender to deploy
+      // fresh squads even at maximum enemy territory.
       t.droneFlash+=a;
       for (const R of ["rally", "plague", "rout"]) t[R] = Math.max(0, t[R] - a);
       if (
@@ -1414,49 +1569,20 @@
             W.SPAWN *
             (this.cause.spawn ? this.cause.spawn[e] : 1) *
             (1 + W.SPAWN_DAY * (this.day - 1)) *
-            Math.max(
-              0,
-              1 + (W.SNOW + W.SNOW_DAY * (this.day - 1) + W.LATE * Math.max(0, this.day - 7)) * this.terr(e),
-            )),
+            (1 + Math.min(W.MAX_EDGE,W.SNOW + W.SNOW_DAY * (this.day - 1)) * this.terr(e))),
         t.queue > 0 && t.acc < W.SQUAD)
       ) {
         const R = Math.min(t.queue, a * (t.rapid&&!this.offline(e)?7:4));
         (t.queue -= R), (t.acc += R);
       }
-      if (
-        (t.acc >= W.SQUAD &&
+      (t.acc >= W.SQUAD &&
           !t.plague &&
-          (t.alive + W.SQUAD <= W.MAX * (1 + Math.min(0.9, W.CAP_DAY * (this.day - 1) ** 2) * this.terr(e))
+          (t.alive + W.SQUAD <= W.MAX * (1 + Math.min(W.CAP_EDGE, W.CAP_DAY * (this.day - 1) ** 2) * this.terr(e))
             ? ((t.acc -= W.SQUAD), this.squad(e))
-            : (t.acc = W.SQUAD)),
-        t.powder >= 1 && w && this.canLaunch(t) && !this.disabled(e,2) && (t.fire -= a) <= 0 &&
-          (!this.droneRound(3,t.supply.powder[0]?.tier) || (!this.offline(e)&&t.droneFlash>=.1)))
-      ) {
-        const R = this.men.filter((D) => D.s !== e && !D.dead);
-        let E = this.k[1 - e].ram;
-        if(E&&-n*E.x<0)E=null;
-        if(!E)E=this.supportTarget(t,t.supply.powder[0]?.tier||3,R.length);
-        if(R.length||E||this.droneRound(3,t.supply.powder[0]?.tier)) {
-          let D = null,
-            v = -1;
-          if (E) D = E;
-          else if(R.length)
-            for (let s = 0; s < 7; s++) {
-              const x = this.r.pick(R);
-              let M = -n * x.x * 0.03;
-              for (const $ of R) ($.x - x.x) ** 2 + ($.z - x.z) ** 2 < 14 && M++;
-              M > v && ((v = M), (D = x));
-            }
-          const tier=this.withdraw(t,"powder");
-          if(t.fireTier!==tier)t.burst=0;
-          t.fireTier=tier;
-          const swarm=tier===7||tier===8;
-          this.launch(t,D,tier,3,a);
-          if(swarm){
-            t.burst=(t.burst+1)%(tier-5);
-            t.fire=t.burst ? .16 : 1.05;
-          }else t.fire=tier===6 ? .49 : tier>=9 ? .94 : .75;
-        }
+            : (t.acc = W.SQUAD)));
+      if(t.powder&&w&&!this.disabled(e,2)){
+        t.fire=Math.max(0,t.fire-a);
+        if(!t.fire)this.fireSupport(t,a);
       }
       // Weapons have a separate finite rack. Both carriers can launch into
       // an empty sector. A power cut suspends unlaunched rounds.
@@ -1482,15 +1608,76 @@
       }
     }
     droneRound(slot,tier){
-      return slot===1||tier===7||tier===8;
+      return slot===1||tier===7||tier===8||tier===11||tier===12||tier===13||tier===15;
+    }
+    // One timer per deployed loadout. A disabled carrier, empty target list or
+    // destroyed launcher must never stall independent guns or flights.
+    fireSupport(team,dt){
+      const side=team.i,enemy=this.k[1-side],dir=side?-1:1,queue=team.supply.powder;
+      let troops;
+      for(let i=queue.length-1;i>=0;i--){
+        const lot=queue[i],tier=lot.tier,rack=team.batteries[tier];
+        if(!this.canLaunch(team,tier)||(rack.cooldown-=dt)>1e-6)continue;
+        const drone=this.droneRound(3,tier),quad=team.hardware.quad;
+        troops??=this.men.filter(u=>u.s!==side&&!u.dead);
+        const tank=enemy.ram&&-dir*enemy.ram.x>=0?enemy.ram:null;
+        const armor=tank||this.mechs.find(m=>m.s!==side&&!m.dead);
+        const attackCrowd=[5,6,10,12,13,14,15,16].includes(tier);
+        let target=attackCrowd&&troops.length?null:armor;
+        if(!target&&!drone&&tier<11)target=this.supportTarget(team,tier,troops.length);
+        if(!target&&troops.length){
+          // Avoid sending entire salvos after the same squad. The committed
+          // targets of rockets or drones already in flight influence the next shot.
+          const spread=tier===6||tier===13||tier===15||tier===12;
+          const recent=spread?this.shots.filter(p=>p.s===side&&p.tier===tier&&!p.done):null;
+          let best=-Infinity;
+          for(let j=0;j<7;j++){
+            const candidate=this.r.pick(troops);
+            let score=-dir*candidate.x*.03;
+            for(const u of troops)if((u.x-candidate.x)**2+(u.z-candidate.z)**2<14)score++;
+            if(spread)for(const p of recent)
+              if((p.x1-candidate.x)**2+(p.z1-candidate.z)**2<19)score-=7;
+            if(score>best){best=score;target=candidate}
+          }
+        }
+        if(!target&&!drone)continue;
+        team.fireTier=tier;
+        if(tier===16||tier===14&&rack.burst%2===0){
+          this.gunRun(team,target,tier);
+          troops=undefined; // Instant hits can remove candidates for another battery.
+        }else this.launch(team,target,tier,3,dt);
+        rack.burst++;
+        if(drone){
+          const size=({7:2,8:3,11:1,12:2,13:5,15:3})[tier];
+          const pause=({7:1.05,8:1.05,11:.85,12:1.9,13:.7,15:1.85})[tier];
+          rack.cooldown=rack.burst%size?(tier===13?.1:.16):pause;
+        }else if(tier===14){
+          // Leave room for the turn before the exposed second pass.
+          quad.passes++;
+          rack.cooldown=quad.passes===5?2.3:.72;
+        }else rack.cooldown=({6:.49,9:.58,10:.62,16:.86})[tier]||.75;
+        team.powder--;
+        if(--lot.n===0){
+          queue.splice(i,1);
+          delete team.batteries[tier];
+        }
+      }
     }
     launch(team,target,tier,slot,dt){
       const side=team.i, drone=this.droneRound(slot,tier);
       const rocket=!drone&&tier===6, missile=!drone&&tier>=9;
       const meta={uid:++this.shotNumber,side,tier,slot,drone,rocket,missile};
+      // A truck order or unfired stockpile is not evidence of incoming fire.
+      const threats=this.k[1-side].threats;
+      if(drone)threats.laser=true;
+      else if(rocket||!missile)threats.ciws=true;
+      if(rocket)threats.dome=true;
+      if(slot===3&&ut.flights[tier])threats.patriot=true;
       const port=drone?team.dronePort++%6:-1;
       let source;
-      if(drone){
+      if(tier===12||tier===14){
+        source=ut.airMuzzle(team.hardware[ut.flights[tier]],tier===14?(team.hardware.quad.passes%4===1?-1:1):0);
+      }else if(drone){
         team.droneFlash=0;
         source=ut.dronePort?.(side,port);
       }else if(missile){
@@ -1555,6 +1742,7 @@
         if(score<best){best=score;lock={target,duration}}
       };
       consider(enemy.ram,-8);
+      for(const m of this.mechs)if(m.s!==p.s)consider(m,-6);
       for(const unit of this.men)if(unit.s!==p.s)consider(unit,0);
       if(!lock&&this.groundTargets){
         for(const target of this.groundTargets(enemy)){
@@ -1660,6 +1848,20 @@
       p.pitch=Math.atan2(p.y-p.py,Math.hypot(dx,dz));
       return f===1;
     }
+    // The gate has limited frontage. The first volley lands at full strength,
+    // then only a handful of riflemen can fire through the breach at once.
+    // Tanks still inflict their full structural damage on a direct hit.
+    breach(home,damage){
+      const rate=Math.min(W.BREACH_MAX,W.BREACH_RATE+Math.max(0,this.day-6)*W.BREACH_DAY);
+      const room=Math.min(rate,home.breachRoom+(this.time-home.breachAt)*rate);
+      const hit=Math.min(room,damage);
+      home.breachRoom=room-hit;
+      home.breachAt=this.time;
+      if(!hit)return false;
+      home.gate-=hit;
+      home.hitT=0;
+      return true;
+    }
     siegecraft() {
       return 1 + W.SIEGE * Math.max(0, this.day - 6);
     }
@@ -1675,7 +1877,9 @@
       if (!R) {
         if (E && !frozen && this.day >= W.RAM_DAY && (t.ramT -= a) <= 0 && this.terr(e) > W.RAM_LEAD && !t.rout) {
           const I = n*Math.min(1-V.GATE_X,w.ram?n*w.ram.x-clearance:0),
-            st = W.RAM_HP + W.RAM_DAYS * Math.max(0, this.day - 5) ** 2;
+            // Keep the original curve through day 10, then add a single
+            // armor increment per day so late-game counters can keep up.
+            st = W.RAM_HP + W.RAM_DAYS * (Math.min(5,Math.max(0,this.day-5))**2 + Math.max(0,this.day-10));
           (t.ram = { s: e, x: I, z: -1, px: I, hp: st, max: st, hit: 9, ph: 0,
             yaw:n*Math.PI/2,pyaw:n*Math.PI/2,pitch:0,ppitch:0,fire:9,aim:null }),
             this.emit("ram", { side: e }),
@@ -1846,6 +2050,16 @@
       t.rout=Math.max(t.rout,W.RAM_SCARE);
       this.emit("ramdown",{side:t.i,x:e.x,z:e.z});
     }
+    gateThreat(u) {
+      const tank=this.k[1-u.s].ram;
+      if(!tank||tank.dead||this.phase!=='war'||this.k[u.s].rout)return null;
+      // Only divert nearby defenders in the final second of the approach
+      // and during the siege. Keep their lock between rifle volleys.
+      const gateDistance=V.GATE_X+(u.s?-tank.x:tank.x);
+      if(gateDistance>W.TANK_STOP+W.RAM_SPEED||(!u.tgt&&u.cd>0))return null;
+      if(Math.hypot(u.x-tank.x,u.z-tank.z)>13||ut.wreckBlocks(u.x,u.z,tank.x,tank.z,this.obstacles))return null;
+      return tank;
+    }
     fight(t) {
       const a = this.men,
         e = 2 * (V.GATE_X + 3),
@@ -1885,27 +2099,39 @@
           I = v.s ? -1 : 1,
           st = N.rout > 0;
         if ((v.look -= t) <= 0 || (v.tgt && v.tgt.dead)) {
-          (v.look = 0.3), (v.tgt = null);
-          let Q = 170;
-          for (let ot = 0; ot < 14 && !((ot - 1) * (ot - 1) > Q && ot > 1); ot++)
-            for (let Pt = ot ? 0 : 1; Pt < 2; Pt++) {
-              const ft = R[1 - v.s][v.b + (Pt ? ot : -ot)];
-              if (ft)
-                for (const Mt of ft) {
-                  if (Mt.dead) continue;
-                  const U = Mt.x - v.x,
-                    q = Mt.z - v.z,
-                    dt = U * U + q * q * 0.8;
-                  dt < Q && !ut.wreckBlocks(v.x,v.z,Mt.x,Mt.z,this.obstacles) && ((Q = dt), (v.tgt = Mt));
-                }
+          v.look = 0.3;
+          v.tgt = this.gateThreat(v);
+          if (!v.tgt) {
+            let Q = 170;
+            for(const m of this.mechs){
+              if(m.s===v.s||m.dead)continue;
+              const score=(m.x-v.x)**2+(m.z-v.z)**2;
+              if(score<Q&&!ut.wreckBlocks(v.x,v.z,m.x,m.z,this.obstacles)){
+                v.tgt=m;
+                Q=score*(v.weapon>=11&&!this.offline(v.s)?.5:.9);
+              }
             }
+            for (let ot = 0; ot < 14 && !((ot - 1) * (ot - 1) > Q && ot > 1); ot++)
+              for (let Pt = ot ? 0 : 1; Pt < 2; Pt++) {
+                const ft = R[1 - v.s][v.b + (Pt ? ot : -ot)];
+                if (ft)
+                  for (const Mt of ft) {
+                    if (Mt.dead) continue;
+                    const U = Mt.x - v.x,
+                      q = Mt.z - v.z,
+                      dt = U * U + q * q * 0.8;
+                    dt < Q && !ut.wreckBlocks(v.x,v.z,Mt.x,Mt.z,this.obstacles) && ((Q = dt), (v.tgt = Mt));
+                  }
+              }
+          }
         }
         let mt,
           l,
           c = 0;
-        const weapon=this.offline(v.s)&&v.weapon>=6?1:v.weapon,
-          range=weapon?5.9+Math.max(0,weapon-4)*.31:4.15,
-          cadence=weapon===3?.73:weapon>=6?.72:.85;
+        const armor=!!v.tgt && v.tgt===this.k[1-v.s].ram,
+          weapon=this.offline(v.s)&&v.weapon>=6?1:v.weapon,
+          range=(weapon?5.9+Math.max(0,weapon-4)*.31:4.15)+(armor?ut.TANK_HULL.halfWidth:0),
+          cadence=weapon>=14?1.02:weapon>=11?.61:weapon===3?.73:weapon>=6?.72:.85;
         const s = this.k[1 - v.s],
           x = I * V.GATE_X - v.x,
           M = s.gate > 0 && I * x < 2.2 && Math.abs(v.z + 1) < 8;
@@ -1921,38 +2147,46 @@
         let X = Math.atan2(mt, l) - v.yaw;
         X = Math.atan2(Math.sin(X), Math.cos(X));
         v.yaw += X * Math.min(1, t * 9);
-        if (!st && v.cd <= 0 && Math.abs(X)<.48) {
+        if (!st && (!armor || this.phase==='war') && v.cd <= 0 && Math.abs(X)<.48) {
           const Q = N.rally > 0 ? 1.35 : 1,
             ot =
               W.DMG *
               this.weaponPower(v,v.tgt) *
-              (1 + Math.max(0, W.CORNERED - W.TIRE * (this.day - 1)) * Math.max(0, -this.terr(v.s))) *
+              (1 + Math.max(W.MIN_CORNERED, W.CORNERED - W.TIRE * (this.day - 1)) * Math.max(0, -this.terr(v.s))) *
               Q *
               this.r.range(0.7, 1.3);
-          v.tgt && $ < range && !ut.wreckBlocks(v.x,v.z,v.tgt.x,v.tgt.z,this.obstacles)
-            ? ((v.cd = cadence),
-              (v.atk = 0),
-              this.emit("volley",{side:v.s,x:v.x,z:v.z,tx:v.tgt.x,tz:v.tgt.z}),
-                this.hurt(v.tgt, ot, 0, 0, 0),
-              v.armed &&
-                this.terr(v.s) < -0.1 &&
-                this.cleave(v, ot * W.CLEAVE * Math.min(1, -this.terr(v.s) * 2.5)),
-              this.r() < 0.35 && this.emit("hit", { x: v.tgt.x, z: v.tgt.z }))
-            : M &&
-              !v.tgt &&
-              this.phase === "war" &&
-              ((v.cd = cadence),
-              (v.atk = 0),
-              (s.gate -= W.GATE_HIT * this.siegecraft() * this.weaponPower(v,v.tgt) * Q),
-              (s.hitT = 0),
-              this.emit("gatehit", { side: 1 - v.s, x: v.x, z: v.z }));
+          if (v.tgt && $ < range && !ut.wreckBlocks(v.x,v.z,v.tgt.x,v.tgt.z,this.obstacles)) {
+            v.cd = cadence;
+            v.atk = 0;
+            this.volley(v,v.tgt,weapon);
+            if (armor) {
+              // Small arms chip tracks, while AP rounds and advanced
+              // weapons can pierce armor. Only batter() can wreck a hull.
+              const penetration=weapon>=14?1.18:weapon>=11?.68:weapon>=4?.33:.14;
+              this.batter(s,ot*penetration);
+            } else {
+              this.hurt(v.tgt, ot, 0, 0, 0);
+              if (v.armed && this.terr(v.s) < -0.1)
+                this.cleave(v, ot * W.CLEAVE * Math.min(1, -this.terr(v.s) * 2.5));
+            }
+            if (this.r() < 0.35) this.emit("hit", { x: v.tgt.x, z: v.tgt.z });
+          } else if (M && !v.tgt && this.phase === "war") {
+            v.cd = cadence;
+            v.atk = 0;
+            if(this.breach(s,W.GATE_HIT*this.siegecraft()*this.weaponPower(v,v.tgt)*Q))
+              this.emit("gatehit", { side: 1 - v.s, x: v.x, z: v.z });
+          }
         }
         if(this.disabled(v.s,3)){v.mv=0;continue;}
         const boost=v.exo&&!(v.exo>=4&&this.offline(v.s))?1+.035+.016*v.exo:1;
         let g = W.SPEED * boost * v.spd * (st ? 1.25 : 1) * (this.phase === "over" ? 0.4 : 1);
-        $ < c && (g = 0);
-        let h = (mt / $) * g,
-          k = (l / $) * g;
+        // A newly issued launcher may be inside its minimum range. Back
+        // away facing the hull until antiArmor() can take over the shot.
+        const backstep=armor && !st && v.atAmmo && $ < c;
+        if ($ < c && !backstep) g = 0;
+        const speed=backstep?-g:g;
+        let h = (mt / $) * speed,
+          k = (l / $) * speed;
         for (let Q = -n; Q <= n; Q += n)
           for (let ot = -1; ot < 2; ot++)
             for (const Pt of E[v.c + Q + ot]) {
@@ -1972,8 +2206,9 @@
         (v.mv += (H - v.mv) * Math.min(1, t * 10)), (v.ph += t * 9 * v.spd * (st ? 1.4 : 1) * v.mv);
         ut.routeWreck(v,v.x,v.z,t,this.obstacles);
       }
-      a.length &&
-        (this.men = a.filter((D) => (D.dead < 7 ? !0 : ((E[D.c].length = 0), (R[D.s][D.b].length = 0), !1))));
+      // Only live infantry entered this tick's grid. An instant air strike
+      // can kill a recruit before it ever receives a cell or strip index.
+      if (a.length) this.men = a.filter(unit=>unit.dead<7);
       for (const D of this.k) D.gate <= 0 && this.phase === "war" && this.fall(D.i);
     }
     lostControl() {
@@ -2010,10 +2245,16 @@
               w = n.ram;
             const level=Math.max(0,(a.tier||3)-3);
             const light=a.slot===1&&a.drone;
-            const radius=light?2.35:a.missile?2.78:3.4+level*.12;
-            const damage=light?42+2*(a.tier-8):a.missile?59:52+level*3.5;
+            // Gunships concentrate their warheads on armor. Jets carry a
+            // larger fragmentation charge to break up infantry formations.
+            const gunship=a.missile&&a.tier===9;
+            const hunter=a.drone&&a.tier===11;
+            const radius=light?2.35:hunter?2.65:gunship?4.12:a.missile?4.35:a.drone?3.4+Math.min(level,6)*.12:3.4+level*.12;
+            const damage=light?42+2*(a.tier-8):hunter?145:gunship?92:a.missile?96:52+Math.min(level,6)*3.5;
             this.blastHardware(n,a.x1,a.y1,a.z1,radius,damage);
-            if(w&&Math.hypot(w.x-a.x1,w.z-a.z1)<4)this.batter(n,light?49:a.missile?119:80+level*9);
+            if(w&&Math.hypot(w.x-a.x1,w.z-a.z1)<4){
+              this.batter(n,light?49:hunter?276:gunship?282:a.missile?207:80+Math.min(level,6)*9);
+            }
             if(a.y1-V.height(a.x1,a.z1)>radius)continue;
             for (const R of this.men) {
               if (R.dead || R.s === a.s) continue;
@@ -2092,6 +2333,7 @@
     GOODS: St,
     SIDES: F,
     UPGRADES: _t,
+    DEFENSES: defenses,
     TUNE: W,
   });
 })((globalThis.WG = globalThis.WG || {}));

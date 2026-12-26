@@ -1358,23 +1358,25 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
     }
     // One simulation unit represents $10M. Format only at the display boundary
     // so the game's quotes, ledger, score thresholds and saves keep their units.
-    function fmt(value, signed = false) {
-      const units = Math.abs(value);
+    function money(value, signed, exact) {
+      let units = Math.abs(value);
       if (!units) return "$0";
       const sign = value < 0 ? "−" : signed ? "+" : "";
-      // Round in hundredths of the selected denomination before stringifying.
-      const amount = units >= 100000
-        ? Math.round(units / 1000) / 100 + "T"
-        : units >= 100
-          ? Math.round(units) / 100 + "B"
-          : Math.round(units * 1000) / 100 + "M";
+      // Round once in ledger units, then select the suffix so a carry into
+      // trillions displays as $1T. Tooltips can retain the exact quote.
+      if (!exact && units >= 100) {
+        const step = units >= 100000 ? 10000 : 10;
+        units = Math.round(units / step) * step;
+      }
+      const amount = units >= 100000 ? units / 100000 + "T"
+        : units >= 100 ? units / 100 + "B" : units * 10 + "M";
       return sign + "$" + amount;
     }
     Object.assign(ut, {
       // A control outage suspends ground motion. A fixed-wing aircraft
       // remains in flight, even though its weapons and sensors are offline.
       airTime(team,kind,lag=0){
-        const soaring=kind==='jet'||kind==='airlift';
+        const soaring=kind==='jet'||kind==='airlift'||kind==='ac130'||kind==='carrier';
         const stopped=!soaring&&team.freeze>0&&team.brickTier>=2;
         return Math.max(0,team.flight+(soaring?team.coast||0:0)-(stopped?0:lag));
       },
@@ -1385,7 +1387,8 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
     [29,9.66,2.89,.574,-.102,.031,.153],
     [-13.85,12.72,1.19,.576,.086,-.078,.147]
   ],
-      fmt,
+      fmt: (value, signed = false) => money(value, signed, false),
+      fmtExact: (value, signed = false) => money(value, signed, true),
       Ticker: Z,
       clamp: et,
       lerp: ct,
@@ -1411,6 +1414,7 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
           { x: 37, z: 17 },
         ],
         DEPOT: { x: 0, z: 26 },
+        SERVICE_X: -14.94,
         ZMIN: -19,
         ZMAX: 13,
       };
@@ -1452,6 +1456,8 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
         (j = St(j, 0.15, 0.75 * ct(5.4, 3.3, F.roadDist(Z, S)))),
         (j = St(j, 0.18, ct(8, 5.5, Math.hypot(u - 30.7, S-20.8)))),
         (j = St(j, 0.18, ct(38,35.5,S)*ct(24,29,S)*ct(19,15,u))),
+        // Keep the service road junction level with the factory apron.
+        (j = St(j, .18, Math.max(ct(24,29,S)*ct(5.4,3.13,Math.abs(Z-F.SERVICE_X)),ct(35,37,S)*ct(29,25,u)))),
         (j += ct(-31, -38, S) * 3.2 * (0.5 + V(Z * 0.08, 4, 2)));
       const m = Math.abs(S - F.riverZ(Z));
       return St(-1.7, Math.max(j, -0.35), ct(1.4, 4.2, m));
@@ -1472,4 +1478,32 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
       return (pt[a] * (1 - r) + pt[a + 1] * r) * (1 - t) + (pt[a + W] * (1 - r) + pt[a + W + 1] * r) * t;
     }),
       (ut.World = F);
+    // Relative to the HQ origin. Tilt is measured from vertical toward
+    // the front. Port offsets pick an actual cell on each launcher face.
+    ut.baseMounts = {
+      dome:    {x: 5.02, y: 4.94, z: -5.05, tilt: .32, reach: 1.68, row: -.19, col: 0},
+      laser:   {x: 5.48, y: 5.06, z:  4.06, tilt: 1.32, reach: .82, row: 0, col: 0},
+      patriot: {x:-1.40, y: 5.26, z:  5.52, tilt: .75, reach: 2.48, row: -.46, col: -.46}
+    };
+    ut.baseEmitter = (side, kind) => {
+      const dir = side ? -1 : 1, center = -F.CASTLE_X * dir;
+      const {x,y,z,tilt,reach,row,col} = ut.baseMounts[kind];
+      const sn = Math.sin(tilt), cs = Math.cos(tilt);
+      return {x:center+dir*(x+sn*reach+cs*row), y:F.height(center,0)-.1+y+cs*reach-sn*row, z:z+col};
+    };
+    // Both CIWS models share a pitch hinge forward of the yaw axis.
+    // Distances are in the authored mesh's local units before instance scale.
+    const gun = ut.ciwsMount = Object.freeze({scale:.78, y:2.301, z:.402, bore:3.237, kick:.12});
+    ut.ciwsAim = (g, p) => {
+      const x=p.x-g.x, z=p.z-g.z;
+      return {yaw:Math.atan2(x,z), pitch:Math.atan2(p.y-g.y-gun.y*gun.scale,
+        Math.max(.01,Math.hypot(x,z)-gun.z*gun.scale))};
+    };
+    ut.ciwsRecoil = g => Math.max(0,1-g.fire*2.58);
+    ut.ciwsMuzzle = (g, burst=ut.ciwsRecoil(g)) => {
+      const length=gun.bore-gun.kick*burst;
+      const reach=gun.scale*(gun.z+length*Math.cos(g.pitch));
+      return {x:g.x+reach*Math.sin(g.yaw), y:g.y+gun.scale*(gun.y+length*Math.sin(g.pitch)),
+        z:g.z+reach*Math.cos(g.yaw)};
+    };
   })((globalThis.WG = globalThis.WG || {}));

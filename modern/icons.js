@@ -1,5 +1,9 @@
 (() => {
   const icons = {
+    outage:'<path d="M4 6H2v12h2m16-12h2v12h-2M13 2l-7 11h5l-1 9 8-12h-6z"/>',
+    rage:'<circle cx="12" cy="12" r="10"/><path d="M6 8l4 2m8-2-4 2M9 17q3-4 6 0M9 11v1m6-1v1"/>',
+    nuclear:'<circle cx="12" cy="12" r="2"/><path d="M8 12H2a10 10 0 0 1 5-8.66l3 5.2A4 4 0 0 0 8 12zm8 0h6a10 10 0 0 0-5-8.66l-3 5.2A4 4 0 0 1 16 12zm-6 3.46-3 5.2a10 10 0 0 0 10 0l-3-5.2a4 4 0 0 1-4 0z" fill="currentColor" stroke="none"/>',
+    pulse:'<path d="M2 12h5l3-7 4 14 3-7h5M4 7a9 9 0 0 1 16 0M4 17a9 9 0 0 0 16 0"/>',
     lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
     motor:'<path d="M18 6a9 9 0 1 0 3 9h-5a5 5 0 1 1-4-8h10V3H12"/><path d="m8 12 4-3 4 3v4l-4 2-4-2z" fill="currentColor" fill-opacity=".24"/><circle cx="12" cy="13.5" r=".74"/>',
     depotTruck:'<path d="m1 8 1-3h11v11H1zm12 1h6l3 4v3h-9M4 7v5m3-5v5m3-5v5m5-1h4"/><circle cx="5" cy="17.5" r="2"/><circle cx="10" cy="17.5" r="2"/><circle cx="18" cy="17.5" r="2"/>',
@@ -14,12 +18,21 @@
     advance:'<path d="M3 12h18m-7-7 7 7-7 7M3 5v14"/>',
     brand:
       '<g fill="currentColor" stroke="none"><path d="M2 4h40l-6 8H13L8 24 0 18zM15 16h16l-5 8h-9l-6 15-6-9z"/><path d="M22 27h9L17 40z"/></g>',
-    sunrise:'<g fill="currentColor" stroke="none"><path d="m12 0 1 4h-2zm-6 2 3.4 3-2 1zM1 6l5 1-1 2zm17-4-1.4 4-2-1zm5 4-4 3-1-2zM6 12a6 6 0 0 1 12 0zM0 10l5 1v1H0zm19 1 5-1v2h-5zM1 14h22l-3 3H4zm5 5h12l-6 5z"/></g>',
-    compass:'<g stroke="none" fill="currentColor"><path d="M12 0 9.2 9.2 0 12l9.2 2.8L12 24l2.8-9.2L24 12l-9.2-2.8ZM12 8l4 4-4 4-4-4Z" fill-rule="evenodd"/><path d="m3 3 5 2-1 3-2-1zm18 0-2 4-2 1-1-3zM3 21l2-5 3 1-1 2zm18 0-4-2-1-2 3-1z"/></g>',
+    // Two heraldic flags. Their different silhouettes survive color loss.
+    eastFlag:'<g stroke="none"><path fill="#bb3029" d="M0 0h72v48H0z"/><path fill="#eb4d34" d="M0 0h72L36 31Z"/>'+
+      '<path fill="#ffcc69" d="m36 4 3 10 8-7-3 10 11-2-8 7 10 3-13 2H28l-13-2 10-3-8-7 11 2-3-10 8 7Z"/>'+
+      '<circle cx="36" cy="24" r="10" fill="#fff1bc"/><path fill="#351d21" d="M0 19 20 30 28 23 36 30 42 24 51 31 72 17V48H0Z"/>'+
+      '<path fill="#f9c664" d="M0 23 36 37 72 23V28L36 43 0 28Z"/></g>',
+    westFlag:'<g stroke="none"><path fill="#142f55" d="M0 0h72v48H0z"/><path fill="#428dcf" d="M0 8h72v32H0z"/>'+
+      '<path fill="#d9f1ff" d="M0 14h72v5H0zm0 15h72v5H0z"/><path fill="#16355e" d="M0 20h72v8H0zM36 0l24 24-24 24-24-24Z"/>'+
+      '<path fill="#73c4ff" d="m23 11 13 7 13-7-7 13 7 13-13-7-13 7 7-13Z"/>'+
+      '<path fill="#fff" d="m36 2 5 16 16 6-16 6-5 16-5-16-16-6 16-6Z"/><path fill="#1c487b" d="m36 19 4 5-4 5-4-5Z"/></g>',
     plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',
     cash: '<path d="M3.5 16H2V5h17v1.5M5 9h17v11H5z"/><circle cx="13.5" cy="14.5" r="2.8"/><path d="M7 14.5h.35m12.3 0H20"/>',
-    truck:
-      '<path d="M2 17H1V5h12v12H8m5-9h5l4.6 5v4H21m-5 0h-3m3-9v5h6"/><circle cx="5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/>',
+    truck:'<g fill="currentColor" stroke="none"><path d="M1 3 4 1h16l2 2v11H1zM0 15h22v3H0z"/>'+
+      '<path fill-rule="evenodd" d="M23 5h8l4 7 4 1v5H23zm2 2v5h7l-3-5Z"/>'+
+      '<path fill="#161e20" opacity=".5" d="M5 4h2v9H5zm6 0h2v9h-2zm6 0h2v9h-2z"/>'+
+      '<g stroke="#151e1d" stroke-width="1.6"><circle cx="6" cy="18" r="4.5"/><circle cx="16" cy="18" r="4.5"/><circle cx="31" cy="18" r="4.5"/></g></g>',
     timer:
       '<circle cx="12" cy="14" r="8.3"/><path d="M9 1.8h6M12 2v3M18.5 7.8l2-2M12 14V9.3m0 4.7 3 1.6"/>',
     sun: '<circle cx="12" cy="12" r="4.9"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.2 2.2m11.2 11.2 2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/>',
@@ -33,11 +46,10 @@
     box: '<path d="M2.8 7 12 2l9.2 5v10L12 22l-9.2-5zM3 7l9 5 9-5M12 12v10M7.5 4.6l9 5v4"/>',
     target:
       '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>',
-    route:
-      '<path d="M4 19v-6a3 3 0 0 1 3-3h13M15.5 5.5 20 10l-4.5 4.5M10 10V7a3 3 0 0 1 3-3h1"/><circle cx="4" cy="19.3" r="2"/>',
+    recall:'<path stroke="none" fill="currentColor" d="M1 12 10 4v5h2c8 0 11 6 11 13-2.8-4.7-6.5-7-11-7h-2v5Z"/>'+
+      '<path stroke-width="2" d="M15 2q5 .7 7 6m-7-2q1.9.2 3 2.5"/>',
     upgrade:
       '<path fill="currentColor" stroke="none" d="M2 8.3 12 2l10 6.3v5L12 7 2 13.3zm0 8L12 10l10 6.3v5L12 15 2 21.3z"/>',
-    chevrons: '<path stroke-width="3" d="m2 5 7 7-7 7m10-14 7 7-7 7"/>',
     radio: '<path d="M2 10v4m4-7v10m4-14v18m4-14v10m4-9v8m4-6v4"/>',
     check: '<path d="m4 12 5 5L20 6" stroke-width="3"/>',
     close: '<path d="m5 5 14 14M19 5 5 19"/>',
@@ -51,7 +63,7 @@
   };
   window.icon = (name) =>
     '<svg aria-hidden="true" viewBox="0 0 ' +
-    (name === 'brand' ? '42 42' : '24 24') +
+    (name==='truck'?'40 24':name.endsWith('Flag')?'72 48':name==='brand'?'42 42':'24 24') +
     '" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' +
     icons[name] +
     '</svg>';

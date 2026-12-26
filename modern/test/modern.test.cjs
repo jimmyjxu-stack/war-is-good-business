@@ -26,7 +26,7 @@ function sendAndWait(sim,side,slot){
   assert.equal(truck.state,'back');
   return truck;
 }
-test('four lanes, exact ten-day catalog, stable final tier and early-access scenario',()=>{
+test('four lanes, exact sixteen-day catalog, stable final tier and early-access scenario',()=>{
   const table=[
     ['Rations','Automatic Rifles',null,null],
     ['Rations','Automatic Rifles','Passive Exoskeletons',null],
@@ -37,15 +37,21 @@ test('four lanes, exact ten-day catalog, stable final tier and early-access scen
     ['Airlift Reinforcements','Smart Ammunition','Heavy Exoskeletons','Drone Swarm'],
     ['Automated Logistics','Combat Drones','Adaptive Exoskeletons','Advanced Drone Swarm'],
     ['Robotic Medics','Drone Swarms','Advanced Combat Suits','Attack Helicopters'],
-    ['Autonomous Reinforcements','Autonomous Weapons','Next-Gen Exoskeletons','Advanced Air Support']
+    ['Autonomous Reinforcements','Autonomous Weapons','Next-Gen Exoskeletons','Advanced Air Support'],
+    ['Decon Rovers','Laser Rifles','Sentry Rover','Hunter Drones'],
+    ['Decon Rovers','Laser Rifles','Gun Dog','Drone Carrier'],
+    ['Repair Swarm','Arc Rifles','Robot Gunner','Saturation Swarm'],
+    ['Repair Swarm','Rail Rifles','Siege Exosuit','Cloaked Quad Gunship'],
+    ['Mobile Foundry','Rail Rifles','Siege Exosuit','Rolling Swarm'],
+    ['Mobile Foundry','Heavy Railguns','Tracked Escort','AC-130 Gunship']
   ];
   const sim=start();
   assert.equal(sim.purse,130);
   assert.equal(sim.wagons.length,3);
   assert.deepEqual(WG.SIDES.map(s=>s.name),['Eastern Coalition','Western Alliance']);
   assert.equal(sim.send(0,3),false);
-  for(let i=0;i<11;i++){
-    const expected=table[Math.min(i,9)];
+  for(let i=0;i<=table.length;i++){
+    const expected=table[Math.min(i,table.length-1)];
     for(const [slot,name] of expected.entries()){
       const item=sim.item(slot);
       assert.equal(sim.unlocked(slot)?item.name:null,name);
@@ -54,7 +60,7 @@ test('four lanes, exact ten-day catalog, stable final tier and early-access scen
       assert(item.detail&&item.label&&item.art&&item.blurb&&item.n>0);
       assert.equal(item.electronic,sim.day>=[6,6,4,6][slot]);
     }
-    assert.equal(sim.k[0].ciws.level,[1,1,1,2,2,3,4,4,5,5,5][i]);
+    assert.equal(sim.k[0].ciws.level,0,'calendar progression never supplies a free gun');
     sim.dawn();sim.nextDay();
   }
   const early=new Sim(9,'thunder');
@@ -118,6 +124,7 @@ test('only a completed electronic delivery enables the corresponding side',()=>{
 test('all four shutdown levels stop the correct systems for exact active durations',()=>{
   for(const tier of [1,2,3,4]){
     const sim=start(6),[a,b]=sim.k;
+    for(const k of sim.k)sim.fitDefense(k,"ciws");
     for(let i=0;i<tier;i++)deliver(sim,0,2);
     deliver(sim,1,2);
     a.acc=b.acc=T.SQUAD;
@@ -199,6 +206,8 @@ test('medical support restores wounds, armor raises HP, AP fire counters armor a
 });
 test('the CIWS tracks live hostile shells, expends ammunition, reloads and disables cleanly',()=>{
   const sim=start(3),[attacker,defender]=sim.k,gun=defender.ciws;
+  sim.fitDefense(defender,"ciws");
+  gun.ammo=2; // A partly spent magazine.
   sim.men.filter(m=>m.s===1).forEach(m=>Object.assign(m,{x:32,z:1}));
   sim.stock(attacker,sim.item(3),3);
   for(let i=0;i<95;i++){
@@ -224,6 +233,7 @@ test('the CIWS tracks live hostile shells, expends ammunition, reloads and disab
 test('CIWS level gates, hostile checks and multi-target engagement',()=>{
   for(const [day,tier,expected] of [[3,3,1],[4,6,0],[6,6,1],[6,7,0],[7,7,1],[9,8,2],[10,10,2]]){
     const sim=start(day),team=sim.k[0];
+    sim.fitDefense(team,"ciws");
     sim.shots=[0,1,1,1].map((s,i)=>({s,kind:0,tier,t:.66,T:1,x:-31,y:12,z:i+4}));
     sim.defend(team,T.STEP);
     assert.equal(sim.stats.intercepts,expected);
@@ -232,7 +242,7 @@ test('CIWS level gates, hostile checks and multi-target engagement',()=>{
     assert.equal(team.ciws.ammo,team.ciws.max-expected);
   }
 });
-test('new artillery tiers deploy on delivery, fire distinct bursts and preserve remaining old stock',()=>{
+test('new artillery tiers deploy on delivery, fire distinct bursts while older batteries also fire',()=>{
   for(const [day,kind,count] of [[6,null,1],[7,null,2],[8,null,3],[9,'heli',1],[10,'jet',1]]){
     const sim=start(day),k=sim.k[0];
     sim.stock(k,sim.item(3,3),2);
@@ -241,10 +251,11 @@ test('new artillery tiers deploy on delivery, fire distinct bursts and preserve 
     assert.equal(k.air.swarm,0);
     for(let i=0;i<10;i++)sim.kingdom(k,T.STEP);
     assert.equal(k.fireTier,day);
-    assert.equal(sim.shots.length,count);
-    assert(sim.shots.every(p=>p.tier===day));
-    assert.equal(k.supply.powder.at(-1).n,2);
-    if(day>=7)assert(sim.shots.every(p=>p.tgt));
+    assert.equal(sim.shots.length,count+1);
+    assert.equal(sim.shots.filter(p=>p.tier===day).length,count);
+    assert.equal(sim.shots.filter(p=>p.tier===3).length,1);
+    assert.deepEqual(k.supply.powder.at(-1),{tier:3,n:1});
+    if(day>=7)assert(sim.shots.filter(p=>p.tier===day).every(p=>p.tgt));
   }
 });
 test('campaign ends on breached HQ or depleted credit and rejects new transactions',()=>{
@@ -275,41 +286,27 @@ test('weapons fire from the world-space barrel or aircraft that the roster displ
   }
 });
 
-test('a seeded ten-day campaign can supply every tier through normal play',ctx=>{
-  // Send at most one truck per 2.25s, alternating if the line is balanced.
-  // This uses the same transactions as the keyboard and on-screen controls.
-  const sim=new Sim(1),counts=[0,0],loads=new Set();
-  let tick=0,bought=0;
-  while(sim.day<=10&&sim.phase!=='over'){
-    if(sim.phase==='dawn'){
-      for(const o of sim.offers){
-        if(sim.purse>=sim.upCost(o.id)+sim.cost(1)*3&&sim.buy(o.id)){
-          bought++;
-          assert.equal(sim.buy(o.id),false);
-        }
-      }
-      sim.nextDay();continue;
-    }
-    if(tick++%45===0){
-      const leader=Number(sim.lead<0),side=Math.abs(sim.lead)>.08?1-leader:tick%2;
-      const options=[0,1,2,3].filter(slot=>sim.unlocked(slot)&&!sim.why(side,slot));
-      if(options.length)sim.send(side,options[counts[side]++%options.length]);
-      if(Math.abs(sim.lead)>.52){
-        if(!sim.brickReason(leader))sim.brick(leader);
-        else if(Math.abs(sim.lead)>.65&&sim.orders&&!sim.offline(leader))sim.forge();
-      }
-    }
-    sim.step(T.STEP);
-    for(const e of sim.drain())if(e.type==='sale')loads.add(e.load.name);
-    assert(sim.purse>=0&&Number.isFinite(sim.lead));
-    assert(tick<=10*T.DAY/T.STEP);
-  }
-  ctx.diagnostic(JSON.stringify({days:sim.day-1,profit:sim.profit,bought,sold:sim.stats.sold,
-    intercepts:sim.stats.intercepts,shutdowns:sim.stats.bricks,cargoTypes:loads.size}));
-  assert.equal(sim.day,11);assert.equal(sim.phase,'war');
-  assert.equal(loads.size,WG.hardware.length);
-  assert(sim.stats.intercepts>0&&sim.stats.bricks>0&&bought>0);
+const replayCampaign=require('../../validate-campaign.cjs');
+function checkCampaign(ctx,days,period,operation){
+  // Replays demonstrate reachable unlocks, not the expected survival rate.
+  const {sim,summary,loads,types}=replayCampaign({seed:days===16?17:2,days,period,operation});
+  ctx.diagnostic(JSON.stringify(summary));
+  assert.equal(sim.day,days+1);
+  assert.equal(sim.phase,'war');
+  const expected=new Set(WG.hardware.filter(item=>item.day<=days).map(item=>item.name));
+  assert.deepEqual(loads,expected);
+  assert(summary.uses>0&&summary.bought>0&&summary.intercepts>0&&summary.shutdowns>0);
   assert(sim.stats.crates.every(n=>n>0)&&sim.profit>0);
+  return {sim,types};
+}
+test('a seeded ten-day campaign can supply every initial tier with EMP support',ctx=>{
+  checkCampaign(ctx,10,45,'emp');
+});
+test('a seeded sixteen-day campaign delivers the full catalog and reaches trillions',ctx=>{
+  const {sim,types}=checkCampaign(ctx,16,35,'nuke');
+  assert(types.laser>0&&types.rail>0&&types.burst>0);
+  assert(sim.profit>=100000);
+  assert(WG.fmt(sim.profit).endsWith('T'));
 });
 test('every drone shipment launches a finite rack, then each drone dives and is spent once',()=>{
   for(const [slot,day,count] of [[1,8,3],[1,9,4],[1,10,5],[3,7,8],[3,8,9]]){
@@ -371,6 +368,7 @@ test('one-way drones separate, climb, converge and descend without changing targ
 });
 test('CIWS can destroy a diving drone without an impact, extra ammo or damage',()=>{
   const sim=start(8),[team,defender]=sim.k;
+  sim.fitDefense(defender,"ciws");
   const unit=sim.men.find(m=>m.s===1);
   Object.assign(unit,{x:26,z:-3,hp:500});
   sim.launch(team,unit,8,3,T.STEP);

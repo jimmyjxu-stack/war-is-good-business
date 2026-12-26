@@ -53,7 +53,7 @@
       },
       n = () => {
         const g = Z.cam;
-        (g.tx = 0), (g.tz = 9), (g.tdist = 110), (g.tyaw = 0), (g.tlow = 0), (w = !0);
+        (g.tx = 0), (g.tz = 11), (g.tdist = 113), (g.tyaw = 0), (g.tlow = 0), (w = !0);
       };
     let w = !0;
     function R() {
@@ -66,18 +66,19 @@
         (S.mode = "play"),
         (S.paused = !1),
         (S.tip = 0),
+        (S.alertAt = 0),
         p.reset(),
         (u = 5),
         (document.body.className = ""),
         V.hide(),Z.resize(),
-        n(),Object.assign(Z.cam,{x:0,z:9,dist:110,yaw:0,low:0}),
+        n(),Object.assign(Z.cam,{x:0,z:Z.cam.tz,dist:Z.cam.tdist,yaw:0,low:0}),
         t(),V.update(S.sim,0,S.best),
         (V.teach = pt.get("taught", !1) ? null : { step: 0, rescue: 0, forge: 0, until: 0 }),
         (V.gold = void 0),
         V.ticker.clear(),
         V.news(
           V.teach
-            ? "Supply both armies. Choose 1 for the Eastern Coalition or 7 for the Western Alliance."
+            ? ut.touch?"Tap East or West under Rations to send your first truck.":"Supply both armies. Press 1 for East or 7 for West."
             : `${S.sim.cause.name}. ${S.sim.cause.text}`,
           "big",
           8,
@@ -131,6 +132,26 @@
           V.dawn(S.sim), (V.shownAt = h);
         }
       },
+      sellBase(side,kind) {
+        if(!S.sim.sellBase(side,kind))return;
+        const shown=V.shownAt;
+        V.dawn(S.sim);
+        V.shownAt=shown;
+      },
+      refill() {
+        if(!S.sim.refillAll())return;
+        const shown=V.shownAt;
+        V.dawn(S.sim);
+        V.shownAt=shown;
+      },
+      order(kind) {
+        if(S.sim.selectOperation(kind)){
+          const shown=V.shownAt;
+          G.play('click');
+          V.dawn(S.sim);
+          V.shownAt=shown;
+        }
+      },
     });
     V.init(),
       t(),
@@ -139,7 +160,7 @@
       }),
       _t("screen").addEventListener("click", (g) => {
         const h = g.target.closest("button");
-        if(h){h.blur();G.init(); if(h.dataset.a)N[h.dataset.a](); if(h.dataset.buy)N.buy(h.dataset.buy)}
+        if(h){h.blur();G.init(); if(h.dataset.a)N[h.dataset.a](); if(h.dataset.buy)N.buy(h.dataset.buy);if(h.dataset.order)N.order(h.dataset.order);if(h.dataset.base)N.sellBase(+h.dataset.side,h.dataset.base);if(h.dataset.system)V.selectSystem(h.dataset.system,g.detail===0)}
       });
     function c(g) {
       const h = S.sim,
@@ -154,14 +175,15 @@
       }
       switch ((Z.event(g), g.type)) {
         case 'unitdown':{
-          const title={jet:'Jet',gunship:'Attack helicopter',medevac:'Medevac',airlift:'Airlift',medic:'Field medic',rover:'Rover',launcher:'Launcher',ciws:'CIWS'};
+          const title={quad:'Cloaked gunship',carrier:'Drone carrier',ac130:'AC-130',jet:'Jet',gunship:'Attack helicopter',medevac:'Medevac',airlift:'Airlift',medic:'Field medic',rover:'Rover',launcher:'Launcher',ciws:'CIWS'};
           if(g.kind==='truck')V.news('Truck lost in crossfire. Replacement in 5s.','bad',3,2);
           else if(g.air||g.rebuild)V.news(ct[g.side].name+' · '+title[g.kind]+(g.air?' shot down.':' destroyed. Repairs take '+g.rebuild+'s.'),'bad',2.8,1);
           break;
         }
-        case 'brick': V.news(ct[g.side].name+' hardware offline for '+g.seconds+'s. Bids fall 25% until tomorrow.','bad',6,2);break;
+        case 'operation': V.news(g.kind==='nuke'?'Both armies wiped out. Send fresh troops and protection.':'Both armies lost their machines. Infantry can still advance.','big',4,2);break;
+        case 'brick': V.news(ct[g.side].name+' cuts bids by 25% for the rest of today.','bad',4,2);break;
         case 'restored': V.news(ct[g.side].name+' is back online.','',3);break;
-        case 'intercept': if(h.stats.intercepts===1)V.news('CIWS intercepted incoming fire. Watch its ammunition counter.','',4);break;
+        case 'intercept': if(h.stats.intercepts===1)V.news(g.escort?'Tracked escort intercepted a drone.':g.defense==='laser'?'Laser battery stopped a drone.':g.defense==='dome'?'Iron Dome intercepted incoming fire.':'CIWS intercepted incoming fire.','',4);break;
 
         case "hit":
           T("hit", 0.5);
@@ -199,6 +221,7 @@
               V.teach.step=2;V.ticker.clear();
               V.news("Keep both HQs standing. Supply the weaker side to hold the front.","big",5);
             }
+            if(g.recruits)V.news(ct[g.side].name+' received logistics. Recruiting has resumed.','big',3.5,2);
             h.profit > pt.get("best", 0) && pt.set("best", h.profit), T("arrive", 0.7), T("coin");
             const X = St.CAMP[g.side],
               Q = Z.screen(X.x, St.height(X.x, X.z) + 4, X.z);
@@ -301,10 +324,14 @@
           k &&
             (T("buy"),
             V.news(
-              `Emergency credit ${ut.fmt(80,true)}. ${ut.fmt(100)} deducted from profit.`+ (h.loans>1?" Credit limit reached.":""),
+              `Emergency credit ${ut.fmt(g.amount,true)}. ${ut.fmt(g.penalty)} deducted from profit.`+ (h.loans>1?" Credit limit reached.":""),
               "bad",
               6,
             ));
+          break;
+        case "baseSale":
+          if(h.profit>pt.get("best",0))pt.set("best",h.profit);
+          T("coin");
           break;
         case "buy":
           T("buy");
@@ -336,11 +363,25 @@
     }
     function s() {
       const g=S.sim,h=g.lead,j=Math.abs(h);
-      if(V.ticker.now||g.phase!=='war'||j<.35)return;
+      if(g.phase!=='war'||j<.35)return;
+      const urgent=j>.75;
+      // A collapse warning can interrupt ordinary news, but leave alarms and
+      // feedback visible. Keep the warning short so it never requeues.
+      if(urgent){
+        if(V.ticker.now?.rank>=2||g.time<S.alertAt)return;
+        const leader=h>0?0:1,buyer=1-leader;
+        const action=g.k[buyer].plague?'Send logistics to resume recruiting.':
+          g.k[leader].rout||g.disabled(leader,3)?'Dispatch reinforcements now.':
+          !V.recallBlock(g)?'Use Fake recall to stop the leader.':
+          g.brickInfo(leader).tier>=3&&!g.brickReason(leader)?'Brick '+(leader?'West':'East')+' to halt the advance.':'Dispatch reinforcements now.';
+        S.alertAt=g.time+6;
+        V.news(ct[buyer].name+' is close to collapse. '+action,'bad',3.8,2);
+        return;
+      }
+      if(V.ticker.now)return;
       const side=h>0?1:0,T=ct[side].name,missing=g.lacks(side);
       const hint={bread:'logistics',powder:'fire support',both:'all four cargo types',arms:'weapons or protection'};
-      if(j>.75)V.news(T+' is close to collapse. '+(g.orders?'Press F to recall the leader.':'Dispatch reinforcements now.'),'bad',4);
-      else if(missing)V.news(T+' needs '+hint[missing]+'.','',4);
+      if(missing)V.news(T+' needs '+hint[missing]+'.','',4);
       else if(S.tip++<3)V.news(ct[1-side].name+' pays more while ahead. Keep both armies in the fight.','',5)
     }
     const canMoveCamera = () => S.mode === "play" && _t("screen").hidden;
@@ -365,6 +406,7 @@
       if (h === "?" || h==="/")return N.help();
       if (h === "m") return N.mute();
       if (h === "g") return N.gfx();
+      if (h === "enter" && document.activeElement?.tagName==="SUMMARY") return;
       if (h === "enter" && k) {
         if ((g.preventDefault(), (S.mode === "over" || S.sim.phase === "dawn") && !V.settled())) return;
         document.activeElement.click();
@@ -383,6 +425,10 @@
         return;
       }
       if (S.sim.phase === "dawn") {
+        if(h==='arrowleft'||h==='arrowright'){g.preventDefault();return V.cycle(h==='arrowleft'?-1:1)}
+        if(h==='a')return N.refill();
+        if(h==='q'||h==='w')return N.sellBase(h==='w'?1:0,V.system);
+        if(h==='n'||h==='e')return N.order(h==='n'?'nuke':'emp');
         h === "enter" && !k ? v() : "123".includes(h) && S.sim.offers[+h - 1] && N.buy(S.sim.offers[+h - 1].id);
         return;
       }

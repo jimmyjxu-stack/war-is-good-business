@@ -7,7 +7,7 @@
   const colors=[[1,.0331,.0252],[.0081,.198,1],[1,1,1],[.21,.205,.18],[1,.41,.033]];
   const trucks=['truck-logistics','truck-weapons','truck-protection','truck-firepower'];
   const prefixes=['east-','west-'];
-  const airSize={jet:.52,gunship:.55,medevac:.53,airlift:.39,rover:.66,medic:.89};
+  const airSize={ac130:.657,carrier:.59,quad:.419,jet:.52,gunship:.55,medevac:.53,airlift:.39,rover:.66,medic:.89};
   const carrierScale=.61,carrierYaw=side=>side?-2.06:2.06;
   const isDrone=p=>p.drone===true||p.tier===7||p.tier===8;
 
@@ -31,6 +31,13 @@
     let cursor=4+n+(n&1);
     for(const [id,count,indexCount,capacity,joints] of desc){
       const verts=new Float32Array(count*16);
+      if(id.endsWith('-ciws')){
+        // Spin about the bore, then elevate the entire assembly about
+        // the common hinge. The rotor's own pivot is partway up the tube.
+        const rotor=joints.find(j=>j[1]===39);
+        rotor[3]=WG.ciwsMount.y;
+        rotor[4]=WG.ciwsMount.z;
+      }
       let j=0;
       for(const [size,bone,px,py,pz] of joints)for(let i=0;i<size;i++){
         verts[j++]=view.getInt16(cursor,true)/2048;
@@ -91,8 +98,15 @@
 
   // World-space tube openings of the three ground batteries. The simulation
   // releases each shell here, so the trail starts at the visible barrel.
+  // The mortar pit, howitzer, mobile rocket rack and drone truck now
+  // occupy separate positions around the same destructible supply camp.
+  WG.batteryPose=function(tier,side){
+    const camp=WG.World.CAMP[side];
+    return {x:camp.x+(side?-1:1)*(tier<5?.8:tier<7?6:0),
+      z:camp.z-(tier<6?6.5:tier===6?1.5:0)};
+  };
   WG.tubePose=function(tier,side,tx,tz){
-    const camp=WG.World.CAMP[side],yaw=atan2(tx-camp.x,tz-camp.z);
+    const camp=WG.batteryPose(tier,side),yaw=atan2(tx-camp.x,tz-camp.z);
     const reach=tier<5?1.37:tier===5?3.6:-.12;
     return {x:camp.x+reach*sin(yaw),z:camp.z+reach*cos(yaw),
       y:height(camp.x,camp.z)+(tier<5?2.11:tier===5?2.62:2.96),yaw};
@@ -168,6 +182,20 @@
         a=time*.89+side*PI;cx=-5;cz=-3;rx=42;rz=17;
         y=15.9+side*2.9+.9*cos(a);bank=-dir*(.19+.52*abs(sin(a)));pitch=-.067*sin(a);
         break;
+      case 'ac130':
+        // Both racetracks turn toward the side guns. Opposing aircraft
+        // start half an orbit apart and fly at different heights.
+        a=time*.57+side*PI;
+        return {x:25*sin(a),y:19.2+side*3.4+.42*cos(a),z:-3+16*cos(a),
+          yaw:atan2(25*cos(a),-16*sin(a)),bank:-.31-.178*abs(sin(a)),pitch:-.019*sin(a)};
+      case 'carrier':
+        a=time*.48+side*PI;cx=-12;cz=-5;rx=20;rz=12;
+        y=13.55+side*1.37+.28*cos(2*a);bank=-dir*(.085+.149*abs(sin(a)));pitch=-.079;
+        break;
+      case 'quad':
+        a=time*.72+side*1.5;cx=-5;cz=-3;rx=23;rz=10;
+        y=9.7+side*1.52+.58*cos(2*a);bank=-dir*(.09+.355*abs(sin(a)));pitch=-.171+.084*sin(2*a);
+        break;
       case 'gunship':
         a=time*.43+side*1.98;cx=-20;cz=-4;rx=14;rz=13;
         y=8.33+.39*sin(a*2.3);bank=-.15*dir;pitch=-.085+.045*cos(a*2.);
@@ -192,13 +220,27 @@
     return {x:dir*(cx+rx*sin(a)),y,z:cz+rz*cos(a),yaw:atan2(dir*rx*cos(a),-rz*sin(a)),pitch,bank};
   };
 
+  // Apply the exact local pitch, bank, scale and heading used in the
+  // roster vertex shader to the barrel lip or the belly release point.
+  WG.airMuzzle=function({kind,x,y,z,pitch=0,bank=0,yaw=0},pod=0){
+    let [dx,dy,dz]=kind==='ac130'?[2.64,-.48,1.35]:
+      kind==='quad'?(pod?[1.58*pod,-.074,3.969]:[0,-.788,5.62]):[0,-1.12,-.42];
+    [dy,dz]=[dy*cos(pitch)+dz*sin(pitch),dz*cos(pitch)-dy*sin(pitch)];
+    [dx,dy]=[dx*cos(bank)-dy*sin(bank),dy*cos(bank)+dx*sin(bank)];
+    const k=airSize[kind];
+    return {x:x+k*(dx*cos(yaw)+dz*sin(yaw)),y:y+k*dy,z:z+k*(dz*cos(yaw)-dx*sin(yaw)),yaw};
+  };
+
   // Use the same trajectory for the mesh, smoke trail and impact. Sample
   // the flight path at the instant of the hit, even if the air wing's clock
   // stops or another aircraft takes its place while this one is falling.
-  WG.crashPose=function(w,age=w.age){
+  WG.crashPose=function(w,age=w.age,hitDelay=0){
     const duration=max(.001,w.duration??1.1);
-    const u=max(0,min(1,age/duration)),t=u*duration,u2=u*u;
-    const flight=w.flight??0, jet=w.kind==='jet';
+    // A lethal SAM reserves the kill on launch. Keep the plane coasting
+    // until contact, preserving its horizontal path and crash deadline.
+    const along=max(0,min(1,age/duration)),t=along*duration;
+    const fall=max(.001,duration-hitDelay),u=max(0,(t-hitDelay)/fall),u2=u*u;
+    const flight=w.flight??0, jet=w.kind==='jet'||w.kind==='ac130'||w.kind==='carrier';
     const a=WG.airPose(w.kind,w.side,flight-.01),b=WG.airPose(w.kind,w.side,flight+.01);
     const speed=50*Math.hypot(b.x-a.x,b.z-a.z),climb=50*(b.y-a.y);
     const variation=.5+.5*sin(7.43*(w.uid??0)+w.side*2.9);
@@ -208,14 +250,14 @@
     // while a helicopter spins independently of its residual forward drift.
     const s=sin(w.yaw),c=cos(w.yaw),drag=jet?.28:.41;
     const range=speed*duration,slip=-sign*(jet?.08*range:.68+.44*variation);
-    const run=range*u*(1-drag*u);
-    const x=w.x+s*run+c*slip*u2,z=w.z+c*run-s*slip*u2;
+    const run=range*along*(1-drag*along);
+    const x=w.x+s*run+c*slip*along*along,z=w.z+c*run-s*slip*along*along;
     const groundY=height(w.x+s*range*(1-drag)+c*slip,w.z+c*range*(1-drag)-s*slip);
-    const y=mix(w.y,groundY,u2*(.65+.35*u))+climb*t*(1-u);
+    const y=mix(w.y,groundY,u2*(.65+.35*u))+climb*t*(1-along);
     const spin=u*(.37+.63*u);
     if(jet){
-      const yaw=w.yaw+atan2(2*slip*u,range*(1-2*drag*u));
-      const dive=atan2((w.y-groundY)*u*(1.3+1.05*u),range*(1-2*drag*u));
+      const yaw=w.yaw+atan2(2*slip*along,range*(1-2*drag*along));
+      const dive=atan2((w.y-groundY)*u*(1.3+1.05*u),speed*fall*(1-2*drag*along));
       return {x,y,z,yaw,pitch:tilt*(1-u)-dive,bank:roll+sign*(3.9+1.68*variation)*spin};
     }
     return {x,y,z,yaw:w.yaw+sign*(3.7+2.1*variation)*spin,
@@ -258,6 +300,79 @@
     return {x:s.x+size*(cos(a)*localX+sin(a)*localZ),
       y:height(s.x,s.z)+(s.y||0)+gait(s,s.ph||0)+size*(mount[1]+tip*sin(pitch)),
       z:s.z+size*(cos(a)*localZ-sin(a)*localX)};
+  };
+  // New weapon sockets use the same local +Z and Y-up convention as the
+  // roster. The muzzle is sampled at trigger time, before recoil starts.
+  WG.rifleMuzzle=function(s){
+    const suit=s.exo>=7,side=s.s?1:-1,a=s.yaw??-side*halfPi;
+    const size=bodySize(s),right=side*(suit?.056:.064);
+    const forward=.56+((suit?1.02:.958)-.56)*1.14;
+    return {x:s.x+size*(cos(a)*right+sin(a)*forward),
+      y:height(s.x,s.z)+(s.y||0)+gait(s,s.ph||0)+size*(suit?1.213:1.231),
+      z:s.z+size*(cos(a)*forward-sin(a)*right)};
+  };
+  WG.mechScale=tier=>tier>=16?1.18:tier>=14?1.075:tier===13?.811:tier===11?.996:1.03;
+  WG.mechReach=tier=>tier===16?2.15:tier===14?2.97:tier===13?1.62:tier===11?1.457:1.46;
+  WG.mechPivot=tier=>WG.mechScale(tier)*(tier===11?1.231:tier===12?1.54:tier===13?2.253:tier===16?1.47:1.86);
+  WG.mechTop=tier=>WG.mechScale(tier)*(tier===11?2.169:tier===12?1.954:tier===16?2.79:3.9);
+  WG.escortBore=.255;
+  WG.siegePod={x:-.976,y:3.46,z:.769};
+  const stride=tier=>tier===12?1.36:2.16;
+  const recoil=(age,tier)=>(tier===16?.111:.081)*WG.smooth(0,.024,age)*(1-WG.smooth(.025,.1,age));
+  const rise=(phase,mv,tier)=>(tier===11||tier===16?0:tier===12?.048:.082)*mv*sin(phase*2*PI)**2;
+  WG.mechRocketMuzzle=function(m){
+    const a=m.yaw,size=WG.mechScale(m.tier),pod=WG.siegePod;
+    const bob=rise((m.walk||0)/(size*stride(m.tier)),m.mv||0,m.tier);
+    return {x:m.x+size*(cos(a)*pod.x+sin(a)*pod.z),
+      y:height(m.x,m.z)+size*(bob+pod.y),
+      z:m.z+size*(cos(a)*pod.z-sin(a)*pod.x)};
+  };
+  WG.mechMuzzle=function(m,barrel=0){
+    const a=m.yaw,p=m.pitch||0,size=WG.mechScale(m.tier);
+    const cross=barrel*WG.escortBore;
+    const reach=WG.mechReach(m.tier)-recoil(m.atk??99,m.tier);
+    const bob=rise((m.walk||0)/(size*stride(m.tier)),m.mv||0,m.tier);
+    return {x:m.x+size*(reach*cos(p)*sin(a)+cross*cos(a)),
+      y:height(m.x,m.z)+WG.mechPivot(m.tier)+size*(bob+reach*sin(p)),
+      z:m.z+size*(reach*cos(p)*cos(a)-cross*sin(a))};
+  };
+  // Solve the two equal-length links per leg once per frame. On the
+  // ground stroke the foot travels back exactly as far as the hull moves.
+  WG.mechPose=function(m,alpha=1,offline=false){
+    const x=mix(m.px??m.x,m.x,alpha),z=mix(m.pz??m.z,m.z,alpha),y=height(x,z);
+    const yaw=m.yaw,size=WG.mechScale(m.tier),mv=m.mv||0,lag=WG.TUNE.STEP*(1-alpha);
+    const kick=-recoil(max(0,(m.atk??99)-lag),m.tier),flash=offline?-.86:max(0,.54-(m.hurt??99)*3);
+    if(m.tier===16){
+      // The hull follows the tank lane independently of turret traverse.
+      // Three panel lamps on the radar housing show the remaining bursts.
+      const dir=m.s?-1:1,body=dir*halfPi,spin=dir*x/(.314*size);
+      return [x,y,z,body,spin,yaw-body,0,kick,...colors[m.s],flash,size,m.ammo??3,0,m.pitch||0];
+    }
+    if(m.tier===11){
+      // The chassis is lane-aligned. Signed travel also rolls the wheels
+      // backward on a recall. Sample the grade at front and rear axles.
+      const dir=m.s?-1:1,body=dir*halfPi;
+      const spin=dir*x/(.334*size),tilt=dir*(height(x,z-.693*size)-height(x,z+.693*size))/(2*size);
+      const axle=d=>(height(x+dir*d*.711*size,z)-y)/size;
+      return [x,y,z,body,spin,yaw-body,tilt,kick,...colors[m.s],flash,size,axle(1),axle(-1),m.pitch||0];
+    }
+    const dog=m.tier===12,stroke=stride(m.tier);
+    const width=dog?.403:m.tier===13?.323:.46,offset=dog?.688:0;
+    const cycle=((m.walk||0)-Math.hypot(m.x-x,m.z-z))/(size*stroke);
+    const bob=rise(cycle,mv,m.tier),a=sin(yaw),b=cos(yaw);
+    const soil=(d,z0)=>height(x+size*(z0*a+d*width*b),z+size*(z0*b-d*width*a));
+    function leg(d){
+      const f=cycle+(d>0?.5:0),u=f-Math.floor(f),swing=u>.5;
+      const dz=mv*stroke*(swing?.5*WG.smooth(.5,1,u)-.25:.25-u);
+      const lift=swing?(dog?.219:.362)*mv*sin(2*PI*(u-.5))**2:0;
+      // Diagonal trot pairs share one solution on the average local grade.
+      const ground=offset?(soil(d,dz+offset)+soil(-d,dz-offset))*.5:soil(d,dz);
+      const drop=(dog?.906:1.32)+bob-lift-(ground-y)/size;
+      const theta=atan2(dz+(offset?0:.09),drop),bend=Math.acos(min(1,Math.hypot(dz+(offset?0:.09),drop)/(dog?1.124:1.68)));
+      return [theta+bend,theta-bend];
+    }
+    const [l0,l1]=leg(-1),[r0,r1]=leg(1);
+    return [x,y,z,yaw,l0,r0,bob,kick,...colors[m.s],flash,size,l1,r1,m.pitch||0];
   };
   function shoulderTube(mesh,detail){
     const verts=[],indices=[],facets=detail?12:6;
@@ -354,8 +469,8 @@
       const orbit=-p.orbitSign*(.53+1.02/(p.radius||4));
       bank=mix(bank,orbit,enter*(1-exit));
     }
-    const quad=p.slot===1&&p.tier===8;
-    const prop=p.tier===7;
+    const quad=p.slot===1&&p.tier===8||p.tier===15||p.tier===12;
+    const prop=p.tier===7||p.tier===11;
     const model=prop?models.propDrone:quad?models.drone:models.swarm;
     const size=prop?1.03:quad ? .84 : 1.39;
     unit(model,p.s,x,y,z,yaw,size*(.36+.64*launch),age,launch,0,-4,pitch,bank);
@@ -577,6 +692,7 @@
   WG.Roster=class Roster{
     constructor(mesh){
       this.wrecks=[];
+      this.mesh=mesh;
       const models=this.models=loadMeshes(globalThis.rosterBytes,mesh,this.wrecks);
       models.atTube=shoulderTube(mesh,true);
       models.atTubeFar=shoulderTube(mesh,false);
@@ -586,8 +702,17 @@
         ['-far','-mid',''].map(level=>models[prefix+id+level])));
       this.spin=[0,0];
       this.radar=[0,0];
-      this.aim=[2.06,-2.06];
+      this.hitDelay=new WeakMap();
+      this.aim=[Array(8).fill(2.06),Array(8).fill(-2.06)];
       this.byFocus=[];
+    }
+    aircraft(kind){
+      if(!this.models[kind]){
+        const body=this.mesh(WG.Models.supportAircraft(kind),8);
+        this.models[kind]=body;
+        this.meshes.push(body);
+      }
+      return this.models[kind];
     }
     fill(sim,time,dt,alpha=1,cam){
       const models=this.models;
@@ -641,7 +766,7 @@
           unit(lod?models.atTube:models.atTubeFar,side,x,y+bob,z,yaw,scale,gear,aimed?0:1,kick,stance,0,0,flash,fall);
         }
         const elevation=!corpse&&!aimed&&s.coverTime>0?(s.coverPitch||0)*min(1,s.coverTime*8):0;
-        unit(this.infantry[side][gear][lod],side,x,y+bob,z,yaw,scale,phase,corpse?0:s.mv,kick,aimed?stance:s.weapon,elevation,0,flash,fall);
+        unit(this.infantry[side][gear][lod],side,x,y+bob,z,yaw,scale,phase,corpse?0:s.mv,kick,aimed?stance:s.weapon>=11&&sim.offline(side)?1:s.weapon,elevation,0,flash,fall);
       }
       for(const w of sim.wagons){
         const pose=WG.truckPose(w,alpha);
@@ -662,6 +787,7 @@
           if(press)unit(guard,4,x-s*.74,height(x,z)+1.49*scale,z-c*.74,yaw,1.06);
         }
       }
+      WG.Freight?.fill(models,sim.time-lag,cam,unit,visibleDepth);
       for(const p of sim.shots)if(isDrone(p))strikeDrone(models,p,alpha,lag,cam);
       for(const w of sim.hulks||[]){
         if(visibleDepth(cam,w.x,1,w.z,5)<0)continue;
@@ -673,13 +799,15 @@
       }
       if(sim.wreckage)for(const w of sim.wreckage){
         if(!airSize[w.kind]||w.age>=w.duration)continue;
-        const elapsed=max(0,w.age-lag),u=elapsed/w.duration;
-        const {x,y,z,yaw,pitch,bank}=WG.crashPose(w,elapsed);
+        const elapsed=max(0,w.age-lag),delay=this.hitDelay.get(w)||0;
+        const u=max(0,elapsed-delay)/(w.duration-delay);
+        const {x,y,z,yaw,pitch,bank}=WG.crashPose(w,elapsed,delay);
         if(visibleDepth(cam,x,y,z,7)<0)continue;
         // The airframe rolls about its longitudinal axis before pitching.
         // Wind down the rotor phase continuously and darken the damaged skin.
-        const phase=(w.flight??0)+elapsed*(1-.4*u);
-        unit(models[w.kind],w.side,x,y,z,yaw,airSize[w.kind],phase,1,0,-4,pitch,bank,.37*max(0,1-12*u)-.82*u);
+        const phase=(w.flight??0)+elapsed-.4*u*max(0,elapsed-delay);
+        const damage=elapsed<delay?0:.37*max(0,1-12*u)-.82*u;
+        unit(this.aircraft(w.kind),w.side,x,y,z,yaw,airSize[w.kind],phase,1,0,-4,pitch,bank,damage);
       }
       for(const k of sim.k){
         const side=k.i,prefix=prefixes[side],r=k.ram,g=k.ciws;
@@ -689,30 +817,35 @@
           unit(models[prefix+'tank'],side,b.x,b.y,b.z,b.dir*halfPi,tankScale,
             r.ph,b.el,b.recoil,b.az,b.pitch,0,b.recoil*.12);
         }
-        if(g&&k.gate>0&&!k.hardware?.ciws.dead){
-          const burst=max(0,1-g.fire*2.58);
+        if(g&&k.gate>0&&k.hardware?.ciws&&!k.hardware.ciws.dead){
+          const burst=WG.ciwsRecoil(g),mount=WG.ciwsMount;
           if(!sim.offline(side)){
             this.radar[side]+=dt*(1.2+.15*g.level);
             this.spin[side]+=dt*burst*67;
           }
           if(visibleDepth(cam,g.x,g.y+1.3,g.z,4)>0)
-            unit(models[prefix+'ciws'],side,g.x,g.y,g.z,g.yaw,.78,this.spin[side],this.radar[side],burst,g.pitch);
+            unit(models[prefix+'ciws'],side,g.x,g.y,g.z,g.yaw,mount.scale,
+              this.spin[side],this.radar[side],mount.kick*burst,g.pitch);
         }
-        const camp=WG.World.CAMP[side];
-        let target;
-        for(let i=sim.shots.length-1;i>=0;i--){
-          const p=sim.shots[i];
-          if(p.s===side&&p.kind===0&&p.t<.45){target=p;break;}
-        }
-        const launching=k.droneFlash<.35||k.droneQueue>0;
-        const tier=launching?7:target?.tier||k.supply?.powder?.[0]?.tier||k.fireTier||sim.day;
-        if(target&&tier<7)this.aim[side]=WG.tubePose(tier,side,target.x1,target.z1).yaw;
-        if(!k.hardware?.launcher.dead&&visibleDepth(cam,camp.x,1.6,camp.z,6)>0){
-          const system=tier<5?'mortar':tier===5?'howitzer':tier===6?'himars':'swarm-carrier';
-          const scale=tier<5?1.12:tier===5 ? .75 : carrierScale;
-          const yaw=tier>=7?carrierYaw(side):this.aim[side];
-          const recoil=tier<7&&target?max(0,1-target.t*3.4):0;
-          unit(models[system],side,camp.x,height(camp.x,camp.z),camp.z,yaw,scale,0,tier<5 ? .37 : .1,recoil);
+        if(!k.hardware?.launcher.dead){
+          const visible=new Map();
+          const site=tier=>tier<=4?4:tier<=6?tier:7;
+          for(const lot of k.supply?.powder||[])if(!WG.flights?.[lot.tier])visible.set(site(lot.tier),null);
+          if(k.droneFlash<.35||k.droneQueue>0)visible.set(7,null);
+          for(const p of sim.shots)if(p.s===side&&p.kind===0&&p.t<.45&&p.tier!==12&&!p.missile)
+            visible.set(site(p.tier),p);
+          if(sim.day>=7)visible.set(7,null);
+          if(!visible.size)visible.set(site(k.fireTier||sim.day),null);
+          for(const [tier,target] of visible){
+            const camp=WG.batteryPose(tier,side);
+            if(visibleDepth(cam,camp.x,1.6,camp.z,6)<=0)continue;
+            if(target&&tier<7)this.aim[side][tier]=WG.tubePose(tier,side,target.x1,target.z1).yaw;
+            const system=tier<5?'mortar':tier===5?'howitzer':tier===6?'himars':'swarm-carrier';
+            const scale=tier<5?1.12:tier===5?.75:carrierScale;
+            const yaw=tier>=7?carrierYaw(side):this.aim[side][tier];
+            const recoil=tier<7&&target?max(0,1-target.t*3.4):0;
+            unit(models[system],side,camp.x,height(camp.x,camp.z),camp.z,yaw,scale,0,tier<5?.37:.1,recoil);
+          }
         }
         for(const key in k.air){
           if(k.air[key]<=0||key==='drone'||key==='swarm')continue;
@@ -723,7 +856,11 @@
           const {x,y,z,yaw,pitch,bank}=pose;
           if(kind==='rover'||kind==='medic'){
             ground(models[kind],side,x,z,yaw,airSize[kind],1,kind==='rover'?t*9:t,0);
-          }else unit(models[kind],side,x,y,z,yaw,airSize[kind],max(0,k.flight+(k.coast||0)-lag),0,0,0,pitch,bank,k.hardware?.[key]?.hit||0);
+          }else{
+            const b=k.hardware?.[key];
+            unit(this.aircraft(kind),side,x,y,z,yaw,airSize[kind],max(0,k.flight+(k.coast||0)-lag),
+              0,0,kind==='quad'&&b?.cloaked?-5:0,pitch,bank,b?.hit||0);
+          }
         }
       }
       for(const model of this.meshes)if(model.count){

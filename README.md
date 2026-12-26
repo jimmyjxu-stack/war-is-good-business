@@ -1,12 +1,20 @@
-# War Is Good Business · Modern Warfare
+# War Is Good Business · Modern Warfare 1.6.0
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
-[Play in your browser](https://jimmyjxu-stack.github.io/war-is-good-business/) · [Watch the 58-second guide](https://jimmyjxu-stack.github.io/war-is-good-business/preview.mp4?v=2) · [Get the playable HTML](docs/index.html) · [Controls](#controls) · [Build and test](#build-and-test) · [Combat changes](Realism-Audit.md)
+[Play in your browser](https://jimmyjxu-stack.github.io/war-is-good-business/) · [Watch the 41-second preview](https://jimmyjxu-stack.github.io/war-is-good-business/preview.mp4?v=1.6.0) · [Get the playable HTML](docs/index.html) · [Controls](#controls) · [Build and test](#build-and-test) · [Game audit](Game-Audit.md)
 
-![A convoy leaving the central depot as two armies fight across the desert](media/gameplay.jpg)
+![A satellite sends a shutdown command to Eastern HQ over the factory and battlefield](media/gameplay.jpg)
+
+Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 1.6.0
+
+The trailing army can still recruit and deploy squads under heavy pressure. Infantry have limited space to attack an HQ at once. A tank at the gate can still land direct hits. Dispatch weapons to the defenders, use a fake recall to force a retreat or disable the leading army’s linked hardware. During a recruiting outage, send logistics to restore recruitment immediately on arrival.
+
+The day-end shop accepts multiple defense orders from either HQ. Each system shows how many installs or refills the buyers need. Choose individual orders or use **Refill all** for ammunition. Installations stay under your control. See the [gameplay audit](Game-Audit.md) for results from matched campaigns.
 
 ## Play offline
 
@@ -26,11 +34,32 @@ The public build uses the PostHog Capture API. Only the public project token and
 
 ## Run your first convoy
 
-Start with **Enter**. Send rations to both armies with **1** and **7**, then use **2** or **8** to equip the weaker side. A dispatch spends the cost immediately and locks the bid until delivery. Each buyer button shows the net profit and the bid. Gold borders mark time-limited premium orders. Rapid repeat sales saturate demand. A truck is available again after it parks.
+Choose **Start campaign**. Send rations to both armies, then equip whichever side is struggling. Tap or click a buyer’s profit under an item to send a truck. The dispatch spends your cargo cost immediately and locks in that bid through delivery. Gold borders mark time-limited premium orders. Rapid repeat sales lower demand. A truck can take another order after it parks.
 
-Check the front line and HQ readouts before chasing a high bid. Troops, reserves, supply and damage all matter. Deal with incoming calls before the countdown expires. After each day, compare the illustrated depot upgrades. Press 1, 2 or 3 or select a card to buy. A padlock means you cannot afford it with enough money left for another shipment. Hover over or focus on an inventory icon to see its name. Press Enter to continue.
+Check each HQ and the front line before taking the highest bid. Answer incoming calls before their countdown expires. On a phone, tap cargo art for details. Keyboard shortcuts appear on desktop.
 
-![Three illustrated upgrades in the depot between days](media/depot.jpg)
+## Between waves
+
+**Sell a defense or refill.** Each HQ orders a system only after its opponent uses the corresponding weapon. Delivering a crate by itself never triggers an order. Neither HQ starts with a free CIWS. Select any system and fill either or both buyers’ orders. You can sell all eligible installations and refills in one closing. Perks and field orders each have their own single choice.
+
+| System | What the enemy must use | Starting cost | Full stock |
+| --- | --- | --- | --- |
+| CIWS | Artillery, including mortars | $1.8B | 48 rounds |
+| Iron Dome | Rockets | $3.2B | 24 missiles |
+| Laser battery | Drones | $4.8B | 48 cells |
+| Patriot | Combat aircraft | $6.4B | 18 missiles |
+
+Prices scale with the market. You need enough available cash to pay the quoted cost up front. The buyer pays its bid immediately and you keep the difference. A complete refill costs half the installation price at the current market rate. Partial refills are priced by the amount used.
+
+**Refill all** sells missing ammunition to both HQs in one action. It starts with the cheapest order and uses each payment to cover the next. The button shows the minimum cash needed and the total profit. If you are short, you can still choose individual orders. Funds reserved for a field operation are protected.
+
+Open **Inventory** to check each HQ’s remaining ammunition, including reserves. Equipment stays installed. Weapons reload from their own stock and stop at zero. New days and field orders leave spent ammunition spent. CIWS magazine size increases from three to six rounds as technology improves. Only Patriot can bring down an AC-130.
+
+**Buy a perk.** Choose up to one from three offers covering trucks, earnings and survival. Check Inventory to see active perks and both bases’ equipment. Armored Cabs add 30 HP to each departing truck. Field Engineers repair 10 HQ health per logistics delivery. Service Contracts raise future defense profits by 35% per level. A lock means cash is tight, including any reserved order and the cost of the next truck.
+
+**Choose a field order.** After day 3, you can reserve an EMP or a nuclear reset when available. Select again to cancel. Starting the next wave confirms the order. You can skip the defense sale, perk purchase and field order independently.
+
+![Defense bids, three perks and field orders between waves](media/depot.jpg)
 
 ## Controls
 
@@ -39,6 +68,10 @@ Check the front line and HQ readouts before chasing a high bid. Troops, reserves
 | 1, 2, 3, 4 | Eastern Coalition, red on the left |
 | 7, 8, 9, 0 | Western Alliance, blue on the right |
 | 5, 6 | Choose the first or second radio response |
+| Left, right between days | Change the defense offer |
+| Q, W between days | Fill the selected defense order for East or West |
+| A between days | Refill all eligible installed defenses |
+| N, E between days | Select or cancel a nuclear reset or EMP after day 3 |
 | F | Use a fake recall against the leading army |
 | Z, X | Brick Eastern or Western hardware |
 | H, Space | Overview or focus on the front |
@@ -47,7 +80,7 @@ Check the front line and HQ readouts before chasing a high bid. Troops, reserves
 | Q, E | Rotate |
 | P, Esc | Pause or resume |
 | M, G | Mute or cycle graphics quality |
-| ? | Field manual and ten-day supply table |
+| ? | Field manual and sixteen-day supply table |
 | 1, 2, 3 between days | Buy the corresponding upgrade |
 | Enter | Start a campaign or advance a day |
 | R | Restart from the results screen |
@@ -58,7 +91,14 @@ Graphics start on High, the maximum preset, on desktop and touch devices. Press 
 
 ## Equipment and shutdowns
 
-The four slots are logistics, weapons, protection and firepower. Equipment progresses automatically through 33 cargo types in ten days. Day 2 introduces passive exoskeletons. Day 3 introduces mortars. Firepower progresses from mortars through howitzers, M142 HIMARS, drone swarms and air support. CIWS batteries improve over time and need to reload. The campaign continues beyond day 10 with the top equipment available.
+The four depot shortcuts cover logistics, weapons, protection and firepower. There are 51 cargo types across 16 days. The campaign continues after the last unlock. The market slows down as you approach trillions. Hover over a price to check its precise value.
+
+The same four slots upgrade automatically. **Firepower** sends the current day’s support with **4** for East or **0** for West. Mortars give way to howitzers, rockets, drone waves and aircraft. Send multiple trucks while they’re available. Each truck on the road keeps its cargo and quote at dawn, so yesterday’s swarm can fly alongside today’s gunship.
+
+* Basic swarms launch pairs and advanced swarms launch trios. Hunters pursue armor. Saturation swarms launch in groups of five and rolling swarms send six waves of three. A tiltrotor carrier drops drones from the air.
+* The cloaked quad gunship attacks infantry and becomes targetable on the turn. The AC-130 is beyond CIWS range. A Patriot battery can shoot it down. Flares can draw missiles away, and the only cue is the decoy release in the air.
+* Protection loads progress to sentry rovers, gun dogs, robot gunners, rotary-cannon siege exosuits and a tracked drone escort. The escort has to reload after three interceptions. Late infantry weapons include lasers and railguns.
+* Between rounds, reserve an optional EMP to disable deployed machinery on both sides, or reset the battlefield with a nuclear strike. Fallout damages fresh infantry for 15 seconds. Both orders leave HQs, trucks and their shipments in place.
 
 ### On the battlefield
 
@@ -77,7 +117,7 @@ Each completed delivery marked Linked adds 25 percentage points to that buyer’
 
 | Dependency | Duration | Effect |
 | --- | --- | --- |
-| 25% | 5 seconds | Disable electronics and CIWS |
+| 25% | 5 seconds | Disable electronics and base defenses |
 | 50% | 8 seconds | Stop ground vehicles and heavy fire too |
 | 75% | 10 seconds | Halt infantry movement |
 | 100% | 15 seconds | Stop combat and recruitment as well |
@@ -92,9 +132,12 @@ node --test modern/test/*.cjs
 node roster-test.cjs
 node wreck-test.cjs
 node validate-campaign.cjs
+node defense-audit.cjs
+node campaign-audit.cjs --count 32
+node campaign-profiles.cjs --profile mixed --count 16
 ```
 
-Open the resulting **War-Is-Good-Business.html** at the root of this folder. The file in modern/index.html is a build template. The command accepts an optional output path. The tests exercise sales, upgrade purchases, shutdowns, CIWS, weapons, survival through day 10 and seven-truck traffic. The suite includes drone search, aircraft losses and missile accounting, truck replacement, counter-battery fire and simultaneous attacks. The roster test checks 41 meshes including infantry detail levels, shoulder tubes and the moving tank muzzle. The wreck test checks clearance along traffic routes.
+Open the resulting **War-Is-Good-Business.html** at the root of this folder. The file in modern/index.html is a build template. The command accepts an optional output path. The tests exercise sales, upgrade purchases, shutdowns, CIWS, weapons, survival through day 16 and seven-truck traffic. The suite includes drone search, aircraft losses and missile accounting, truck replacement, counter-battery fire and simultaneous attacks. The roster test checks 41 meshes including infantry detail levels, shoulder tubes and the moving tank muzzle. The wreck test checks clearance along traffic routes.
 
 To update the playable copy in **docs**, run `node modern/build.cjs docs/index.html`. The **docs** folder is self-contained and ready for static hosting.
 
@@ -109,18 +152,18 @@ node modern/build.cjs
 node roster-test.cjs
 ```
 
-For a browser integration test with Chrome installed, run `node test-campaign.cjs War-Is-Good-Business.html` after installing the development tools. Run `node day-shop.cjs War-Is-Good-Business.html` to inspect the upgrade shop across desktop and phone sizes. Each test uses a fresh browser profile and stages situations including calls, shutdowns and defeat. It saves screenshots in verify. The scenario setup lives outside the game.
+Run `node visual-check.cjs docs/index.html` to check all 51 cargo illustrations, four base defenses and 11 perk pictures across five desktop and touch layouts. For a browser integration test with Chrome installed, run `node test-campaign.cjs War-Is-Good-Business.html` after installing the development tools. Run `node field-orders.cjs docs/index.html` and `node support-depot.cjs docs/index.html` for field orders, four-slot dispatch and automatic upgrades. Run `node day-shop.cjs docs/index.html` for perk purchases and `node base-shop.cjs docs/index.html` for defense sales and phone layouts. Compare a prior build with `node frame-audit.cjs previous.html docs/index.html 0 180`. Set `HQ_MODE=geometry` to show all attachments in the new build while preserving the same combat sequence. Each test uses a fresh browser profile and stages situations including calls, shutdowns and defeat. It saves screenshots in verify. The scenario setup lives outside the game.
 
 ### Source guide
 
-* **modern/sim.js** and **modern/tech.js** handle combat, economics, events, the supply schedule, shutdowns and CIWS.
-* **modern/traffic.js** handles lane geometry, following distances, checkpoint stops, turn reservations and reverse parking. It uses the bounds of the truck bodies and mirrors.
+* **modern/sim.js** and **modern/tech.js** handle combat, economics, events, the supply schedule, shutdowns, field orders and base defenses.
+* **modern/freight.js** animates factory freight and **modern/satellite.js** handles the overhead relay. **modern/traffic.js** handles lane geometry, following distances, checkpoint stops, turn reservations and reverse parking. It uses the bounds of the truck bodies and mirrors.
 * **modern/engine.js**, **models.js**, **roster.js**, **roster.glsl**, **shaders.js** and **renderer.js** draw the landscape, equipment, effects and camera.
-* **modern/audio.js** mixes the 26 unit cues in **modern/sfx** with positional effects, ambient weather and interface sounds.
+* **modern/audio.js** mixes 27 sound cues in **modern/sfx** with positional effects, ambient weather and interface sounds.
 * **modern/ui.js**, **chart.js**, **controller.js**, **icons.js**, **mark.svg**, **style.css** and **index.html** contain input, layout, the field manual, upgrade shop, results and logo.
 
 ## Credits
 
-This unofficial adaptation builds on [War Is Good Business by ltogniolli](https://github.com/ltogniolli/prototypes/tree/eba32096df3eefcf1737c71cccb35414dbf29796/war-good-business), including the Octant engine, map layout and gameplay systems. This edition adds modern unit models, a new sound bank, a depot emblem, illustrations and a custom interface. The eight depot card illustrations were generated with ImageGen. Each illustration is embedded locally as a WebP asset. No music is included.
+This unofficial adaptation builds on [War Is Good Business by ltogniolli](https://github.com/ltogniolli/prototypes/tree/eba32096df3eefcf1737c71cccb35414dbf29796/war-good-business), including the Octant engine, map layout and gameplay systems. This edition adds modern unit models, a new sound bank, a depot emblem, illustrations and a custom interface. The built-in ImageGen tool produced the illustrations. The [prompt set](modern/assets/Artwork-Prompts.txt) covers equipment, defense and perk art. The [convoy cover prompt](modern/assets/Cover-Prompt.txt) describes the factory scene in [convoy.webp](modern/assets/convoy.webp). The game embeds the WebP images locally and uses original SVG flags and icons. No music is included.
 
 Anton, Barlow Condensed and IBM Plex Mono are bundled with their SIL Open Font License notices in modern/fonts and the standalone HTML. Optional mesh tools use Three.js and meshoptimizer. The browser test uses Playwright.

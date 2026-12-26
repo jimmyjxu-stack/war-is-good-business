@@ -101,6 +101,7 @@ test('search favors mobile targets near the front, then static assets only insid
 test('an orbiting drone can be shot down without a dive, impact or second loss',()=>{
   const s=emptySector();
   s.front=15;
+  s.fitDefense(s.k[1],"ciws");
   s.launch(s.k[0],null,8,1,dt);
   const p=s.shots[0];
   advance(s,()=>p.loitering);
