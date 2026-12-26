@@ -1070,6 +1070,12 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
         b.addEventListener("pointermove", (C) => {
           const K = o.get(C.pointerId);
           if (!K) return;
+          // A menu can open while the canvas still has pointer capture.
+          if (P.allow && !P.allow(C)) {
+            if (b.hasPointerCapture(C.pointerId)) b.releasePointerCapture(C.pointerId);
+            _(C);
+            return;
+          }
           P.first && P.first(C);
           const z = C.clientX - K.x,
             tt = C.clientY - K.y,

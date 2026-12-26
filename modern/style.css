@@ -11,6 +11,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:var(--mon
 [hidden],.title #hud,.title #floats{display:none!important}
 .emblem{display:inline-flex;color:var(--gold)}.emblem svg{width:56px;height:auto}
 #screen{position:fixed;inset:0;z-index:9;background:#080e13ba;backdrop-filter:blur(7px);display:flex;overflow:auto;padding:24px}
+#screen:focus{outline:none} /* Only the active control needs a focus ring. */
 .loading{margin:auto;font:var(--mono);letter-spacing:2px;color:var(--gold)}
 .title #screen{background:#080d11;backdrop-filter:none;align-items:center;padding:0;isolation:isolate}
 .cover{position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,#05090d9c 0%,#0811174f 31%,transparent 60%),linear-gradient(0deg,#080d1366,transparent 30%),url(ART) 49% 50%/cover}

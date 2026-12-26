@@ -57,6 +57,7 @@
       };
     let w = !0;
     function R() {
+      m.clear();
       G.init(),
         G.play("horn"),
         (S.sim = a(e())),
@@ -88,6 +89,7 @@
       document.body.className="title";S.paused=false;V.title(S.best);t();
     }
     function D() {
+      m.clear();
       S.mode !== "play" ||
         S.sim.phase !== "war" ||
         ((S.paused = !S.paused), G.play("click"), S.paused ? V.pause(S.sim) : V.hide(), t());
@@ -313,6 +315,7 @@
             V.news("New stock · "+[0,1,2,3].filter(i=>h.unlocked(i)&&h.item(i).day===h.day).map(i=>h.item(i).label).join(" / "),"big",4)
           } break;
         case "dawn":
+          m.clear();
           k ? (T("dawn"), V.dawn(h)) : h.nextDay();
           break;
         case "broke":
@@ -340,6 +343,8 @@
       else if(missing)V.news(T+' needs '+hint[missing]+'.','',4);
       else if(S.tip++<3)V.news(ct[1-side].name+' pays more while ahead. Keep both armies in the fight.','',5)
     }
+    const canMoveCamera = () => S.mode === "play" && _t("screen").hidden;
+    const cameraKeys = new Set(["w","a","s","d","q","e","arrowup","arrowdown","arrowleft","arrowright"]);
     addEventListener("keydown", (g) => {
       if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
       if (g.target.id === 'shareStats' && g.key === ' ') return;
@@ -349,12 +354,11 @@
       }
       const h = /^Digit\d$/.test(g.code) ? g.code[5] : g.key.toLowerCase(),
         k = document.activeElement && document.activeElement.tagName === "BUTTON";
-      if (
-        (" wasdqearrowuparrowdownarrowleftarrowright".includes(h) &&
-          h !== "" &&
-          (m.add(h), ((h === " " && !k) || h.startsWith("arrow")) && g.preventDefault()),
-        g.repeat)
-      ) {
+      if (canMoveCamera() && cameraKeys.has(h)) {
+        if (!g.repeat) m.add(h);
+        if (h.startsWith("arrow")) g.preventDefault();
+      }
+      if (g.repeat) {
         (h === "enter" || h === " ") && g.preventDefault();
         return;
       }
@@ -412,7 +416,7 @@
       (k.tx -= g * H * X + Q * T), (k.tz -= -g * H * T + Q * X);
     };
     Octant.gestures(at, {
-      allow: () => S.mode === "play",
+      allow: canMoveCamera,
       first() {
         w = !1;
       },
@@ -426,7 +430,7 @@
         (X.tdist = F((X.tdist * g) / h, 15, 145)), (X.tyaw += k), x(H, T);
       },
       wheel(g) {
-        if (S.mode !== "play") return;
+        if (!canMoveCamera()) return;
         const h = Z.cam,
           k = h.tdist,
           H = Z.ground(g.clientX / at.clientWidth, (g.clientY-at.getBoundingClientRect().top) / at.clientHeight);
@@ -450,7 +454,7 @@
       const h = S.sim,
         k = Z.cam;
       if(S.mode==="title"||S.paused){ G.update(g,{paused:true,intensity:0,tension:0,rain:0,day:0});return;
-      } else if (S.mode === "play") {
+      } else if (canMoveCamera()) {
         const H = k.dist * 0.75 * g,
           T = (m.has("d") || m.has("arrowright") ? 1 : 0) - (m.has("a") || m.has("arrowleft") ? 1 : 0),
           X = (m.has("s") || m.has("arrowdown") ? 1 : 0) - (m.has("w") || m.has("arrowup") ? 1 : 0);

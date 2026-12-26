@@ -1,7 +1,7 @@
 {
   "name": "modern-warfare-game",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "scripts": {
     "build": "node modern/build.cjs",
     "test": "node --test modern/test/*.cjs && node roster-test.cjs && node wreck-test.cjs",

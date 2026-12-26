@@ -193,8 +193,25 @@
    const deals=g.deals().join('  ·  ');el('pact').hidden=!deals||!!r;if(deals)text('pact',deals);
    if(hover)this.showHint()
   },
-  show(content){hideHint();el('screen').hidden=false;el('screen').innerHTML=content;el('screen').scrollTop=0;this.shownAt=performance.now();if(this.prefs)this.settings(...this.prefs)},
-  hide(){el('screen').hidden=true;el('screen').innerHTML='';this.t=0;hideHint()},
+  show(content){
+   hideHint();
+   const screen=el('screen');
+   el('hud').inert=true;
+   screen.hidden=false;
+   screen.innerHTML=content;
+   screen.scrollTop=0;
+   // Keep Enter available for the default action until the player tabs to a button.
+   screen.focus({preventScroll:true});
+   this.shownAt=performance.now();
+   if(this.prefs)this.settings(...this.prefs)
+  },
+  hide(){
+   el('screen').hidden=true;
+   el('screen').innerHTML='';
+   el('hud').inert=false;
+   this.t=0;
+   hideHint()
+  },
   settled(){return performance.now()-this.shownAt>230},
   utility(){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+'</div>'},
   title(best){
