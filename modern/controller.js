@@ -96,7 +96,13 @@
         ((S.paused = !S.paused), G.play("click"), S.paused ? V.pause(S.sim) : V.hide(), t());
     }
     function v() {
-      S.sim.phase === "dawn" && (V.hide(), V.ticker.clear(), S.sim.nextDay());
+      if (S.sim.phase !== "dawn") return;
+      // A purchase and Continue can land between frames. Process its receipt
+      // while the shop's day is still current, before nextDay clears it.
+      for (const event of S.sim.drain()) c(event);
+      V.hide();
+      V.ticker.clear();
+      S.sim.nextDay();
     }
     const N = (V.act = {
       send(g, h) {
@@ -171,7 +177,7 @@
         };
       if(k){
         G.event(g,h);
-        ut.stats.event(g.type,h.day);
+        ut.stats.event(g.type,h.day,g);
       }
       switch ((Z.event(g), g.type)) {
         case 'unitdown':{
@@ -388,7 +394,7 @@
     const cameraKeys = new Set(["w","a","s","d","q","e","arrowup","arrowdown","arrowleft","arrowright"]);
     addEventListener("keydown", (g) => {
       if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
-      if (g.target.id === 'shareStats' && g.key === ' ') return;
+      if ((g.target.id === 'shareStats' || g.target.id === 'returnStats') && g.key === ' ') return;
       if(_t("manual").open){
         if(!g.repeat && (g.key==='/' || g.key==='?')) _t("manual").close();
         return;

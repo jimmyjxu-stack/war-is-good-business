@@ -37,11 +37,13 @@ h1 span,h1 b{display:block;white-space:nowrap;position:relative;filter:drop-shad
 h1 b{font-size:1.35em;font-weight:400;background-image:linear-gradient(#ffb544,#ff8823);line-height:1.13;margin-top:-.025em}
 .titleGroup p{font-size:clamp(18px,1.55vw,32px);line-height:1.36;color:#ebeeed;font-weight:600;margin:clamp(18px,3vh,40px) 0 clamp(22px,4.7vh,58px);text-shadow:0 1px 6px #060a0d}
 .actions,.utility,.eyebrow,.nums,.badge,.inventory,.offer>div,.signal,.answers{display:flex;align-items:center}
-.shareStats{display:flex;align-items:flex-start;gap:10px;width:fit-content;max-width:100%;margin-top:clamp(10px,2vh,24px);padding:4px 0;cursor:pointer;text-shadow:0 1px 5px #060a0d,0 1px 8px #060a0d;font-size:17px}
-.shareStats input{width:17px;height:17px;flex:none;margin:2px 0 0;accent-color:var(--gold);cursor:pointer}
-.shareStats input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.shareStats small{display:block;color:#e2e6e6;font:600 15px/1.25 Barlow,sans-serif;letter-spacing:0;text-transform:none}
-@media(max-height:520px),(max-width:520px){.shareStats{font-size:15px;gap:8px}.shareStats small{font-size:14px}.shareStats input{margin-top:0}}
+.playStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(100%,375px);margin-top:clamp(10px,2vh,24px);text-shadow:0 1px 5px #060a0d,0 1px 8px #060a0d;font-size:17px}
+.playStats label{display:flex;align-items:flex-start;gap:9px;min-height:44px;padding:4px 0;cursor:pointer;touch-action:manipulation}
+.playStats input{width:18px;height:18px;flex:none;margin:1px 0 0;accent-color:var(--gold);cursor:inherit}
+.playStats input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.playStats small{display:block;color:#e2e6e6;font:600 15px/1.25 Barlow,sans-serif;letter-spacing:0;text-transform:none}
+.playStats label:has(input:disabled){cursor:default;opacity:.65}
+@media(max-height:530px),(max-width:520px){.playStats{font-size:15px;gap:8px}.playStats label{gap:7px}.playStats small{font-size:14px}.playStats input{margin-top:0}}
 .actions{gap:12px;flex-wrap:wrap}.primary,.secondary{height:clamp(48px,6.7vh,74px);padding:0 clamp(18px,1.9vw,36px);font-size:clamp(16px,1.23vw,24px);gap:1.36em;font-weight:800;letter-spacing:1px;border-radius:4px}
 .primary{color:#15130f;background:linear-gradient(105deg,#ffb94b,#ff9627);box-shadow:inset 0 1px #ffeacb80,0 6px 24px #0002}
 .primary:hover{filter:brightness(1.11)}.primary kbd{border-color:#24180e5c;box-shadow:0 1px #23140345;color:inherit;background:#fff1}
@@ -766,6 +768,8 @@ article:not(.locked) .cost::before{content:"Cost "}
 @media(max-width:700px){
  .contract{min-height:82px;gap:1px}
  .contract:disabled strong,.awaiting{font-size:14px}
+}
+@media(max-width:700px) and (orientation:portrait){
  .title #screen>.utility{bottom:auto;top:2.5vh;right:auto;left:5vw}
 }
 @media(max-width:365px){.contract small:last-child{font-size:11px}}
@@ -12229,16 +12233,18 @@ const r = (e) => Math.floor(e / 60) + ":" + String(Math.floor(e % 60)).padStart(
 
 ut.chart=t;ut.bindChart=a})(WG);
 ;
-// Campaign milestones only. The offline build, previews and automated runs stay silent.
+// Only the published game can submit stats. Previews, tests and downloads stay silent.
 ((game) => {
   'use strict';
-  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.0"};
+  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.1"};
   const enabledHere = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&
     /^\/war-is-good-business\/(index\.html)?$/.test(location.pathname) &&
-    !navigator.webdriver && !navigator.globalPrivacyControl && navigator.doNotTrack !== '1' &&
+    !navigator.webdriver && !navigator.globalPrivacyControl &&
+    ![navigator.doNotTrack, navigator.msDoNotTrack, globalThis.doNotTrack].some(v => v === '1' || v === 'yes' || v === 1) &&
     !['seed','war','noanalytics'].some(k => new URLSearchParams(location.search).has(k)) &&
     typeof globalThis.crypto?.randomUUID === 'function';
+
   const storage = Octant.store('wgb.posthog.');
   const lifetime = 30 * 86400000;
   const signals = new Map([
@@ -12246,43 +12252,79 @@ ut.chart=t;ut.bindChart=a})(WG);
     ['buy','upgrade'], ['retreat','recall'], ['brick','shutdown'],
     ['fall','hq'], ['broke','broke'], ['home','retire'], ['reduced','reduced']
   ]);
-  let allowed = enabledHere && storage.get('enabled', false) === true;
-  let visitor, campaign;
-  const pending = new Set();
+  const endings = new Map([['hq','hq_fell'], ['broke','credit_exhausted'], ['retire','retired']]);
+  const pending = new Map();
+  // Honor explicit opt-outs from older releases. The old sharing switch alone
+  // never grants permission to link campaigns across visits in this release.
+  let allowed = enabledHere && storage.get('enabled', true) === true;
+  let remember = allowed && storage.get('remember', false) === true;
+  let campaign = null, viewed = false;
+  if (enabledHere && !remember) storage.remove('visitor');
 
-  function setAllowed(on) {
-    allowed = enabledHere && on;
-    storage.set('enabled', allowed);
-    if (!allowed) {
-      visitor = campaign = null;
-      storage.remove('visitor');
-      for (const request of pending) request.abort();
-      pending.clear();
+  function stop(linkedOnly = false) {
+    if (!linkedOnly || campaign?.linked) campaign = null;
+    // A final milestone can still be awaiting a retry after the title returns.
+    for (const [request, linked] of pending) {
+      if (!linkedOnly || linked) {
+        request.abort();
+        pending.delete(request);
+      }
     }
   }
+  function setRemember(on) {
+    if (!enabledHere) return;
+    remember = allowed && on === true;
+    storage.set('remember', remember);
+    if (!remember) {
+      storage.remove('visitor');
+      stop(true);
+    }
+  }
+  function setAllowed(on) {
+    if (!enabledHere) return;
+    allowed = on === true;
+    storage.set('enabled', allowed);
+    if (!allowed) {
+      stop();
+      setRemember(false);
+    } else pageview();
+  }
   if (enabledHere) addEventListener('storage', event => {
-    if (event.key === 'wgb.posthog.enabled' || event.key === null) {
-      allowed = storage.get('enabled', false) === true;
-      if (!allowed) {
-        visitor = campaign = null;
-        for (const request of pending) request.abort();
-      }
-      const box = document.getElementById('shareStats');
-      if (box) box.checked = allowed;
+    if (event.key !== null && !['wgb.posthog.enabled','wgb.posthog.remember','wgb.posthog.visitor'].includes(event.key)) return;
+    // Clearing storage must not restart reporting mid-game.
+    if (event.key === null || event.key === 'wgb.posthog.enabled') allowed = storage.get('enabled', false) === true;
+    remember = allowed && storage.get('remember', false) === true;
+    if (!allowed) stop();
+    else if (!remember || (campaign?.linked && storage.get('visitor', null)?.id !== campaign.id)) stop(true);
+    const share = document.getElementById('shareStats'), returning = document.getElementById('returnStats');
+    if (share) share.checked = allowed;
+    if (returning) {
+      returning.disabled = !allowed;
+      returning.checked = remember;
     }
   });
 
-  // A narrow Capture v1 client. No session replay, page capture, person profiles or cookies.
-  async function send({player_id,kind,run_id,day,build,device}) {
-    const timestamp = new Date().toISOString();
+  // Only the separate, affirmative return-visit preference enables this ID.
+  function browserID() {
+    const now = Date.now();
+    const saved = storage.get('visitor', null);
+    if (saved && saved.until > now && saved.until <= now + lifetime &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(saved.id)) return saved.id;
+    const id = crypto.randomUUID();
+    return storage.set('visitor', {id, until:now + lifetime}) ? id : null;
+  }
+
+  // A narrow Capture v1 client. Never forward a raw game event, URL or referrer.
+  async function send(kind, id, properties) {
+    const timestamp = new Date().toISOString(), build = config.build;
     const requestID = crypto.randomUUID(), uuid = crypto.randomUUID();
     const body = JSON.stringify({created_at:timestamp, batch:[{
-      event:'wgb_' + kind, uuid, distinct_id:player_id, timestamp,
+      event:'wgb_' + kind, uuid, distinct_id:id, timestamp,
       options:{process_person_profile:false},
-      properties:{run_id,day,build,device,$geoip_disable:true,$ip:null}
+      properties:{build,...properties,$geoip_disable:true,$ip:null}
     }]});
     const request = new AbortController();
-    pending.add(request);
+    pending.set(request, properties.linked === true);
     const timeout = setTimeout(() => request.abort(), 8000);
     try {
       // Keep both identifiers unchanged on a retry. Never cache plays for later upload.
@@ -12313,38 +12355,63 @@ ut.chart=t;ut.bindChart=a})(WG);
       pending.delete(request);
     }
   }
-  function write(kind, day) {
-    const key = kind === 'day' || kind === 'dawn' ? kind + day : kind;
-    if (campaign.sent.has(key)) return;
-    campaign.sent.add(key);
-    void send({...campaign.base,kind,day}).catch(() => {});
-    if (kind === 'hq' || kind === 'broke' || kind === 'retire') campaign = null;
+
+  // One visible page load, independent of campaigns, restarts and return IDs.
+  function pageview() {
+    if (!allowed || viewed || document.hidden || document.prerendering) return;
+    try {
+      viewed = true;
+      void send('pageview', crypto.randomUUID(), {}).catch(() => {});
+    } catch { /* Analytics must never prevent the game from loading. */ }
   }
+  if (enabledHere) {
+    addEventListener('visibilitychange', pageview);
+    addEventListener('prerenderingchange', pageview);
+    pageview();
+  }
+
+  function write(kind, day, extra = {}) {
+    if (kind !== 'purchase') {
+      const key = kind === 'day' || kind === 'dawn' ? kind + day : kind;
+      if (campaign.sent.has(key)) return;
+      campaign.sent.add(key);
+    }
+    const {id,run_id,device,linked} = campaign;
+    const properties = {run_id,day,device,linked,...extra};
+    if (kind === 'dawn') properties.days_survived = day;
+    if (endings.has(kind)) {
+      properties.end_reason = endings.get(kind);
+      properties.days_survived = day - 1;
+      campaign = null;
+    }
+    void send(kind, id, properties).catch(() => {});
+  }
+  const sideName = side => side === 0 ? 'east' : side === 1 ? 'west' : undefined;
   game.stats = {
     available: enabledHere,
     get allowed() { return allowed; },
-    setAllowed,
+    get remember() { return remember; },
+    setAllowed, setRemember,
     start() {
       if (!allowed) return;
       try {
-        const now = Date.now();
-        visitor = storage.get('visitor', visitor);
-        if (!visitor || !(visitor.until > now && visitor.until <= now + lifetime) ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(visitor.id)) {
-          visitor = {id:crypto.randomUUID(), until:now + lifetime};
-          storage.set('visitor', visitor);
-        }
-        campaign = {sent:new Set(), base:{
-          run_id:crypto.randomUUID(), player_id:visitor.id, build:config.build,
-          device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'
-        }};
+        const run_id = crypto.randomUUID(), visitor = remember ? browserID() : null;
+        campaign = {sent:new Set(), run_id, id:visitor || run_id, linked:!!visitor,
+          device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
         write('start', 1);
       } catch { campaign = null; }
     },
-    event(type, day) {
-      if (!campaign) return;
+    event(type, day, info = {}) {
+      if (!campaign || !Number.isInteger(day) || day < 1) return;
+      if (type === 'buy' && game.UPGRADES.some(item => item.id === info.id)) {
+        write('purchase', day, {category:'upgrade',item:info.id});
+      } else if (type === 'baseSale' && game.DEFENSES.some(item => item.id === info.kind)) {
+        write('purchase', day, {category:info.restock ? 'refill' : 'defense',item:info.kind,side:sideName(info.side)});
+      } else if (type === 'operation' && ['nuke','emp'].includes(info.kind)) {
+        write('purchase', day, {category:'operation',item:info.kind});
+      }
       const kind = signals.get(type);
-      if (kind && !(kind === 'day' && day === 1)) write(kind, day);
+      if (kind && !(kind === 'day' && day === 1)) write(kind, day, kind === 'hq' ? {side:sideName(info.side)} : {});
     }
   };
 })(WG);
@@ -12445,7 +12512,9 @@ ut.chart=t;ut.bindChart=a})(WG);
   '<h3>Supply progression</h3><div class="tableScroll"><table><tr><th>Day</th>'+categories.map(t=>'<th>'+t+'</th>').join('')+'</tr>'+
   Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
-  (U.stats.available?'<h3>Optional play stats</h3><p>Turn on Share play stats on the title screen to help tune difficulty. The game sends campaign starts, milestones, endings, game version and touch or desktop controls to PostHog. A random browser ID lasts 30 days. A separate random ID groups each campaign. Session replay is off. PostHog retention settings govern stored events. Turn sharing off on the title screen to stop sending stats and clear the browser ID.</p>':'')+
+  (U.stats.available?'<h3>Play stats</h3>'+
+   '<p>To help tune difficulty, the game shares page loads and play stats with PostHog in the US by default. Stats include the game version, control type, campaign starts, first dispatches and deliveries, purchases, upgrades, days reached and how campaigns end. Each campaign gets a new random ID. There are no session recordings. PostHog receives routine connection details such as your IP address when a request arrives.</p>'+
+   '<p>By default, the game saves no tracking ID on your device. Turn on <b>Count return visits</b> on the title screen to link future campaigns with a random browser ID for 30 days. Turn it off to clear that ID. Turn off <b>Share play stats</b> to stop future reports and clear the ID. These controls do not erase reports already sent.</p>':'')+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;
@@ -12683,12 +12752,20 @@ ut.chart=t;ut.bindChart=a})(WG);
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
     '<div class="actions">'+button('start','Start campaign','Enter')+button('help','Field manual','?','secondary')+'</div>'+
-    (U.stats.available?'<label class="shareStats"><input type="checkbox" id="shareStats"><span>Share play stats<small>Help tune difficulty with milestones and a random 30-day browser ID.</small></span></label>':'')+
+    (U.stats.available?'<div class="playStats" role="group" aria-label="Play stats">'+
+     '<label><input type="checkbox" id="shareStats"><span>Share play stats<small>Views &amp; gameplay</small></span></label>'+
+     '<label><input type="checkbox" id="returnStats"><span>Count return visits<small>30-day browser ID</small></span></label></div>':'')+
     (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+'</div>':'')+'</div>');
-    const share=el('shareStats');
+    const share=el('shareStats'),returning=el('returnStats');
     if(share){
-      share.checked=U.stats.allowed;
-      share.onchange=()=>U.stats.setAllowed(share.checked);
+      const sync=()=>{
+        share.checked=U.stats.allowed;
+        returning.disabled=!share.checked;
+        returning.checked=share.checked&&U.stats.remember;
+      };
+      sync();
+      share.onchange=()=>{U.stats.setAllowed(share.checked);sync()};
+      returning.onchange=()=>{U.stats.setRemember(returning.checked);sync()};
     }
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },
@@ -12864,7 +12941,13 @@ ut.chart=t;ut.bindChart=a})(WG);
         ((S.paused = !S.paused), G.play("click"), S.paused ? V.pause(S.sim) : V.hide(), t());
     }
     function v() {
-      S.sim.phase === "dawn" && (V.hide(), V.ticker.clear(), S.sim.nextDay());
+      if (S.sim.phase !== "dawn") return;
+      // A purchase and Continue can land between frames. Process its receipt
+      // while the shop's day is still current, before nextDay clears it.
+      for (const event of S.sim.drain()) c(event);
+      V.hide();
+      V.ticker.clear();
+      S.sim.nextDay();
     }
     const N = (V.act = {
       send(g, h) {
@@ -12939,7 +13022,7 @@ ut.chart=t;ut.bindChart=a})(WG);
         };
       if(k){
         G.event(g,h);
-        ut.stats.event(g.type,h.day);
+        ut.stats.event(g.type,h.day,g);
       }
       switch ((Z.event(g), g.type)) {
         case 'unitdown':{
@@ -13156,7 +13239,7 @@ ut.chart=t;ut.bindChart=a})(WG);
     const cameraKeys = new Set(["w","a","s","d","q","e","arrowup","arrowdown","arrowleft","arrowright"]);
     addEventListener("keydown", (g) => {
       if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
-      if (g.target.id === 'shareStats' && g.key === ' ') return;
+      if ((g.target.id === 'shareStats' || g.target.id === 'returnStats') && g.key === ' ') return;
       if(_t("manual").open){
         if(!g.repeat && (g.key==='/' || g.key==='?')) _t("manual").close();
         return;

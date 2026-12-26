@@ -1,13 +1,15 @@
-// Campaign milestones only. The offline build, previews and automated runs stay silent.
+// Only the published game can submit stats. Previews, tests and downloads stay silent.
 ((game) => {
   'use strict';
   const config = /*PLAY_STATS*/null;
   const enabledHere = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&
     /^\/war-is-good-business\/(index\.html)?$/.test(location.pathname) &&
-    !navigator.webdriver && !navigator.globalPrivacyControl && navigator.doNotTrack !== '1' &&
+    !navigator.webdriver && !navigator.globalPrivacyControl &&
+    ![navigator.doNotTrack, navigator.msDoNotTrack, globalThis.doNotTrack].some(v => v === '1' || v === 'yes' || v === 1) &&
     !['seed','war','noanalytics'].some(k => new URLSearchParams(location.search).has(k)) &&
     typeof globalThis.crypto?.randomUUID === 'function';
+
   const storage = Octant.store('wgb.posthog.');
   const lifetime = 30 * 86400000;
   const signals = new Map([
@@ -15,43 +17,79 @@
     ['buy','upgrade'], ['retreat','recall'], ['brick','shutdown'],
     ['fall','hq'], ['broke','broke'], ['home','retire'], ['reduced','reduced']
   ]);
-  let allowed = enabledHere && storage.get('enabled', false) === true;
-  let visitor, campaign;
-  const pending = new Set();
+  const endings = new Map([['hq','hq_fell'], ['broke','credit_exhausted'], ['retire','retired']]);
+  const pending = new Map();
+  // Honor explicit opt-outs from older releases. The old sharing switch alone
+  // never grants permission to link campaigns across visits in this release.
+  let allowed = enabledHere && storage.get('enabled', true) === true;
+  let remember = allowed && storage.get('remember', false) === true;
+  let campaign = null, viewed = false;
+  if (enabledHere && !remember) storage.remove('visitor');
 
-  function setAllowed(on) {
-    allowed = enabledHere && on;
-    storage.set('enabled', allowed);
-    if (!allowed) {
-      visitor = campaign = null;
-      storage.remove('visitor');
-      for (const request of pending) request.abort();
-      pending.clear();
+  function stop(linkedOnly = false) {
+    if (!linkedOnly || campaign?.linked) campaign = null;
+    // A final milestone can still be awaiting a retry after the title returns.
+    for (const [request, linked] of pending) {
+      if (!linkedOnly || linked) {
+        request.abort();
+        pending.delete(request);
+      }
     }
   }
+  function setRemember(on) {
+    if (!enabledHere) return;
+    remember = allowed && on === true;
+    storage.set('remember', remember);
+    if (!remember) {
+      storage.remove('visitor');
+      stop(true);
+    }
+  }
+  function setAllowed(on) {
+    if (!enabledHere) return;
+    allowed = on === true;
+    storage.set('enabled', allowed);
+    if (!allowed) {
+      stop();
+      setRemember(false);
+    } else pageview();
+  }
   if (enabledHere) addEventListener('storage', event => {
-    if (event.key === 'wgb.posthog.enabled' || event.key === null) {
-      allowed = storage.get('enabled', false) === true;
-      if (!allowed) {
-        visitor = campaign = null;
-        for (const request of pending) request.abort();
-      }
-      const box = document.getElementById('shareStats');
-      if (box) box.checked = allowed;
+    if (event.key !== null && !['wgb.posthog.enabled','wgb.posthog.remember','wgb.posthog.visitor'].includes(event.key)) return;
+    // Clearing storage must not restart reporting mid-game.
+    if (event.key === null || event.key === 'wgb.posthog.enabled') allowed = storage.get('enabled', false) === true;
+    remember = allowed && storage.get('remember', false) === true;
+    if (!allowed) stop();
+    else if (!remember || (campaign?.linked && storage.get('visitor', null)?.id !== campaign.id)) stop(true);
+    const share = document.getElementById('shareStats'), returning = document.getElementById('returnStats');
+    if (share) share.checked = allowed;
+    if (returning) {
+      returning.disabled = !allowed;
+      returning.checked = remember;
     }
   });
 
-  // A narrow Capture v1 client. No session replay, page capture, person profiles or cookies.
-  async function send({player_id,kind,run_id,day,build,device}) {
-    const timestamp = new Date().toISOString();
+  // Only the separate, affirmative return-visit preference enables this ID.
+  function browserID() {
+    const now = Date.now();
+    const saved = storage.get('visitor', null);
+    if (saved && saved.until > now && saved.until <= now + lifetime &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(saved.id)) return saved.id;
+    const id = crypto.randomUUID();
+    return storage.set('visitor', {id, until:now + lifetime}) ? id : null;
+  }
+
+  // A narrow Capture v1 client. Never forward a raw game event, URL or referrer.
+  async function send(kind, id, properties) {
+    const timestamp = new Date().toISOString(), build = config.build;
     const requestID = crypto.randomUUID(), uuid = crypto.randomUUID();
     const body = JSON.stringify({created_at:timestamp, batch:[{
-      event:'wgb_' + kind, uuid, distinct_id:player_id, timestamp,
+      event:'wgb_' + kind, uuid, distinct_id:id, timestamp,
       options:{process_person_profile:false},
-      properties:{run_id,day,build,device,$geoip_disable:true,$ip:null}
+      properties:{build,...properties,$geoip_disable:true,$ip:null}
     }]});
     const request = new AbortController();
-    pending.add(request);
+    pending.set(request, properties.linked === true);
     const timeout = setTimeout(() => request.abort(), 8000);
     try {
       // Keep both identifiers unchanged on a retry. Never cache plays for later upload.
@@ -82,38 +120,63 @@
       pending.delete(request);
     }
   }
-  function write(kind, day) {
-    const key = kind === 'day' || kind === 'dawn' ? kind + day : kind;
-    if (campaign.sent.has(key)) return;
-    campaign.sent.add(key);
-    void send({...campaign.base,kind,day}).catch(() => {});
-    if (kind === 'hq' || kind === 'broke' || kind === 'retire') campaign = null;
+
+  // One visible page load, independent of campaigns, restarts and return IDs.
+  function pageview() {
+    if (!allowed || viewed || document.hidden || document.prerendering) return;
+    try {
+      viewed = true;
+      void send('pageview', crypto.randomUUID(), {}).catch(() => {});
+    } catch { /* Analytics must never prevent the game from loading. */ }
   }
+  if (enabledHere) {
+    addEventListener('visibilitychange', pageview);
+    addEventListener('prerenderingchange', pageview);
+    pageview();
+  }
+
+  function write(kind, day, extra = {}) {
+    if (kind !== 'purchase') {
+      const key = kind === 'day' || kind === 'dawn' ? kind + day : kind;
+      if (campaign.sent.has(key)) return;
+      campaign.sent.add(key);
+    }
+    const {id,run_id,device,linked} = campaign;
+    const properties = {run_id,day,device,linked,...extra};
+    if (kind === 'dawn') properties.days_survived = day;
+    if (endings.has(kind)) {
+      properties.end_reason = endings.get(kind);
+      properties.days_survived = day - 1;
+      campaign = null;
+    }
+    void send(kind, id, properties).catch(() => {});
+  }
+  const sideName = side => side === 0 ? 'east' : side === 1 ? 'west' : undefined;
   game.stats = {
     available: enabledHere,
     get allowed() { return allowed; },
-    setAllowed,
+    get remember() { return remember; },
+    setAllowed, setRemember,
     start() {
       if (!allowed) return;
       try {
-        const now = Date.now();
-        visitor = storage.get('visitor', visitor);
-        if (!visitor || !(visitor.until > now && visitor.until <= now + lifetime) ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(visitor.id)) {
-          visitor = {id:crypto.randomUUID(), until:now + lifetime};
-          storage.set('visitor', visitor);
-        }
-        campaign = {sent:new Set(), base:{
-          run_id:crypto.randomUUID(), player_id:visitor.id, build:config.build,
-          device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'
-        }};
+        const run_id = crypto.randomUUID(), visitor = remember ? browserID() : null;
+        campaign = {sent:new Set(), run_id, id:visitor || run_id, linked:!!visitor,
+          device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
         write('start', 1);
       } catch { campaign = null; }
     },
-    event(type, day) {
-      if (!campaign) return;
+    event(type, day, info = {}) {
+      if (!campaign || !Number.isInteger(day) || day < 1) return;
+      if (type === 'buy' && game.UPGRADES.some(item => item.id === info.id)) {
+        write('purchase', day, {category:'upgrade',item:info.id});
+      } else if (type === 'baseSale' && game.DEFENSES.some(item => item.id === info.kind)) {
+        write('purchase', day, {category:info.restock ? 'refill' : 'defense',item:info.kind,side:sideName(info.side)});
+      } else if (type === 'operation' && ['nuke','emp'].includes(info.kind)) {
+        write('purchase', day, {category:'operation',item:info.kind});
+      }
       const kind = signals.get(type);
-      if (kind && !(kind === 'day' && day === 1)) write(kind, day);
+      if (kind && !(kind === 'day' && day === 1)) write(kind, day, kind === 'hq' ? {side:sideName(info.side)} : {});
     }
   };
 })(WG);

@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 1.6.0
+# War Is Good Business · Modern Warfare 1.6.1
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -24,13 +24,27 @@ Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration ena
 
 ## Optional play stats
 
-On the hosted game, **Share play stats** is off by default. Turn it on at the title screen to help improve the first delivery, campaign difficulty and performance. Sharing starts with your next campaign. Turn it off there to stop reporting and remove the local browser ID. Offline copies, automated tests and browsers signaling Global Privacy Control or Do Not Track do not send play stats.
+On the [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/), **Share play stats** is on by default in version 1.6.1. This helps measure how far campaigns get and which upgrades players choose. The game counts a visible page load when it opens. Uncheck the box on the title screen to stop further reports, including page loads on later visits. The game remembers your choice in local storage when available and honors earlier opt-outs. Offline copies, previews, automated runs, and browsers signaling Global Privacy Control or Do Not Track send no stats. To opt out before the first load, use the [no-analytics link](https://jimmyjxu-stack.github.io/war-is-good-business/?noanalytics).
 
-When enabled, the game sends PostHog Cloud a random browser ID that rotates after 30 days, a new random ID for each campaign, the release version, touch or desktop input, game day and reached milestones. These include the first dispatch and delivery, day and shop transitions, first upgrade, first recall and shutdown, automatic graphics reductions and how a run ended. Each event has a timestamp. The 30-day browser ID rotation is independent of PostHog’s event retention. Session replay, automatic page and click tracking and person profiles are disabled. The game never includes names, scores or page URLs in these events. Network providers can still process routine connection metadata.
+**Count return visits** is off by default, including for players who shared stats in older versions. Normally a fresh random ID groups events within a single campaign. Each page view has a separate random ID. Turning on return counting lets future campaigns share a random browser ID for 30 days. Turning off either box clears that browser ID and stops further reporting for any linked campaign. This does not delete events already sent. If local storage is unavailable, preferences can reset on reload.
 
-The public game can submit milestones without access to the private report. Participating browser counts are estimates. A shared browser can represent several people and a single person can use multiple browsers. An unfinished campaign with no milestone for 30 minutes is an estimated stop and may resume.
+Play stats go to PostHog Cloud in the US. Reports include event times and the game version. Campaign events also include input type (touch or desktop), game day and whether return counting is active. They exclude names, scores, page URLs and referrers. Requests omit cookies, disable GeoIP enrichment, set the IP property to null, and disable person profiles. The service still receives routine connection metadata, including an IP address, when handling requests. The game has no session recording or automatic click capture.
 
-The public build uses the PostHog Capture API. Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` to disable reporting. Access to dashboards and reports requires a separate signed-in connection.
+### Reading the reports
+
+| Event | What it counts |
+| --- | --- |
+| `wgb_pageview` | One visible page load with stats enabled. Returning to the title or restarting in that tab adds no view. |
+| `wgb_start` | A campaign started. Count distinct `run_id` values for plays. |
+| `wgb_dispatch`, `wgb_delivery`, `wgb_upgrade` | First truck sent, first delivery and first upgrade in a campaign. |
+| `wgb_purchase` | Each completed in-game upgrade, defense installation, ammunition refill or executed operation. Group by `category` and `item`. The first upgrade also triggers the milestone above. |
+| `wgb_dawn`, `wgb_day` | A day survived and a new day started after the shop. Day 1 starts with `wgb_start`. |
+| `wgb_recall`, `wgb_shutdown`, `wgb_reduced` | First recall, hardware shutdown and automatic graphics reduction in a campaign. |
+| `wgb_hq`, `wgb_broke`, `wgb_retire` | An HQ fell, the player ran out of credit or the player ended the campaign from Pause. End events include `end_reason` and `days_survived`. A closed tab may have no end event. |
+
+For return counts, filter campaign starts to `linked = true` and count distinct browser IDs. One person can play on several devices and several people can share a browser. A count of all distinct IDs mixes page views, campaigns and opted-in browsers. Filter by `build` to compare releases. Exclude test build `0.0.0`.
+
+Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For testing on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL.
 
 ## Run your first convoy
 
