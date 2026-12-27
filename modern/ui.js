@@ -149,8 +149,30 @@
     if(tile){hover=tile;this.showHint();setTimeout(()=>{if(hover===tile)hideHint()},3300)}
    });
    document.addEventListener('click',e=>{if(e.target.closest('button')&&e.detail)document.activeElement.blur()});
+   const dismissInventory=e=>{
+    // Tapping plain text inside Inventory can focus the screen itself.
+    if(e.type==='focusin'&&e.target===e.currentTarget)return;
+    const panel=el('screen').querySelector('.intel[open]');
+    if(panel&&!panel.contains(e.target))panel.open=false;
+   };
+   el('screen').addEventListener('focusin',dismissInventory);
+   el('screen').addEventListener('pointerdown',dismissInventory);
    el('screen').addEventListener('click',e=>{const a=e.target.closest('button');if(a?.dataset.a==='fullscreen')e.preventDefault()});
    window.addEventListener('blur',hideHint);
+  },
+  inventoryKey(key){
+   const screen=el('screen'),panel=screen.querySelector('.intel[open]');
+   if(!panel)return false;
+   // Reveal the requested action before spending or starting another day.
+   const targets={a:'.refillAll',q:'[data-base][data-side="0"]',w:'[data-base][data-side="1"]',
+    n:'[data-order="nuke"]',e:'[data-order="emp"]'};
+   let target;
+   if(/^[123]$/.test(key))target=screen.querySelectorAll('.offer')[+key-1];
+   else if(Object.hasOwn(targets,key))target=screen.querySelector(targets[key]);
+   else if(key!=='escape'&&key!=='enter')return false;
+   panel.open=false;
+   (target&&!target.disabled?target:panel.querySelector('summary')).focus();
+   return true;
   },
   showHint(){
    if(!hover||!hover.isConnected||!el('screen').hidden)return hideHint();

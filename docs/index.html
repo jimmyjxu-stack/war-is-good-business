@@ -14,7 +14,7 @@
 :root{--black:#0d1216;--ink:#171e24;--line:#ffffff23;--fg:#f7f5ee;--quiet:#adb7bb;--gold:#ffab37;--orange:#ff8724;--red:#ff6457;--blue:#55acff;--head:clamp(74px,9.6vh,100px);--dock:clamp(184px,23vh,244px);--pad:clamp(14px,1.9vw,40px);--mono:500 12px/1.2 Plex,monospace;--label:700 14px/1.15 Barlow,sans-serif;color-scheme:dark}
 body{margin:0;background:#0a0f13;color:var(--fg);font:600 18px/1.2 Barlow,sans-serif;user-select:none;overflow:hidden;height:100dvh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;outline:none;border:0;background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation;transition:background .17s,color .17s,border-color .17s,filter .17s}
-button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+button:focus-visible,.intel :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 button:active,.hit{transform:scale(.977)}
 button:disabled{cursor:default}
 svg{width:21px;height:21px;display:block;flex:none}i{display:inline-block;font-style:normal}b,strong{font-weight:700}
@@ -12236,7 +12236,7 @@ ut.chart=t;ut.bindChart=a})(WG);
 // Only the published game can submit stats. Explicit live checks are tagged separately.
 ((game) => {
   'use strict';
-  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.2"};
+  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.3"};
   const isTest = location.hash === '#stats-test';
   const enabledHere = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&
@@ -12630,8 +12630,30 @@ ut.chart=t;ut.bindChart=a})(WG);
     if(tile){hover=tile;this.showHint();setTimeout(()=>{if(hover===tile)hideHint()},3300)}
    });
    document.addEventListener('click',e=>{if(e.target.closest('button')&&e.detail)document.activeElement.blur()});
+   const dismissInventory=e=>{
+    // Tapping plain text inside Inventory can focus the screen itself.
+    if(e.type==='focusin'&&e.target===e.currentTarget)return;
+    const panel=el('screen').querySelector('.intel[open]');
+    if(panel&&!panel.contains(e.target))panel.open=false;
+   };
+   el('screen').addEventListener('focusin',dismissInventory);
+   el('screen').addEventListener('pointerdown',dismissInventory);
    el('screen').addEventListener('click',e=>{const a=e.target.closest('button');if(a?.dataset.a==='fullscreen')e.preventDefault()});
    window.addEventListener('blur',hideHint);
+  },
+  inventoryKey(key){
+   const screen=el('screen'),panel=screen.querySelector('.intel[open]');
+   if(!panel)return false;
+   // Reveal the requested action before spending or starting another day.
+   const targets={a:'.refillAll',q:'[data-base][data-side="0"]',w:'[data-base][data-side="1"]',
+    n:'[data-order="nuke"]',e:'[data-order="emp"]'};
+   let target;
+   if(/^[123]$/.test(key))target=screen.querySelectorAll('.offer')[+key-1];
+   else if(Object.hasOwn(targets,key))target=screen.querySelector(targets[key]);
+   else if(key!=='escape'&&key!=='enter')return false;
+   panel.open=false;
+   (target&&!target.disabled?target:panel.querySelector('summary')).focus();
+   return true;
   },
   showHint(){
    if(!hover||!hover.isConnected||!el('screen').hidden)return hideHint();
@@ -13333,6 +13355,10 @@ ut.chart=t;ut.bindChart=a})(WG);
       if (h === "m") return N.mute();
       if (h === "g") return N.gfx();
       if (h === "enter" && document.activeElement?.tagName==="SUMMARY") return;
+      if (S.sim?.phase === "dawn" && V.inventoryKey(h)) {
+        g.preventDefault();
+        return;
+      }
       if (h === "enter" && k) {
         if ((g.preventDefault(), (S.mode === "over" || S.sim.phase === "dawn") && !V.settled())) return;
         document.activeElement.click();

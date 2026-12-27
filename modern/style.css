@@ -2,7 +2,7 @@
 :root{--black:#0d1216;--ink:#171e24;--line:#ffffff23;--fg:#f7f5ee;--quiet:#adb7bb;--gold:#ffab37;--orange:#ff8724;--red:#ff6457;--blue:#55acff;--head:clamp(74px,9.6vh,100px);--dock:clamp(184px,23vh,244px);--pad:clamp(14px,1.9vw,40px);--mono:500 12px/1.2 Plex,monospace;--label:700 14px/1.15 Barlow,sans-serif;color-scheme:dark}
 body{margin:0;background:#0a0f13;color:var(--fg);font:600 18px/1.2 Barlow,sans-serif;user-select:none;overflow:hidden;height:100dvh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;outline:none;border:0;background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation;transition:background .17s,color .17s,border-color .17s,filter .17s}
-button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+button:focus-visible,.intel :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 button:active,.hit{transform:scale(.977)}
 button:disabled{cursor:default}
 svg{width:21px;height:21px;display:block;flex:none}i{display:inline-block;font-style:normal}b,strong{font-weight:700}

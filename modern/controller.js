@@ -426,6 +426,10 @@
       if (h === "m") return N.mute();
       if (h === "g") return N.gfx();
       if (h === "enter" && document.activeElement?.tagName==="SUMMARY") return;
+      if (S.sim?.phase === "dawn" && V.inventoryKey(h)) {
+        g.preventDefault();
+        return;
+      }
       if (h === "enter" && k) {
         if ((g.preventDefault(), (S.mode === "over" || S.sim.phase === "dawn") && !V.settled())) return;
         document.activeElement.click();
