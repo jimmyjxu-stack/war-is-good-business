@@ -3791,7 +3791,7 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
       if (
         ((this.purse -= w),
         (this.costMul[a] *= 1.05),
-        Object.assign(n, { state: "out", side: t, good: a, t: 0, pt: 0, price: R, cost: w, load: this.item(a), hp:45+30*this.upg.plating, held:false, trip:null }),
+        Object.assign(n, { state: "out", side: t, good: a, t: 0, pt: 0, price: R, cost: w, load: this.item(a), rackLevel: this.upg.crate, hp:45+30*this.upg.plating, held:false, trip:null }),
         (this.k[t].demand[a] *= W.SATURATE),
         this.want && this.want.side === t && this.want.good === a
           ? ((n.wanted = !0), (this.want = null), (this.wantT = this.lull()))
@@ -4074,7 +4074,7 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
       const a = this.k[t.side],
         e = t.load || this.item(t.good),
         n = 1 + W.HOME * Math.max(0, -this.terr(t.side) - 0.15),
-        w = Math.round(e.n * Math.pow(1.15, this.upg.crate) * n);
+        w = Math.round(e.n * Math.pow(1.15, t.rackLevel ?? this.upg.crate) * n);
       this.purse += t.price;
       const R = t.price - t.cost;
       if (
@@ -12236,7 +12236,7 @@ ut.chart=t;ut.bindChart=a})(WG);
 // Only the published game can submit stats. Explicit live checks are tagged separately.
 ((game) => {
   'use strict';
-  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.3"};
+  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.4"};
   const isTest = location.hash === '#stats-test';
   const enabledHere = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&

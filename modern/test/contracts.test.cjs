@@ -269,6 +269,50 @@ test('lobbyists, cargo racks and credit line raise the bid and the delivery pays
   assert.deepEqual([s.profit,s.today.profit,s.k[1].queue-queue],[58,58,9]);
 });
 
+test('Cargo Racks apply to the next load, even when the same truck returns', () => {
+  const s = field();
+  const trucks = [0,1].map(side => {
+    const truck = s.idle();
+    assert.ok(s.send(side,0));
+    return {truck, price:truck.price, cost:truck.cost, load:truck.load};
+  });
+  close(s,'crate');
+  s.tomorrow = null;
+  assert.ok(s.buy('crate'));
+  s.nextDay();
+  s.lead = 0;
+  for (const {truck,price,cost,load} of trucks) {
+    const team = s.k[truck.side], queue = team.queue, cash = s.purse;
+    s.deliver(truck);
+    const sale = s.drain().find(e=>e.type==='sale');
+    assert.deepEqual([sale.load,sale.price,sale.gain,s.purse-cash],[load,price,price-cost,price]);
+    assert.equal(team.queue-queue,load.n);
+    truck.state = 'idle';
+  }
+  const queue = s.k[0].queue;
+  assert.equal(s.idle(),trucks[0].truck);
+  assert.ok(s.send(0,0));
+  s.deliver(trucks[0].truck);
+  assert.equal(s.k[0].queue-queue,9);
+});
+
+test('cargo retains earlier racks but uses the frontline bonus at arrival, rounded once', () => {
+  const s = field();
+  s.upg.crate = 1;
+  const truck = s.idle();
+  assert.ok(s.send(1,0));
+  close(s,'crate');
+  s.tomorrow = null;
+  assert.ok(s.buy('crate'));
+  s.nextDay();
+  s.lead = .45;
+  const queue = s.k[1].queue;
+  s.deliver(truck);
+  const sale = s.drain().find(e=>e.type==='sale');
+  assert.ok(sale.boost>1);
+  assert.equal(s.k[1].queue-queue,Math.round(truck.load.n*1.15*sale.boost));
+});
+
 test('perk hands respect unlocks and limits and respond to truck loss or a damaged base', () => {
   const s = field();
   for (const [id,day] of [['service',2],['plating',3],['engineers',5]]) {

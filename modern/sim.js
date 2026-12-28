@@ -1086,7 +1086,7 @@
       if (
         ((this.purse -= w),
         (this.costMul[a] *= 1.05),
-        Object.assign(n, { state: "out", side: t, good: a, t: 0, pt: 0, price: R, cost: w, load: this.item(a), hp:45+30*this.upg.plating, held:false, trip:null }),
+        Object.assign(n, { state: "out", side: t, good: a, t: 0, pt: 0, price: R, cost: w, load: this.item(a), rackLevel: this.upg.crate, hp:45+30*this.upg.plating, held:false, trip:null }),
         (this.k[t].demand[a] *= W.SATURATE),
         this.want && this.want.side === t && this.want.good === a
           ? ((n.wanted = !0), (this.want = null), (this.wantT = this.lull()))
@@ -1369,7 +1369,7 @@
       const a = this.k[t.side],
         e = t.load || this.item(t.good),
         n = 1 + W.HOME * Math.max(0, -this.terr(t.side) - 0.15),
-        w = Math.round(e.n * Math.pow(1.15, this.upg.crate) * n);
+        w = Math.round(e.n * Math.pow(1.15, t.rackLevel ?? this.upg.crate) * n);
       this.purse += t.price;
       const R = t.price - t.cost;
       if (

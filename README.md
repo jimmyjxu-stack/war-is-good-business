@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 1.6.3
+# War Is Good Business · Modern Warfare 1.6.4
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,10 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 1.6.4
+
+Cargo Racks now increase capacity on your next dispatch. Trucks already on the road keep the load and price you agreed to, even if you buy racks between waves. A struggling army still gets its reinforcement bonus when the truck arrives.
 
 ## Changes in 1.6.3
 
