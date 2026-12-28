@@ -12,72 +12,29 @@
     typeof globalThis.crypto?.randomUUID === 'function';
 
   const storage = Octant.store('wgb.posthog.');
-  const lifetime = 30 * 86400000;
   const signals = new Map([
     ['dispatch','dispatch'], ['sale','delivery'], ['day','day'], ['dawn','dawn'],
     ['buy','upgrade'], ['retreat','recall'], ['brick','shutdown'],
     ['fall','hq'], ['broke','broke'], ['reduced','reduced']
   ]);
   const endings = new Map([['hq','hq_fell'], ['broke','credit_exhausted'], ['retire','retired']]);
-  const pending = new Map();
-  // Honor explicit opt-outs from older releases. The old sharing switch alone
-  // never grants permission to link campaigns across visits in this release.
+  const pending = new Set();
+  // No new analytics preferences or visitor IDs. Keep earlier denials in force.
   let allowed = enabledHere && storage.get('enabled', true) === true;
-  let remember = allowed && storage.get('remember', false) === true;
   let campaign = null, viewed = false;
-  if (enabledHere && !remember) storage.remove('visitor');
-
-  function stop(linkedOnly = false) {
-    if (!linkedOnly || campaign?.linked) campaign = null;
-    // A final milestone can still be awaiting a retry after the title returns.
-    for (const [request, linked] of pending) {
-      if (!linkedOnly || linked) {
-        request.abort();
-        pending.delete(request);
-      }
-    }
-  }
-  function setRemember(on) {
-    if (!enabledHere) return;
-    remember = allowed && on === true;
-    storage.set('remember', remember);
-    if (!remember) {
-      storage.remove('visitor');
-      stop(true);
-    }
-  }
-  function setAllowed(on) {
-    if (!enabledHere) return;
-    allowed = on === true;
-    storage.set('enabled', allowed);
-    if (!allowed) {
-      stop();
-      setRemember(false);
-    } else pageview();
-  }
-  if (enabledHere) addEventListener('storage', event => {
-    if (event.key !== null && !['wgb.posthog.enabled','wgb.posthog.remember','wgb.posthog.visitor'].includes(event.key)) return;
-    // Clearing storage must not restart reporting mid-game.
-    if (event.key === null || event.key === 'wgb.posthog.enabled') allowed = storage.get('enabled', false) === true;
-    remember = allowed && storage.get('remember', false) === true;
-    if (!allowed) stop();
-    else if (!remember || (campaign?.linked && storage.get('visitor', null)?.id !== campaign.id)) stop(true);
-    const share = document.getElementById('shareStats'), returning = document.getElementById('returnStats');
-    if (share) share.checked = allowed;
-    if (returning) {
-      returning.disabled = !allowed;
-      returning.checked = remember;
-    }
-  });
-
-  // Only the separate, affirmative return-visit preference enables this ID.
-  function browserID() {
-    const now = Date.now();
-    const saved = storage.get('visitor', null);
-    if (saved && saved.until > now && saved.until <= now + lifetime &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(saved.id)) return saved.id;
-    const id = crypto.randomUUID();
-    return storage.set('visitor', {id, until:now + lifetime}) ? id : null;
+  if (enabledHere) {
+    storage.remove('visitor');
+    storage.remove('remember');
+    addEventListener('storage', event => {
+      // An older open tab can still withdraw permission. Never resume an
+      // interrupted run or attach later milestones to a different campaign.
+      if (event.key !== null && event.key !== 'wgb.posthog.enabled') return;
+      if (event.key !== null && storage.get('enabled', false) === true) return;
+      allowed = false;
+      campaign = null;
+      for (const request of pending) request.abort();
+      pending.clear();
+    });
   }
 
   // A narrow Capture v1 client. Never forward a raw game event, URL or referrer.
@@ -90,7 +47,7 @@
       properties:{build,is_test:isTest,...properties,$geoip_disable:true,$ip:null}
     }]});
     const request = new AbortController();
-    pending.set(request, properties.linked === true);
+    pending.add(request);
     const timeout = setTimeout(() => request.abort(), 8000);
     try {
       // Keep both identifiers unchanged on a retry. Never cache plays for later upload.
@@ -122,7 +79,7 @@
     }
   }
 
-  // One visible page load, independent of campaigns, restarts and return IDs.
+  // One visible page load, independent of campaigns and restarts.
   function pageview() {
     if (!allowed || viewed || document.hidden || document.prerendering) return;
     try {
@@ -152,8 +109,8 @@
       if (campaign.sent.has(key)) return;
       campaign.sent.add(key);
     }
-    const {id,run_id,device,linked} = campaign;
-    const properties = {run_id,day,device,linked,
+    const {run_id,device} = campaign;
+    const properties = {run_id,day,device,linked:false,
       active_seconds:kind === 'start' ? 0 : Math.round(elapsed(performance.now())) / 1000,
       game_seconds:Math.round(((day - 1) * game.TUNE.DAY + campaign.clock) * 1000) / 1000,
       ...extra};
@@ -163,19 +120,17 @@
       properties.days_survived = day - 1;
       campaign = null;
     }
-    void send(kind, id, properties).catch(() => {});
+    void send(kind, run_id, properties).catch(() => {});
   }
   const sideName = side => side === 0 ? 'east' : side === 1 ? 'west' : undefined;
   game.stats = {
     available: enabledHere,
     get allowed() { return allowed; },
-    get remember() { return remember; },
-    setAllowed, setRemember,
     start() {
       if (!allowed) return;
       try {
-        const run_id = crypto.randomUUID(), visitor = remember && !isTest ? browserID() : null;
-        campaign = {sent:new Set(), run_id, id:visitor || run_id, linked:!!visitor,
+        const run_id = crypto.randomUUID();
+        campaign = {sent:new Set(), run_id,
           day:1, clock:0, next:15, activeMs:0, since:performance.now(),
           device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
         write('start', 1);

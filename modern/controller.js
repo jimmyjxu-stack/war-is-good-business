@@ -407,7 +407,6 @@
     const cameraKeys = new Set(["w","a","s","d","q","e","arrowup","arrowdown","arrowleft","arrowright"]);
     addEventListener("keydown", (g) => {
       if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
-      if ((g.target.id === 'shareStats' || g.target.id === 'returnStats') && g.key === ' ') return;
       if(_t("manual").open){
         if(!g.repeat && (g.key==='/' || g.key==='?')) _t("manual").close();
         return;

@@ -7,13 +7,13 @@ const token = 'phc_mockAnalyticsGameOnlyFakeKey';
 
 function client({href=gameURL,navigator={},touch=false,storage=new Map(),configured=true,
   offline=false,region='us',status=200,result='ok',hidden=false,writable=true}={}) {
-  const events=[], listeners={}, controls={shareStats:{},returnStats:{}};
+  const events=[], listeners={};
   let now=1700000000000;
   const mock={
     location:new URL(href), navigator, crypto, performance:{now:()=>now}, Date:class extends Date{static now(){return now}},
     WG:{TUNE:{DAY:45},UPGRADES:[{id:'axle'},{id:'orders'}],DEFENSES:[{id:'dome'}]},
     matchMedia:()=>({matches:touch}), AbortController, URLSearchParams, setTimeout, clearTimeout,
-    document:{hidden,getElementById:id=>controls[id]},addEventListener:(name,fn)=>listeners[name]=fn,
+    document:{hidden},addEventListener:(name,fn)=>listeners[name]=fn,
     Octant:{store:()=>({
       get:(k,otherwise)=>storage.get(k)??otherwise,
       set:(k,v)=>writable && storage.set(k,v), remove:k=>storage.delete(k)
@@ -27,7 +27,7 @@ function client({href=gameURL,navigator={},touch=false,storage=new Map(),configu
   };
   const conf=configured?{region,token,build:'0.0.0'}:null;
   vm.runInNewContext(script.replace('/*PLAY_STATS*/null',JSON.stringify(conf)),mock);
-  return {stats:mock.WG.stats,storage,events,controls,advance:ms=>now+=ms,
+  return {stats:mock.WG.stats,storage,events,advance:ms=>now+=ms,
     visible(){mock.document.hidden=false;listeners.visibilitychange()},
     elsewhere(k,v){storage.set(k,v);listeners.storage({key:'wgb.posthog.'+k})}};
 }
@@ -35,7 +35,7 @@ const names = events => events.map(e=>e.event.slice(4));
 
 test('Default visible load and campaigns have separate IDs and write no tracking ID or preference',()=>{
   const {stats,events,storage,visible}=client({hidden:true,href:gameURL+'index.html?utm_source=untrusted',touch:true});
-  assert(stats.allowed && !stats.remember);
+  assert(stats.allowed);
   assert.equal(events.length,0);
   visible();visible();
   stats.start();stats.event('dispatch',1);stats.retire();stats.start();
@@ -73,26 +73,20 @@ test('Privacy signals, unsupported hosts, automation and offline copies override
     {navigator:{msDoNotTrack:'1'}},{navigator:{doNotTrack:'yes'}}]){
     const {stats,events,storage}=client({...variant,storage:new Map([['enabled',true],['remember',true]])});
     assert(!stats.available);
-    stats.setAllowed(true);stats.setRemember(true);stats.start();stats.event('sale',1);
+    stats.start();stats.event('sale',1);
     assert.equal(events.length,0);assert(!storage.has('visitor'));
   }
 });
 
-test('An explicit opt-out survives reload and an old opt-in never silently links runs',()=>{
-  const storage=new Map([['enabled',false]]);
-  const {stats,events}=client({storage});
-  stats.setRemember(true);stats.start();
-  assert(!stats.allowed && !stats.remember);
-  assert.equal(events.length,0);
-  stats.setAllowed(true);stats.start();stats.setAllowed(false);stats.event('sale',1);
-  stats.setAllowed(true);stats.setAllowed(false);
-  assert.deepEqual(names(events),['pageview','start']);
-  assert.equal(client({storage}).events.length,0);
-  const old=new Map([['enabled',true],['visitor',{id:crypto.randomUUID(),until:1700000010000}]]);
-  const migrated=client({storage:old});
-  migrated.stats.start();migrated.stats.start();
-  assert(!migrated.stats.remember && !old.has('visitor'));
-  assert.notEqual(migrated.events[1].distinct_id,migrated.events[2].distinct_id);
+test('An earlier denial survives reload and sends no reports',()=>{
+  const storage=new Map([['enabled',false],['remember',true],['visitor',{id:crypto.randomUUID()}]]);
+  for (let i=0;i<2;i++){
+    const {stats,events}=client({storage});
+    stats.start();stats.event('sale',1);stats.retire();
+    assert(!stats.allowed);assert.deepEqual(events,[]);
+    assert.equal(storage.get('enabled'),false);
+    assert(!storage.has('visitor')&&!storage.has('remember'));
+  }
 });
 
 test('Milestones are deduplicated per run or day. Only confirmed, allowlisted receipts repeat',()=>{
@@ -125,36 +119,30 @@ test('Milestones are deduplicated per run or day. Only confirmed, allowlisted re
   assert.equal(events.at(-1).properties.end_reason,'retired');
 });
 
-test('Return IDs require a separate opt-in, rotate, and clear when either preference is revoked',()=>{
-  const {stats,events,advance,storage,elsewhere,controls}=client();
-  stats.setRemember(true);stats.start();stats.event('fall',1);stats.start();stats.retire();
-  assert.equal(events[1].distinct_id,events[3].distinct_id);
-  assert.equal(events[1].properties.linked,true);
-  assert.notEqual(events[1].properties.run_id,events[3].properties.run_id);
-  const next=client({storage});next.stats.start();
-  assert.equal(next.events[1].distinct_id,events[1].distinct_id);
-  assert.notEqual(next.events[0].distinct_id,next.events[1].distinct_id);
-  advance(30*86400000);stats.start();
-  assert.notEqual(events[5].distinct_id,events[1].distinct_id);
-  stats.setRemember(false);stats.event('sale',1);
-  assert(!storage.has('visitor'));assert.equal(events.length,6);
-  stats.start();assert.equal(events[6].properties.linked,false);
-  stats.setRemember(true);stats.start();stats.setAllowed(false);
-  assert(!storage.has('visitor'));assert(!stats.remember);
-  stats.setAllowed(true);stats.start();assert.equal(events.at(-1).properties.linked,false);
-  elsewhere('enabled',false);stats.event('sale',1);stats.start();
-  assert.equal(events.length,9);assert(!controls.shareStats.checked);assert(controls.returnStats.disabled);
-  const blocked=client({writable:false});
-  blocked.stats.setRemember(true);blocked.stats.start();
-  assert.equal(blocked.events[1].properties.linked,false);
+test('No returning visitor identity survives migration, restart or reload',()=>{
+  const old=crypto.randomUUID(), storage=new Map([['enabled',true],['remember',true],['visitor',{id:old,until:1700000010000}]]);
+  const ids=new Set();
+  for(let i=0;i<2;i++){
+    const {stats,events}=client({storage});
+    for(let n=0;n<3;n++){stats.start();stats.event('dispatch',1);stats.retire()}
+    assert(!storage.has('visitor')&&!storage.has('remember'));
+    assert.equal(events.length,10);
+    for(const e of events.slice(1)){
+      assert.equal(e.properties.linked,false);
+      assert.equal(e.properties.run_id,e.distinct_id);
+      assert.notEqual(e.distinct_id,old);
+      if(e.event==='wgb_start')ids.add(e.distinct_id);
+    }
+  }
+  assert.equal(ids.size,6);
 });
 
-test('Revoking return tracking in another tab stops a linked run without losing basic stats',()=>{
-  const {stats,events,elsewhere,controls}=client();
-  stats.setRemember(true);stats.start();
-  elsewhere('remember',false);stats.event('sale',1);
-  assert.equal(events.length,2);assert(!controls.returnStats.checked);assert(stats.allowed);
-  stats.start();assert.equal(events.at(-1).properties.linked,false);
+test('An older tab cannot enable linked reporting or resume a stopped campaign',()=>{
+  const {stats,events,elsewhere}=client();
+  stats.start();elsewhere('remember',true);stats.event('sale',1);
+  assert.equal(events.at(-1).properties.linked,false);
+  elsewhere('enabled',false);elsewhere('enabled',true);stats.start();
+  assert.deepEqual(names(events),['pageview','start','delivery']);
 });
 
 test('Retries keep the same deduplication key and stop on opt-out or permanent failure',async()=>{
@@ -163,7 +151,7 @@ test('Retries keep the same deduplication key and stop on opt-out or permanent f
   const blocked=client({status:401});
   const retry=client({result:'retry'});
   const revoked=client({offline:true});
-  revoked.stats.setAllowed(false);
+  revoked.elsewhere('enabled',false);
   await new Promise(resolve=>setTimeout(resolve,850));
   const {events}=offline;
   assert.equal(events.length,2);assert.deepEqual(events[0].wire,events[1].wire);
@@ -174,14 +162,12 @@ test('Retries keep the same deduplication key and stop on opt-out or permanent f
   assert.equal(retry.events.length,2);assert.equal(revoked.events.length,1);
 });
 
-test('Withdrawing return counting cancels even a pending retry for a finished linked run',async()=>{
-  const {stats,events}=client({offline:true});
-  stats.setRemember(true);stats.start();stats.retire();
-  stats.setRemember(false);stats.start();
+test('Legacy denial cancels pending requests even for a completed run',async()=>{
+  const {stats,events,elsewhere}=client({offline:true});
+  stats.start();stats.retire();elsewhere('enabled',false);
   await new Promise(resolve=>setTimeout(resolve,850));
-  assert.equal(events.filter(e=>e.properties.linked).length,2);
-  assert.equal(events.filter(e=>e.properties.linked===false).length,2);
-  assert.equal(events.filter(e=>e.event==='wgb_pageview').length,2);
+  assert.deepEqual(names(events),['pageview','start','retire']);
+  assert(events.every(e=>e.opts.signal.aborted));
 });
 
 test('A real truck returns before the shop. The same campaign tracks Day 2 and only a deliberate exit retires it',()=>{
@@ -258,9 +244,9 @@ test('Live verification is explicitly marked and never links test traffic to ret
   }
 });
 
-test('Opting out also stops all lifecycle and progress events',()=>{
-  const {stats,events}=client();
-  stats.start();stats.setAllowed(false);stats.progress(1,15);
+test('A legacy opt-out also stops all lifecycle and progress events',()=>{
+  const {stats,events,elsewhere}=client();
+  stats.start();elsewhere('enabled',false);stats.progress(1,15);
   stats.pause();stats.hidden();stats.resume();stats.pagehide(false);stats.retire();
   assert.deepEqual(names(events),['pageview','start']);
 });
@@ -274,4 +260,12 @@ test('Operations executed before the day event use the new day clock and exclude
   stats.event('day',2);stats.event('home',2);
   assert.deepEqual(events.slice(-2).map(e=>[e.event,e.properties.game_seconds,e.properties.active_seconds]),
     [['wgb_purchase',45,45],['wgb_day',45,45]]);
+});
+
+test('No sharing controls or tracking preference setters are exposed',()=>{
+  const {stats}=client();
+  assert.equal(stats.setRemember,undefined);assert.equal(stats.setAllowed,undefined);
+  const ui=fs.readFileSync(path.resolve(__dirname,'../ui.js'),'utf8');
+  assert.doesNotMatch(ui,/shareStats|returnStats|Count return visits|Share play stats/i);
+  assert.match(ui,/PostHog/);
 });

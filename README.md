@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 1.6.4
+# War Is Good Business · Modern Warfare 1.6.5
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,10 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 1.6.5
+
+The start screen now explains automatic campaign stats in one line. Each new run gets a fresh ID. The field manual has the details.
 
 ## Changes in 1.6.4
 
@@ -34,13 +38,11 @@ Open [docs/index.html](docs/index.html) on GitHub and select **Download raw file
 
 Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration enabled. The HTML contains the graphics, sounds and fonts. No server or network access is needed. The title screen starts audio on the first interaction. A browser with persistent local storage saves the best profit, tips and preferences. Leaving a running battle pauses it. Closing the page ends the current run.
 
-## Optional play stats
+## Campaign stats
 
-On the [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/), **Share play stats** has been on by default since version 1.6.1. This helps measure how far campaigns get and which upgrades players choose. The game counts a visible page load when it opens. Uncheck the box on the title screen to stop further reports, including page loads on later visits. The game remembers your choice in local storage when available and honors earlier opt-outs. Offline copies, previews, ordinary automated runs, and browsers signaling Global Privacy Control or Do Not Track send no stats. To opt out before the first load, use the [no-analytics link](https://jimmyjxu-stack.github.io/war-is-good-business/?noanalytics).
+The [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/) automatically sends play stats to PostHog Cloud in the US. Starting with 1.6.5, the game has no analytics switches and no return-visit tracking. Each campaign and visible page load uses a separate random ID. The new build clears the old return-visit ID when analytics initializes. It honors earlier denials and browser Do Not Track and Global Privacy Control signals. Offline copies, previews and ordinary automated tests send no stats.
 
-**Count return visits** is off by default, including for players who shared stats in older versions. Normally a fresh random ID groups events within a single campaign. Each page view has a separate random ID. Turning on return counting lets future campaigns share a random browser ID for 30 days. Turning off either box clears that browser ID and stops further reporting for any linked campaign. This does not delete events already sent. If local storage is unavailable, preferences can reset on reload.
-
-Play stats go to PostHog Cloud in the US. Reports include event times and the game version. Campaign events also include input type (touch or desktop), game day and whether return counting is active. They exclude names, scores, page URLs and referrers. Requests omit cookies, disable GeoIP enrichment, set the IP property to null, and disable person profiles. The service still receives routine connection metadata, including an IP address, when handling requests. The game has no session recording or automatic click capture.
+Reports include event times, game version, input type and game day. They exclude names, scores, page URLs and referrers. Requests omit cookies, disable GeoIP enrichment, set the IP property to null and disable person profiles. The service receives connection metadata, including an IP address, when handling requests. The game has no session recording or automatic click capture.
 
 ### Reading the reports
 
@@ -59,7 +61,7 @@ Play stats go to PostHog Cloud in the US. Reports include event times and the ga
 
 Starting with 1.6.2, `active_seconds` is cumulative real time in a visible, unpaused battle, including time when the player is watching. `game_seconds` is cumulative simulation time and may advance more slowly on a busy device. Use the maximum per `run_id`, never the sum of event values. For campaigns without an ending, the last recorded duration is a lower bound. Browsers can close without sending a final event. Earlier builds can report false retirements on truck returns and miss later events. Exclude those builds when measuring time to quit or Day 2 progression.
 
-For return counts, filter campaign starts to `linked = true` and count distinct browser IDs. One person can play on several devices and several people can share a browser. A count of all distinct IDs mixes page views, campaigns and opted-in browsers. Filter by `build` to compare releases. Exclude test build `0.0.0` and any event with `is_test = true`.
+From 1.6.5 on, count distinct campaigns. Unique browsers and repeat starts cannot be determined from these IDs. Keep older linked campaigns separate when comparing releases. Exclude test build `0.0.0` and any event with `is_test = true`.
 
 Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For silent checks on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL. To verify ingestion intentionally, load the game in a fresh tab with the exact fragment `#stats-test`. This allows automated verification on the published host and tags every event with `is_test = true`. It never links test campaigns to returning players. Opt-outs and browser privacy signals still apply.
 

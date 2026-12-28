@@ -25,13 +25,7 @@ h1 span,h1 b{display:block;white-space:nowrap;position:relative;filter:drop-shad
 h1 b{font-size:1.35em;font-weight:400;background-image:linear-gradient(#ffb544,#ff8823);line-height:1.13;margin-top:-.025em}
 .titleGroup p{font-size:clamp(18px,1.55vw,32px);line-height:1.36;color:#ebeeed;font-weight:600;margin:clamp(18px,3vh,40px) 0 clamp(22px,4.7vh,58px);text-shadow:0 1px 6px #060a0d}
 .actions,.utility,.eyebrow,.nums,.badge,.inventory,.offer>div,.signal,.answers{display:flex;align-items:center}
-.playStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(100%,375px);margin-top:clamp(10px,2vh,24px);text-shadow:0 1px 5px #060a0d,0 1px 8px #060a0d;font-size:17px}
-.playStats label{display:flex;align-items:flex-start;gap:9px;min-height:44px;padding:4px 0;cursor:pointer;touch-action:manipulation}
-.playStats input{width:18px;height:18px;flex:none;margin:1px 0 0;accent-color:var(--gold);cursor:inherit}
-.playStats input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.playStats small{display:block;color:#e2e6e6;font:600 15px/1.25 Barlow,sans-serif;letter-spacing:0;text-transform:none}
-.playStats label:has(input:disabled){cursor:default;opacity:.65}
-@media(max-height:530px),(max-width:520px){.playStats{font-size:15px;gap:8px}.playStats label{gap:7px}.playStats small{font-size:14px}.playStats input{margin-top:0}}
+.statsNote{display:block;letter-spacing:normal;text-transform:none;max-width:100%;margin-top:clamp(10px,2vh,20px);color:#dee3e6;font:600 clamp(14px,1.05vw,18px)/1.32 Barlow,sans-serif;text-shadow:0 1px 5px #060a0d,0 1px 8px #060a0d;text-wrap:balance}
 .actions{gap:12px;flex-wrap:wrap}.primary,.secondary{height:clamp(48px,6.7vh,74px);padding:0 clamp(18px,1.9vw,36px);font-size:clamp(16px,1.23vw,24px);gap:1.36em;font-weight:800;letter-spacing:1px;border-radius:4px}
 .primary{color:#15130f;background:linear-gradient(105deg,#ffb94b,#ff9627);box-shadow:inset 0 1px #ffeacb80,0 6px 24px #0002}
 .primary:hover{filter:brightness(1.11)}.primary kbd{border-color:#24180e5c;box-shadow:0 1px #23140345;color:inherit;background:#fff1}

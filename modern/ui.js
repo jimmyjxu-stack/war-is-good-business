@@ -94,8 +94,8 @@
   Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
   (U.stats.available?'<h3>Play stats</h3>'+
-   '<p>To help tune difficulty, the game shares page loads and play stats with PostHog in the US by default. Stats include the game version, control type, campaign starts, first dispatches and deliveries, purchases, upgrades, active battle time, pauses, days reached and how campaigns end. The game also reports when you hide or leave the page. Each campaign gets a new random ID. There are no session recordings. PostHog receives routine connection details such as your IP address when a request arrives.</p>'+
-   '<p>By default, the game saves no tracking ID on your device. Turn on <b>Count return visits</b> on the title screen to link future campaigns with a random browser ID for 30 days. Turn it off to clear that ID. Turn off <b>Share play stats</b> to stop future reports and clear the ID. These controls do not erase reports already sent.</p>':'')+
+   '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.</p>'+
+   '<p>Each campaign gets a fresh random ID. The game saves no tracking ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;
@@ -355,21 +355,8 @@
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
     '<div class="actions">'+button('start','Start campaign','Enter')+button('help','Field manual','?','secondary')+'</div>'+
-    (U.stats.available?'<div class="playStats" role="group" aria-label="Play stats">'+
-     '<label><input type="checkbox" id="shareStats"><span>Share play stats<small>Views &amp; gameplay</small></span></label>'+
-     '<label><input type="checkbox" id="returnStats"><span>Count return visits<small>30-day browser ID</small></span></label></div>':'')+
+    (U.stats.allowed?'<small class="statsNote">Campaign stats go to PostHog. Each run gets a new ID.</small>':'')+
     (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+'</div>':'')+'</div>');
-    const share=el('shareStats'),returning=el('returnStats');
-    if(share){
-      const sync=()=>{
-        share.checked=U.stats.allowed;
-        returning.disabled=!share.checked;
-        returning.checked=share.checked&&U.stats.remember;
-      };
-      sync();
-      share.onchange=()=>{U.stats.setAllowed(share.checked);sync()};
-      returning.onchange=()=>{U.stats.setRemember(returning.checked);sync()};
-    }
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },
   pause(g){
