@@ -751,6 +751,13 @@
         // The tracks sample belongs to deployment, the main gun to actual fire.
         sample('east-tank',e,.316,{key:'tracks:'+side,gap:3.1,priority:3,
           rate:side?.879:1.023,electronic:2,unit:'tank'});break;
+      case 'aps': case 'era': {
+        if(!running()||!ready('kit:'+e.type,.12))break;
+        const loc=locate(e),{hiss,pulse}=fx(world,loc.pan,loc.volume);
+        if(e.type==='aps'){hiss(0,.17,3100,.24);pulse(.003,.16,560,95,.13);}
+        else{pulse(0,.21,190,58,.24);hiss(.004,.13,1700,.17);}
+        break;
+      }
       case 'ramdown':tankDown(e);break;
       case 'ramhit': {
         const loc=locate(e);

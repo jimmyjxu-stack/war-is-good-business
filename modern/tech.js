@@ -38,11 +38,11 @@
       [8,'Adaptive Exoskeletons','Adaptive exos','adaptive',58,123,19,1,'Adaptive armor','Protect 19 troops with adaptive armor and improved movement.'],
       [9,'Advanced Combat Suits','Combat suits','suits',63,134,20,1,'Advanced armor','Protect 20 troops and increase movement speed.'],
       [10,'Next-Gen Exoskeletons','Next-gen exos','nextgen',68,148,21,1,'Elite protection','Grant 21 troops stronger protection and faster assisted movement.'],
-      [11,'Sentry Rover','Sentry rover','sentry',73,158,21,1,'Guard HQ','A wheeled turret holds the approach to HQ while 21 troops get exosuits. Two mechs per side, then refit.'],
-      [12,'Gun Dog','Gun dog','walker',79,170,21,1,'Escort infantry','A four-legged gunner follows the lead squad and covers it with bursts. Includes 21 sealed suits. Two mechs per side, then refit.'],
-      [13,'Robot Gunner','Robot gunner','gunner',85,183,21,1,'Hold the line','Deploy a humanoid robot with a heavy machine gun and 21 sealed suits. At two mechs, refit one instead.'],
-      [14,'Siege Exosuit','Siege exosuit','titan',91,196,22,1,'Hunt armor','A rotary cannon cuts down troops in bursts. Shoulder rockets punch through tanks. Includes 22 sealed suits. At two mechs, refit one instead.'],
-      [16,'Tracked Escort','Tracked escort','escort',105,226,23,1,'Stop drones','Twin guns protect advancing tanks from three attack drones, then reload for three seconds. Includes 23 sealed suits. At two mechs, refit one instead.']
+      [11,'Sentry Rover','Sentry rover','sentry',73,158,21,1,'Guard HQ','A wheeled turret holds the approach to HQ while 21 troops get exosuits. Two mechs per side, three from day 13, four from day 15.'],
+      [12,'Gun Dog','Gun dog','walker',79,170,21,1,'Escort infantry','A four-legged gunner follows the lead squad and covers it with bursts. Includes 21 sealed suits. Two mechs per side, three from day 13, four from day 15.'],
+      [13,'Robot Gunner','Robot gunner','gunner',85,183,21,1,'Hold the line','Deploy a humanoid robot with a heavy machine gun and 21 sealed suits. At the mech limit, refit one instead.'],
+      [14,'Siege Exosuit','Siege exosuit','titan',91,196,22,1,'Hunt armor','A rotary cannon cuts down troops in bursts. Shoulder rockets punch through tanks. Includes 22 sealed suits. At the mech limit, refit one instead.'],
+      [16,'Tracked Escort','Tracked escort','escort',105,226,23,1,'Stop drones','Twin guns shoot down three attack drones near your tanks, then reload for three seconds. Between drones they rake mechs, tanks and troops. Includes 23 sealed suits. At the mech limit, refit one instead.']
     ],[
       [3,'Mortars','Mortars','mortar',62,122,6,0,'Indirect fire','Fire six fragmentation rounds. Incoming tanks take priority.'],
       [4,'Heavy Mortars','Heavy mortars','heavyM',67,135,6,0,'Wider blasts','Deliver six heavy rounds with increased area damage.'],
@@ -107,7 +107,7 @@
       Object.assign(team,{freeze:0,dependency:0,device:null,brickTier:0,penalty:0,decon:0,
         air:{drone:0,evac:0,heli:0,jet:0,carrier:0,quad:0,ac130:0,swarm:0,medic:0,rover:0},
         airTier:{drone:0,evac:0,heli:0,jet:0,carrier:0,quad:0,ac130:0,swarm:0,medic:0,rover:0},
-        hardware:{},defense:{},batteries:{},atKits:[],atDelay:0,cover:.5,strikeCount:0,nextFocus:0,flight:0,coast:0,rapid:0,fireTier:0,burst:0,
+        hardware:{},defense:{},kits:{},batteries:{},atKits:[],atDelay:0,cover:.5,strikeCount:0,nextFocus:0,flight:0,coast:0,rapid:0,fireTier:0,burst:0,
         droneQueue:0,droneFire:0,droneFlash:99,dronePort:0,
         supply:{blades:[],shields:[],powder:[],droneQueue:[]},
         ciws:{level:0,max:0,ammo:0,capacity:0,reserve:0,fire:9,reload:0,
@@ -121,6 +121,7 @@
       if(!system||this.defenseAmmo(team.i,kind).capacity)return;
       const {capacity}=system;
       team.base[kind]=1;
+      if(system.kit){team.kits[kind]={ammo:capacity,reserve:0,capacity};return}
       if(kind==='ciws'){
         const level=ciwsLevel(this.day),max=ciwsMagazine(level);
         Object.assign(team.ciws,{level,max,capacity,ammo:max,reserve:capacity-max});
@@ -132,6 +133,7 @@
       }
     },
     restockDefense(team,kind,quantity){
+      if(team.kits[kind]){team.kits[kind].ammo+=quantity;return}
       const gun=kind==='ciws',rack=gun?team.ciws:team.defense[kind];
       rack.reserve+=quantity;
       // No free reset of a partial reload, targeting lock or magazine.
@@ -719,7 +721,7 @@
         const damage=(78+Math.max(0,p.tier-4)*16)*(face==='front'?.84:face==='rear'?1.26:1);
         this.emit('athit',{side:p.side,uid:p.uid,x,y,z,hit,face,lethal:hit&&damage>=r.hp});
         this.atRounds.splice(i,1);
-        if(hit)this.batter(defender,damage);
+        if(hit)this.batter(defender,damage,'shaped');
       }
     }
   });
@@ -734,7 +736,7 @@
     12:{hp:245,reach:10,interval:.82,speed:4.7,damage:18,antiTank:14},
     13:{hp:330,reach:13,interval:.78,speed:3.5,damage:23,antiTank:25},
     14:{hp:435,reach:16,interval:1.16,speed:2.85,damage:21},
-    16:{hp:575,reach:20,interval:.18,speed:3.65,magazine:3,reload:3}
+    16:{hp:575,reach:20,interval:.18,speed:3.65,magazine:3,reload:3,ground:15,volley:.62,damage:15,antiTank:26}
   };
   function height(u){
     if(u.key)return u.y;
@@ -807,9 +809,11 @@
         if(d<radius)this.hurt(u,(heavy?173:120)*(1-.58*d/radius),dx/(d||1),dz/(d||1),4);
       }
     },
+    // Late in the war each side fields more machines and fewer riflemen.
+    mechLimit(){return this.day>=15?4:this.day>=13?3:2},
     deliverMech(side,tier){
       const active=this.mechs.filter(m=>m.s===side&&!m.dead);
-      if(active.length===2){
+      if(active.length>=this.mechLimit()){
         // Keep the most advanced hulls and repair the weaker one in place.
         const m=active.sort((a,b)=>a.tier-b.tier||a.hp-b.hp)[0];
         if(tier===16&&m.tier!==16){m.ammo=specs[16].magazine;m.reload=0}
@@ -819,7 +823,7 @@
         this.emit('refit',{side,tier:m.tier,x:m.x,z:m.z});
         return m;
       }
-      const dir=side?-1:1,x=dir*(2-V.GATE_X),z=active[0]?.z<0?3:-5;
+      const dir=side?-1:1,x=dir*(2-V.GATE_X),z=[-5,3,-9,7].find(lane=>!active.some(a=>Math.abs(a.z-lane)<2))??-5;
       const hp=specs[tier].hp;
       const m={uid:++this.bodyNumber,kind:'mech',s:side,tier,x,z,px:x,pz:z,hp,max:hp,
         burst:0,
@@ -852,6 +856,7 @@
           target=u;best=d-bonus;
         };
         const escort=m.tier===16;
+        let air=false;
         if(escort){
           if(m.reload>0){
             m.reload=Math.max(0,m.reload-dt);
@@ -865,9 +870,24 @@
             const urgency=d-(p.diving?stats.reach:0);
             if(d<=stats.reach&&urgency<best){target=p;best=urgency}
           }
+          air=!!target;
+          // With a clear sky the twin guns work the ground. Drones keep
+          // their own three-round magazine and always take priority.
+          if(!air&&!team.rout){
+            const near=u=>{
+              if(!u||u.dead||u.s===m.s)return;
+              const d=Math.hypot(u.x-m.x,u.z-m.z);
+              if(d>stats.ground||d>=best||game.wreckBlocks(m.x,m.z,u.x,u.z,this.obstacles))return;
+              target=u;best=d;
+            };
+            for(const other of this.mechs)near(other);
+            if(!target)near(enemy.ram);
+            if(!target)for(const u of this.men)near(u);
+          }
         }else if(!team.rout){
           consider(enemy.ram,m.tier>=14?13:4);
-          for(const other of this.mechs)consider(other,m.tier>=14?8:2);
+          // Machines seek each other out before they turn on infantry.
+          for(const other of this.mechs)consider(other,m.tier>=14?10:6);
           for(const u of this.men)consider(u,0);
         }
         // Walkers escort the assault. Only infantry and tanks can breach a gate.
@@ -878,14 +898,14 @@
         let pitch=escort?.19:0;
         if(target){
           const pivot=V.height(m.x,m.z)+(game.mechPivot?.(m.tier)??2.3);
-          pitch=Math.atan2((escort?target.y:height(target))-pivot,Math.hypot(target.x-m.x,target.z-m.z));
+          pitch=Math.atan2((air?target.y:height(target))-pivot,Math.hypot(target.x-m.x,target.z-m.z));
         }
         const elevation=dt*(escort?8:3);
         m.pitch+=clamp(pitch-m.pitch,-elevation,elevation);
-        if(target&&Math.abs(turn)<.14&&Math.abs(pitch-m.pitch)<.06&&m.cd<=0&&(!escort||m.ammo)){
-          m.atk=0;m.cd=stats.interval;
+        if(target&&Math.abs(turn)<.14&&Math.abs(pitch-m.pitch)<.06&&m.cd<=0&&(!air||m.ammo)){
+          m.atk=0;m.cd=escort&&!air?stats.volley:stats.interval;
           const muzzle=barrel=>game.mechMuzzle?.(m,barrel)||{x:m.x,y:height(m),z:m.z};
-          if(escort){
+          if(air){
             target.done=true;this.stats.intercepts++;
             if(!--m.ammo)m.reload=stats.reload;
             const end={side:m.s,tx:target.x,ty:target.y,tz:target.z};

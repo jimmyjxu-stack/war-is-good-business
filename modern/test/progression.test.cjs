@@ -13,9 +13,11 @@ test('a trapped force can still recruit complete squads on both fronts through d
     for(let i=0;i<9/T.STEP;i++)s.kingdom(k,T.STEP);
     assert.ok(k.alive>=before+T.SQUAD);
     k.acc=T.SQUAD;
-    k.alive=90;
+    // The ceiling of 96 shrinks with the late-war infantry share.
+    const ceiling=Math.floor(96*s.infantryShare());
+    k.alive=ceiling-T.SQUAD;
     s.kingdom(k,T.STEP);
-    assert.equal(k.alive,96);
+    assert.equal(k.alive,ceiling);
   }
 });
 

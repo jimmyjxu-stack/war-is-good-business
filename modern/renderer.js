@@ -918,6 +918,14 @@
             for(let i=0;i<4;i++)this.later(.32+i*.16,()=>this.sparkle((u.side?1:-1)*46,7,(Math.random()-.5)*12,22,[2,6,10],5));
             break;
           }
+          case 'aps':
+            // The interceptor meets the round a few meters short of the turret.
+            this.sparkle(u.x, m(u.x, u.z) + 2.6, u.z, 18, [9, 7, 3.4], 6.5);
+            this.sparkle(u.x, m(u.x, u.z) + 2.6, u.z, 8, [3, 3, 3], 3);
+            break;
+          case 'era':
+            this.sparkle(u.x, m(u.x, u.z) + 1.2, u.z, 12, [8, 4.6, 1.6], 4.8);
+            break;
           case "hit":
             this.sparkle(u.x, m(u.x, u.z) + 0.8, u.z, 3, [6, 4.4, 2.2], 2.4);
             break;

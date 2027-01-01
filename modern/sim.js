@@ -62,7 +62,13 @@
       {id:'laser', name:'Laser battery', cost:480, margin:300, capacity:48, threat:'drones',
         text:'Spends one power cell per drone intercepted.'},
       {id:'patriot', name:'Patriot', cost:640, margin:400, capacity:18, threat:'aircraft',
-        text:'Targets exposed combat aircraft, including the AC-130.'}
+        text:'Targets exposed combat aircraft, including the AC-130.'},
+      // Tank kits ride on whichever tank the buyer fields. Tiles and
+      // interceptors are spent per hit and refilled between waves.
+      {id:'era', name:'Reactive armor', cost:150, margin:95, capacity:6, threat:'anti-tank fire', kit:true,
+        text:'Six explosive tiles for the buyer\u2019s tanks. Each blunts one rocket, missile or tank round.'},
+      {id:'aps', name:'Trophy APS', cost:420, margin:260, capacity:4, threat:'anti-tank rockets', kit:true,
+        text:'Four interceptors for the buyer\u2019s tanks. Each destroys one incoming rocket, missile or drone. Needs power.'}
     ],
     at = [
       [-1 / 0, "Unpaid Volunteer"],
@@ -132,6 +138,8 @@
       LETTER_DAY: 0.18,
       NEWS_GAP: 4,
       ROOM: 8,
+      ERA_SHAPED: .4, ERA_KINETIC: .85,
+      THIN_DAY: 10, THIN: .075, THIN_MAX: .45,
       RAM_DAY: 4,
       RAM_LEAD: 0.35,
       RAM_HP: 230,
@@ -899,7 +907,7 @@
           shields: 0,
           powder: 0,
           fire: 0,
-          base: { ciws: 0, dome: 0, laser: 0, patriot: 0 },
+          base: { ciws: 0, dome: 0, laser: 0, patriot: 0, era: 0, aps: 0 },
           threats: {},
           gate: W.GATE * (e.gate || 1),
           gateMax: W.GATE * (e.gate || 1),
@@ -1195,7 +1203,7 @@
     }
     defenseAmmo(side,kind) {
       const team=this.k[side];
-      const rack=kind==='ciws'?team?.ciws:team?.defense[kind];
+      const rack=kind==='ciws'?team?.ciws:team?.kits?.[kind]||team?.defense[kind];
       return rack?.capacity ? {ammo:rack.ammo+rack.reserve,capacity:rack.capacity} : {ammo:0,capacity:0};
     }
     baseQuote(side,kind) {
@@ -1603,6 +1611,10 @@
           this.emit("loan", { amount, penalty });
       }
     }
+    // From day 11 armies lean on machines. Fewer conscripts walk to the front.
+    infantryShare() {
+      return 1 - Math.min(W.THIN_MAX, W.THIN * Math.max(0, this.day - W.THIN_DAY));
+    }
     count() {
       const t = this.job;
       if (--t.left > 0) return this.emit("job", { left: t.left, side: t.side, t: t.t });
@@ -1627,6 +1639,7 @@
             W.SPAWN *
             (this.cause.spawn ? this.cause.spawn[e] : 1) *
             (this.is("draft") ? 1.3 : 1) *
+            this.infantryShare() *
             (1 + W.SPAWN_DAY * (this.day - 1)) *
             (1 + Math.min(W.MAX_EDGE,W.SNOW + W.SNOW_DAY * (this.day - 1)) * this.terr(e))),
         t.queue > 0 && t.acc < W.SQUAD)
@@ -1636,7 +1649,7 @@
       }
       (t.acc >= W.SQUAD &&
           !t.plague &&
-          (t.alive + W.SQUAD <= W.MAX * (1 + Math.min(W.CAP_EDGE, W.CAP_DAY * (this.day - 1) ** 2) * this.terr(e))
+          (t.alive + W.SQUAD <= W.MAX * this.infantryShare() * (1 + Math.min(W.CAP_EDGE, W.CAP_DAY * (this.day - 1) ** 2) * this.terr(e))
             ? ((t.acc -= W.SQUAD), this.squad(e))
             : (t.acc = W.SQUAD)));
       if(t.powder&&w&&!this.disabled(e,2)){
@@ -2082,7 +2095,7 @@
           enemy.hitT=0;
           this.emit('ramhit',{side:1-side,uid,x,y,z});
         }else if(armor){
-          if(hit)this.batter(enemy,damage);
+          if(hit)this.batter(enemy,damage,'kinetic');
         }else{
           this.blastHardware(this.k[1-side],x,y,z,2.4,damage);
           for(const unit of this.men){
@@ -2095,9 +2108,31 @@
         }
       }
     }
-    batter(t, a) {
+    // A shaped charge (rocket, missile, drone) or a tank round first meets
+    // the buyer's kits. Trophy needs power and only stops shaped charges.
+    armorKit(team,tank,damage,kind){
+      team.threats.era=true;
+      if(kind==='shaped')team.threats.aps=true;
+      const aps=team.kits?.aps,era=team.kits?.era;
+      if(kind==='shaped'&&aps?.ammo>0&&!this.offline(team.i)){
+        aps.ammo--;
+        this.stats.kits=(this.stats.kits||0)+1;
+        this.emit('aps',{side:team.i,x:tank.x,z:tank.z,left:aps.ammo});
+        return 0;
+      }
+      if(era?.ammo>0){
+        era.ammo--;
+        this.stats.kits=(this.stats.kits||0)+1;
+        this.emit('era',{side:team.i,x:tank.x,z:tank.z,left:era.ammo});
+        return damage*(kind==='shaped'?W.ERA_SHAPED:W.ERA_KINETIC);
+      }
+      return damage;
+    }
+    batter(t, a, kind) {
       const e = t.ram;
       if(!e||a<=0)return;
+      if(kind)a=this.armorKit(t,e,a,kind);
+      if(a<=0)return;
       e.hp=Math.max(0,e.hp-a);
       if(e.hp>0)return;
       e.dead=true;
@@ -2325,7 +2360,8 @@
             const damage=light?42+2*(a.tier-8):hunter?145:gunship?92:a.missile?96:52+Math.min(level,6)*3.5;
             this.blastHardware(n,a.x1,a.y1,a.z1,radius,damage);
             if(w&&Math.hypot(w.x-a.x1,w.z-a.z1)<4){
-              this.batter(n,light?49:hunter?276:gunship?282:a.missile?207:80+Math.min(level,6)*9);
+              this.batter(n,light?49:hunter?276:gunship?282:a.missile?207:80+Math.min(level,6)*9,
+                a.drone||a.missile||a.rocket?'shaped':undefined);
             }
             if(a.y1-V.height(a.x1,a.z1)>radius)continue;
             for (const R of this.men) {

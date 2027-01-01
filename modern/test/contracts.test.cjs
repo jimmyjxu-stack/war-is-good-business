@@ -18,7 +18,9 @@ function close(s, ...ids) {
   // and eligibility are exercised separately with the actual dealer.
   if (ids.length) s.offers = ids.map(id=>({id,sold:false}));
 }
-const empty = {ciws:0,dome:0,laser:0,patriot:0};
+const empty = {ciws:0,dome:0,laser:0,patriot:0,era:0,aps:0};
+// Tank kits have their own contracts and tests. These cover the four HQ batteries.
+const batteries = WG.DEFENSES.filter(d=>!d.kit);
 
 test('invalid buyers, unknown products, and sales outside closing time have no effect', () => {
   const s = field(8);
@@ -388,7 +390,7 @@ test('both buyers can fill all eight orders in one closing and refill the next d
   close(s,'service','engineers');
   assert(!s.refillAll(),'no automatic installation');
   let gain=0,initial=s.purse;
-  for(const {id} of WG.DEFENSES)for(const side of [0,1]){
+  for(const {id} of batteries)for(const side of [0,1]){
     const q=s.baseQuote(side,id);
     assert.equal(q.reason,'');
     assert(s.sellBase(side,id));
@@ -418,7 +420,7 @@ test('both buyers can fill all eight orders in one closing and refill the next d
   assert.equal(s.today.profit,batch.gain);
   assert.equal(s.baseSales.length,8);
   assert.equal(s.drain().filter(e=>e.type==='baseSale').length,8);
-  for(const k of s.k)for(const {id,capacity} of WG.DEFENSES){
+  for(const k of s.k)for(const {id,capacity} of batteries){
     assert.equal(k.base[id],1);
     assert.equal(s.defenseAmmo(k.i,id).ammo,capacity);
     const rack=id==='ciws'?k.ciws:k.defense[id];

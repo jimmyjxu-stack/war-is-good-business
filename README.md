@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 2.0.0-alpha.2
+# War Is Good Business · Modern Warfare 2.0.0-alpha.3
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,14 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 2.0.0-alpha.3
+
+**Tank kits.** Two new between-wave contracts. Reactive armor: six tiles per side, each cuts one rocket, missile or drone hit to 40% and one tank round to 85%. Trophy APS: four interceptors per side, each destroys one incoming rocket, missile or drone while the side has power. A side orders reactive armor once its tank has taken anti-tank fire, and Trophy once it has taken a rocket or missile. Both are refilled like any other defense. Their card art is rendered from the in-game tank models and is a placeholder next to the painted cards.
+
+**Machines over men.** The Tracked Escort still shoots down drones first, and now fires three-round bursts at mechs, tanks and troops within 15 m when the sky is clear. Mechs pick enemy mechs before infantry. Each side may field three mechs from day 13 and four from day 15. From day 11 the natural infantry flow and the infantry ceiling shrink by 7.5% a day, down to 55% on day 16 and after.
+
+**Balance.** In 32 scripted campaigns, 25 completed day 16 (20 on alpha.2). `base-shop.cjs` and `visual-check.cjs` still expect four defense systems and were not updated or run.
 
 ## Changes in 2.0.0-alpha.2
 

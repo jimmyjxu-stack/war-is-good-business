@@ -238,6 +238,10 @@
         case 'operation': V.news(g.kind==='nuke'?'Both armies wiped out. Send fresh troops and protection.':'Both armies lost their machines. Infantry can still advance.','big',4,2);break;
         case 'brick': V.news(ct[g.side].name+' cuts bids by 25% for the rest of today.','bad',4,2);break;
         case 'restored': V.news(ct[g.side].name+' is back online.','',3);break;
+        case 'aps': case 'era':
+          if(g.left===0)V.news(ct[g.side].name+(g.type==='aps'?' tanks are out of Trophy interceptors.':' tanks have no reactive tiles left.')+' Refill between waves.','bad',4,1);
+          else if(h.stats.kits===1)V.news(g.type==='aps'?'Trophy shot down a rocket short of the tank.':'Reactive armor took the hit for the tank.','',4);
+          break;
         case 'intercept': if(h.stats.intercepts===1)V.news(g.escort?'Tracked escort intercepted a drone.':g.defense==='laser'?'Laser battery stopped a drone.':g.defense==='dome'?'Iron Dome intercepted incoming fire.':'CIWS intercepted incoming fire.','',4);break;
 
         case "hit":
