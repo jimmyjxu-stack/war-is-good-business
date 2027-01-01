@@ -116,6 +116,9 @@
       WAGONS: 3,
       WAGON_SPEED: 8.5,
       PURSE: 130,
+      REPRIEVE: 8,
+      REPRIEVE_DAY: 3,
+      REPRIEVE_HP: 0.15,
       EVENT: 8,
       EVENT_DAY: 3,
       WINNER_PAY: 2.8,
@@ -181,6 +184,32 @@
         text: "Both sides keep placing priority orders. Fill them for a premium.",
         brief: "frequent priority orders",
         kind: 1,
+      },
+      {
+        id: "fair",
+        name: "Arms Fair",
+        text: "Both defense ministries brought their checkbooks. Defense sales earn 30% more tonight.",
+        brief: "defense sales earn 30% more",
+        kind: 1,
+      },
+      {
+        id: "bonus",
+        name: "Hazard Pay",
+        text: "Priority orders pay 2.2 times the bid today instead of 1.6.",
+        brief: "richer priority orders",
+        kind: 1,
+      },
+      {
+        id: "draft",
+        name: "Mobilization",
+        text: "Both armies call up reserves. Recruiting runs 30% faster on each side.",
+        brief: "faster recruiting on both sides",
+      },
+      {
+        id: "sanctions",
+        name: "Sanctions",
+        text: "Export controls bite. Weapons and firepower cost you 25% more today.",
+        brief: "weapons and firepower cost 25% more",
       },
     ],
     pt = (r) => Math.max(5, Math.round(r / 5) * 5),
@@ -796,6 +825,34 @@
         text: "Subsidies cut logistics costs by 40%. Everything else costs 35% more.",
         cost: [0.6, 1.35, 1.35, 1.35],
       },
+      {
+        id: "skeleton",
+        name: "Skeleton Crew",
+        text: "One truck is in the shop for good. Both sides pay 18% more to keep you interested.",
+        wagons: -1,
+        pay: [1.18, 1.18],
+      },
+      {
+        id: "chest",
+        name: "War Chest",
+        text: "Investors wired an extra $700M up front. They take their cut. Bids drop 10%.",
+        purse: 200 / 130,
+        pay: [0.9, 0.9],
+      },
+      {
+        id: "levy",
+        name: "Mass Levy",
+        text: "Both armies recruit 20% faster behind HQs with 20% more HP.",
+        spawn: [1.2, 1.2],
+        gate: 1.2,
+      },
+      {
+        id: "fog",
+        name: "Fog of War",
+        text: "Start with three fake recalls. Nobody can check the paperwork, so cargo costs 8% more.",
+        orders: 3,
+        cost: [1.08, 1.08, 1.08, 1.08],
+      },
     ],
     m = (r, t = 0) => (Array.isArray(r) ? r[t % r.length] : r);
   class p {
@@ -806,7 +863,7 @@
         (this.day = 1),
         (this.clock = 0),
         (this.phase = "war"),
-        (this.purse = W.PURSE),
+        (this.purse = Math.round(W.PURSE * (e.purse || 1))),
         (this.profit = 0),
         (this.today = { profit: 0, dead: 0, sold: 0 }),
         (this.sent = []),
@@ -912,7 +969,8 @@
           surcharge *
           (this.cause.cost ? this.cause.cost[t] : 1) *
           Math.pow(0.84, this.upg.bulk) *
-          (t === 0 && condition?.id === "harvest" ? 0.5 : 1),
+          (t === 0 && condition?.id === "harvest" ? 0.5 : 1) *
+          ((t === 1 || t === 3) && condition?.id === "sanctions" ? 1.25 : 1),
       );
     }
     rate(t) {
@@ -936,7 +994,7 @@
         Math.pow(1.15, this.upg.crate);
       return (
         (n *= this.rate(t) * this.glut(t, a) * (1-e.penalty)),
-        this.want && this.want.side === t && this.want.good === a && (n *= W.WANT),
+        this.want && this.want.side === t && this.want.good === a && (n *= this.is("bonus") ? 2.2 : W.WANT),
         Math.round(n)
       );
     }
@@ -1152,7 +1210,7 @@
       const scale=this.marketScale()*(restock?.5*quantity/capacity:1);
       const cost=Math.round(system.cost*scale);
       const gain=Math.round(system.margin*scale*(1+.6*Math.max(0,this.terr(side)))*
-        (1-buyer.penalty)*(1+.35*this.upg.service));
+        (1-buyer.penalty)*(1+.35*this.upg.service)*(this.is('fair')?1.3:1));
       const reason=this.phase!=="dawn"?"Available between waves":
         !unlocked?"No hostile "+system.threat:
         !quantity?"Ammo full":
@@ -1482,7 +1540,7 @@
         (this.medal = -1),
         (this.tomorrow = this.tomorrow
           ? this.tomorrow
-          : this.day >= 3 && this.r() < 0.75
+          : this.day >= 3 && (this.r() < 0.75 || this.day >= ut.lastTechDay)
             ? this.r.pick(gt.filter((e) => e !== this.cond))
             : null);
       this.offers=this.perkOffers();
@@ -1568,6 +1626,7 @@
             a *
             W.SPAWN *
             (this.cause.spawn ? this.cause.spawn[e] : 1) *
+            (this.is("draft") ? 1.3 : 1) *
             (1 + W.SPAWN_DAY * (this.day - 1)) *
             (1 + Math.min(W.MAX_EDGE,W.SNOW + W.SNOW_DAY * (this.day - 1)) * this.terr(e))),
         t.queue > 0 && t.acc < W.SQUAD)
@@ -2209,7 +2268,20 @@
       // Only live infantry entered this tick's grid. An instant air strike
       // can kill a recruit before it ever receives a cell or strip index.
       if (a.length) this.men = a.filter(unit=>unit.dead<7);
-      for (const D of this.k) D.gate <= 0 && this.phase === "war" && this.fall(D.i);
+      for (const D of this.k) {
+        if (this.reprieve && this.reprieve.side === D.i) {
+          // Nothing can finish the HQ while its reserve holds the gate.
+          D.gate = Math.max(D.gate, this.reprieve.floor);
+          (this.reprieve.t -= t) <= 0 && (this.reprieve = null);
+        } else if (D.gate <= 0 && this.phase === "war" && this.day <= W.REPRIEVE_DAY && !this.reprieved) {
+          this.reprieved = !0;
+          D.gate = D.gateMax * W.REPRIEVE_HP;
+          D.queue += W.SQUAD;
+          this.reprieve = { side: D.i, t: W.REPRIEVE, floor: D.gate };
+          this.emit("reprieve", { side: D.i, seconds: W.REPRIEVE });
+        }
+        D.gate <= 0 && this.phase === "war" && this.fall(D.i);
+      }
     }
     lostControl() {
       const t = this.history,

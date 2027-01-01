@@ -13,7 +13,14 @@
  trend=n=>n>=0?'pos':'neg',
  shortcut=(key,words)=>'<div>'+kbd(key)+'<span>'+words+'</span></div>',
  change=(g)=>{const list=[];for(let i=0;i<4;i++){let h=g.item(i,g.day+1);if(g.stocked(i)===g.day+1||h.day===g.day+1)list.push(h.name)}return list},
- manual=el('manual');
+ manual=el('manual'),
+ causeName=id=>U.CAUSES.find(c=>c.id===id)?.name||'Campaign',
+ // Ten best campaigns on this device. The newest entry is marked after a run.
+ recordTable=(list,mark)=>list.length?'<div class="tableScroll"><table class="records"><tr><th>#</th><th>Profit</th><th>Days</th><th>Scenario</th><th>Date</th></tr>'+
+  list.map((r,i)=>'<tr class="'+(i+1===mark?'today':'')+'"><td>'+(i+1)+'</td><td>'+cash(r.profit)+'</td><td>'+r.days+'</td><td>'+causeName(r.cause)+(r.daily?' · Daily':'')+'</td><td>'+r.at+'</td></tr>').join('')+'</table></div>':
+  '<p>No finished campaigns yet.</p>',
+ unlockLine=meta=>{const next=meta.nextUnlock(),open=meta.unlocked().length,total=meta.UNLOCKS.length;
+  return 'Scenarios unlocked '+open+'/'+total+(next?' · '+causeName(next.id)+' in '+next.left+' more day'+(next.left===1?'':'s')+' survived':'')};
  let was=false,hover=null;
  function hideHint(){hover=null;el('hint').hidden=true}
  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches;
@@ -90,12 +97,16 @@
   (touch?'<div><h3>Touch controls</h3><p>Tap an East or West profit to send a truck. Tap cargo for details. Pinch to zoom, drag to pan or twist with two fingers to rotate. Tap the box to hide the depot.</p></div>':'<div class="shortcuts"><h3>Controls</h3>'+[
   ['1 2 3 4','Sell to Eastern Coalition'],['7 8 9 0','Sell to Western Alliance'],['5 6','Answer radio calls'],['F','Fake recall'],['Z X','Brick East / West'],['H','Map overview'],['V','Hide or show the depot'],['Space','Focus on front'],['WASD / ↑↓←→','Pan map'],['Q E','Rotate view'],['P / Esc','Pause or resume'],['G / M','Graphics / sound'],['1 2 3','Buy daily upgrades'],['← →','Change defense between waves'],['Q W','Sell defense to East / West'],['A','Refill all defenses between waves'],['N / E','Nuclear reset / EMP between days'],['Enter','Start or advance day'],['R','Restart after loss'],['?','Field manual']].map(r=>shortcut(...r)).join('')+
   '<p>Drag to pan. Zoom with the wheel or pinch. Right-drag or twist with two fingers to rotate.</p></div>')+'</div>'+
+  '<h3>First days</h3><p>On your first campaign the clock waits for your first truck. During days 1 to 3, the first HQ to collapse holds for 8 seconds on emergency reserves, once per campaign. Use the time to send it rations.</p>'+
+  '<h3>Daily operation</h3><p>One scenario and one battlefield per calendar day (UTC), the same for everyone. Play it as often as you like. Your best profit and your streak of consecutive days stay on this device.</p>'+
+  '<h3>Forecasts</h3><p>A forecast can change the next day. After day 16 there is one every day. Arms Fair raises defense profits, Hazard Pay raises priority orders, Mobilization speeds up recruiting and Sanctions raise weapon and firepower costs.</p>'+
+  '<h3>Service record</h3><p>'+unlockLine(U.game.meta)+'. Longest war '+U.game.meta.career().longest+' days across '+U.game.meta.career().campaigns+' campaigns.</p>'+recordTable(U.game.meta.records())+
   '<h3>Supply progression</h3><div class="tableScroll"><table><tr><th>Day</th>'+categories.map(t=>'<th>'+t+'</th>').join('')+'</tr>'+
   Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
   (U.stats.available?'<h3>Play stats</h3>'+
    '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.</p>'+
-   '<p>Each campaign gets a fresh random ID. The game saves no tracking ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
+   '<p>Each campaign gets a fresh random ID. The game saves no tracking ID and records no screen or keystrokes. It keeps a count of campaigns and play days on this device and sends those two numbers with each campaign, along with the scenario and whether it was the daily operation. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
   `<!--xu-support:start--><nav data-xu-support="1" aria-label="Support Xu Design Studio" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:8px 0;max-width:100%;flex-basis:auto;position:static;font-family:inherit;line-height:1.35;text-transform:none;letter-spacing:normal"><span style="flex-basis:100%;font-size:13px;font-weight:500;text-align:center;color:inherit">Support Xu Design Studio</span><a href="https://ko-fi.com/xudesignstudio" target="_blank" rel="noopener noreferrer" aria-label="Tip on Ko-fi (opens in a new tab)" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:6px 12px;border:1px solid currentColor;border-radius:9px;color:inherit;text-decoration:underline;text-underline-offset:3px;font-size:14px;font-weight:600;white-space:normal;text-align:center;width:auto;max-width:100%">Tip on Ko-fi ↗</a></nav><!--xu-support:end-->`+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
@@ -350,14 +361,16 @@
   },
   settled(){return performance.now()-this.shownAt>230},
   utility(){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+'</div>'},
-  title(best){
+  title(best,meta){
+   const daily=meta.today(),career=meta.career();
    this.show('<div class="cover"></div><div id="dust"></div>'+this.utility()+'<div class="titleGroup">'+
     '<div class="brandlock"><div class="edition">'+emblem+'<span>Modern warfare</span></div>'+
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
-    '<div class="actions">'+button('start','Start campaign','Enter')+button('help','Field manual','?','secondary')+'</div>'+
+    '<div class="actions">'+button('start','Start campaign','Enter')+button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+
+    '<div class="dailyNote">'+icon('sun')+'<span>Today · <b>'+causeName(daily.cause)+'</b>'+(daily.best!==null?' · Your best '+cash(daily.best):' · Not played yet')+(daily.streak>1?' · '+daily.streak+'-day streak':'')+'</span></div>'+
     (U.stats.allowed?'<small class="statsNote">Campaign stats go to PostHog. Each run gets a new ID.</small>':'')+
-    (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+'</div>':'')+'</div>');
+    (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+(career.longest?' · Longest war '+career.longest+' days':'')+'</div>':'')+'</div>');
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },
   pause(g){
@@ -420,14 +433,22 @@
    if(redraw)el('screen').scrollTop=scroll;
   },
   over(g,best,record,war){
-   const broke=g.winner<0,n=g.lostControl(),rank=U.rank(g.profit),k=g.stats;
+   const broke=g.winner<0,n=g.lostControl(),rank=U.rank(g.profit),k=g.stats,m=war.meta,meta=U.game.meta;
+   const lines=[];
+   if(m.place)lines.push('<b>No. '+m.place+'</b> of your ten best campaigns');
+   if(m.recordDays&&m.longest>1)lines.push('<b>Longest war yet</b> · '+m.longest+' days');
+   if(war.daily)lines.push('<b>Daily operation</b> · '+(m.dailyBest?'Best today':'Best today stands')+(m.streak>1?' · '+m.streak+'-day streak':''));
+   for(const id of m.unlocked){const c=U.CAUSES.find(x=>x.id===id);lines.push('<b>New scenario · '+c.name+'</b> '+c.text)}
+   if(!m.unlocked.length&&m.next)lines.push(causeName(m.next.id)+' unlocks after '+m.next.left+' more day'+(m.next.left===1?'':'s')+' survived');
    const story=broke?'You ran out of funds and emergency credit. Leave enough cash for your next truck.':side(g.winner)+' took the '+side(1-g.winner)+' headquarters. With the fighting over, both supply contracts have ended.';
    const tip=n?'The front tipped on day '+n.day+'. After that you sent '+n.won+' loads to the winner and '+n.lost+' to its opponent.':'Best sale '+cash(k.bestSale);
    this.show('<div class="page report">'+top(g.cause.name)+'<h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
    '<div class="nums">'+small('Total profit',cash(g.profit),'amber')+small('Days',g.day)+small('Deliveries',k.sold)+small('Intercepts',k.intercepts)+'</div>'+
    (g.history.length>4?U.chart(g,n):'')+
    '<div class="badge">'+icon('star')+'<div><b>'+rank.name+'</b><span>'+(record?'New best profit':('Best '+cash(best)))+' · '+(rank.next?cash(Math.ceil(rank.more))+' to '+rank.next:'Highest rank')+'</span></div></div>'+
-   '<div class="actions">'+button('start','New campaign','R')+button('home','Main menu','','secondary')+'</div></div>');
+   '<ul class="standing">'+lines.map(l=>'<li>'+l+'</li>').join('')+'</ul>'+
+   '<div class="actions">'+button(war.daily?'daily':'start',war.daily?'Retry daily':'New campaign','R')+(war.daily?button('start','New campaign','','secondary'):button('daily','Daily operation','D','secondary'))+button('home','Main menu','','secondary')+'</div>'+
+   '<details class="tally"><summary>Your ten best</summary>'+recordTable(meta.records(),m.place)+'</details></div>');
    U.bindChart(g,tip);
   }
  };

@@ -259,7 +259,8 @@ test('new artillery tiers deploy on delivery, fire distinct bursts while older b
   }
 });
 test('campaign ends on breached HQ or depleted credit and rejects new transactions',()=>{
-  const sim=start();
+  // Days 1 to 3 allow one reprieve. See v2.test.cjs.
+  const sim=start(4);
   sim.k[0].gate=0;sim.step(T.STEP);
   assert.equal(sim.phase,'over');
   assert.equal(sim.winner,1);assert.equal(sim.send(0,1),false);
@@ -289,7 +290,7 @@ test('weapons fire from the world-space barrel or aircraft that the roster displ
 const replayCampaign=require('../../validate-campaign.cjs');
 function checkCampaign(ctx,days,period,operation){
   // Replays demonstrate reachable unlocks, not the expected survival rate.
-  const {sim,summary,loads,types}=replayCampaign({seed:days===16?17:2,days,period,operation});
+  const {sim,summary,loads,types}=replayCampaign({seed:days===16?28:2,days,period,operation});
   ctx.diagnostic(JSON.stringify(summary));
   assert.equal(sim.day,days+1);
   assert.equal(sim.phase,'war');

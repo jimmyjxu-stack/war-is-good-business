@@ -6,7 +6,10 @@
       G = ut.Audio || { init() {}, play() {}, update() {}, setMuted() {} },
       W = ut.TUNE.STEP,
       gt = new URLSearchParams(location.search),
-      pt = Octant.store("wgb.modern.1.");
+      pt = Octant.store("wgb.modern.1."),
+      meta = ut.Meta.create(pt, ut.CAUSES),
+      // A fixed seed or scenario in the address is a test run, never the daily operation.
+      fixed = gt.has("seed") || gt.has("war");
     let Z;
     try {
       Z = new ut.Renderer(at);
@@ -26,6 +29,9 @@
       best: pt.get("best", 0),
       frames: [],
       tip: 0,
+      meta,
+      daily: !1,
+      hold: 0,
     });
     let j = pt.get("muted", !1),
       u = 0;
@@ -45,7 +51,7 @@
       a = (g) => new et(gt.has("seed") ? +gt.get("seed") : (Math.random() * 1e9) | 0, g),
       e = () => {
         if (gt.has("war") || gt.has("seed")) return gt.get("war") || void 0;
-        const g = ut.CAUSES.map((T) => T.id),
+        const g = meta.available(),
           h = pt.get("causes", []).filter((T) => g.includes(T)),
           k = g.filter((T) => !h.includes(T)),
           H = pt.get("taught", !1) ? k[(Math.random() * k.length) | 0] : g[0];
@@ -56,11 +62,13 @@
         (g.tx = 0), (g.tz = 11), (g.tdist = 113), (g.tyaw = 0), (g.tlow = 0), (w = !0);
       };
     let w = !0;
-    function R() {
+    function R(daily) {
       m.clear();
+      const today = daily === !0 && !fixed ? meta.today() : null;
+      S.daily = !!today;
       G.init(),
         G.play("horn"),
-        (S.sim = a(e())),
+        (S.sim = today ? new et(today.seed, today.cause) : a(e())),
         Z.reset(),
         (Z.dayU = 0.03),
         (S.mode = "play"),
@@ -78,16 +86,42 @@
         V.ticker.clear(),
         V.news(
           V.teach
-            ? ut.touch?"Tap East or West under Rations to send your first truck.":"Supply both armies. Press 1 for East or 7 for West."
-            : `${S.sim.cause.name}. ${S.sim.cause.text}`,
+            ? firstTruck()
+            : `${S.daily ? "Daily operation · " : ""}${S.sim.cause.name}. ${S.sim.cause.text}`,
           "big",
           8,
         );
-      ut.stats.start();
+      // The first campaign waits for the first truck, for at most 20 seconds.
+      S.hold = V.teach ? 20 : 0;
+      S.filed = !1;
+      const count = meta.begin();
+      ut.stats.start({ run_n: count.run, play_days: count.playDays, daily: S.daily, scenario: S.sim.cause.id });
+    }
+    const firstTruck = () =>
+      ut.touch
+        ? "The clock starts with your first truck. Tap East or West under Rations."
+        : "The clock starts with your first truck. Press 1 for East or 7 for West.";
+    // Hold the battle, never the controls. Dispatch events still arrive here.
+    function holding(g, h) {
+      if (!(S.hold > 0)) return !1;
+      for (const H of h.drain()) c(H);
+      if (!V.teach || V.teach.step || h.stats.sold || h.wagons.some((T) => T.state !== "idle") || (S.hold -= g) <= 0) {
+        S.hold = 0;
+        p.reset();
+        return !1;
+      }
+      V.ticker.now || V.news(firstTruck(), "big", 8);
+      return !0;
+    }
+    // File each campaign once, whether it ends in defeat or from the pause menu.
+    function file(h) {
+      if (S.filed) return S.filed;
+      return (S.filed = meta.finish({ profit: h.profit, days: h.day, cause: h.cause.id, daily: S.daily }));
     }
     function E() {
       (S.mode = "title"), (S.sim = a()), Z.reset();
-      document.body.className="title";S.paused=false;V.title(S.best);t();
+      S.hold = 0;
+      document.body.className="title";S.paused=false;V.title(S.best,meta);t();
     }
     function D(reason) {
       m.clear();
@@ -124,6 +158,7 @@
       retire(){
         if (S.mode !== "play" || !S.paused || S.sim.phase !== "war") return;
         ut.stats.retire();
+        file(S.sim);
         N.home();
       },
       fullscreen(){V.fullscreen()},
@@ -134,7 +169,8 @@
         S.mode === "play" && !S.paused && S.sim.answer(g) && (V.t = 0);
       },
       pause: D,
-      start: R,
+      start: () => R(),
+      daily: () => R(!0),
       next: v,
       taught() {
         pt.set("taught", !0);
@@ -268,6 +304,12 @@
               4,
               0,
             );
+          break;
+        case "reprieve":
+          k &&
+            (T("alarm"),
+            V.ticker.clear(),
+            V.news(`${ct[g.side].name} HQ is holding on emergency reserves for ${g.seconds} seconds. Send rations ${g.side ? "West" : "East"} now.`, "bad", 7, 2));
           break;
         case "alarm":
           k &&
@@ -435,7 +477,7 @@
         return;
       }
       if (S.mode === "title") {
-        h === "enter" && R();
+        h === "enter" ? R() : h === "d" && R(!0);
         return;
       }
       if ((S.mode === "over" || S.sim.phase === "dawn") && !V.settled()) {
@@ -443,7 +485,7 @@
         return;
       }
       if (S.mode === "over") {
-        (h === "r" || (h === "enter" && !k)) && R();
+        h === "r" || (h === "enter" && !k) ? R(S.daily) : h === "d" && R(!0);
         return;
       }
       if (S.sim.phase === "dawn") {
@@ -541,13 +583,13 @@
       if (
         !(
           !S.paused &&
-          !p.advance(g, () => {
+          !(holding(g, h) || p.advance(g, () => {
             const playing = h.phase === "war";
             h.step(W);
             if (playing) ut.stats.progress(h.day, h.clock);
             for (const H of h.drain()) c(H);
             return S.sim === h;
-          })
+          }))
         )
       ) {
         if (
@@ -561,7 +603,7 @@
             Q = X === void 0 || h.profit > X;
           Q && ((T[h.cause.id] = h.profit), pt.set("bests", T)),
             (S.mode = "over"),
-            V.over(h, S.best, H, { best: T[h.cause.id], record: Q });
+            V.over(h, S.best, H, { best: T[h.cause.id], record: Q, meta: file(h), daily: S.daily });
         }
         G.update(g, {
           rain: h.is("rain") && S.mode === "play" ? 1 : 0,
@@ -589,6 +631,7 @@
     }
     G.prepare && setTimeout(G.prepare, 300),
       (S.start = R),
+      (S.holding = holding),
       (S.next = v),
       (S.process=c),
       E(),

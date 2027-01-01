@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 1.6.5
+# War Is Good Business · Modern Warfare 2.0.0-alpha.1
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,22 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 2.0.0-alpha.1
+
+This branch is a work in progress and is not the published game. The playable page in `docs/` is still 1.6.5.
+
+**First days.** On a player's first campaign the battle waits up to 20 seconds for the first truck. During days 1 to 3, the first HQ to collapse holds at 15% for 8 seconds, once per campaign, and gains one squad of reserves. From day 4 an HQ falls at once, as before.
+
+**Reasons to return.** The daily operation uses one scenario and one battlefield per UTC day, the same for everyone. The report screen places each campaign among your ten best and shows your longest war. Total days survived unlock four scenarios: Skeleton Crew at 12 days, War Chest at 30, Mass Levy at 60 and Fog of War at 100. Records stay on the device.
+
+**Variety.** Four more forecasts join the rotation: Arms Fair, Hazard Pay, Mobilization and Sanctions. After day 16 there is a forecast every night. Prices still stop rising after day 16.
+
+**Stats.** The start event adds `run_n` and `play_days`, two counters kept on the device, plus `scenario` and `daily`. No visitor ID is stored or sent.
+
+**Checked.** 179 automated tests pass. In 32 matched scripted campaigns, 18 completed day 16 on 1.6.5 and 20 on this branch. A browser walkthrough at 390 and 1366 pixels covered the title, first truck, reprieve, manual, report and daily operation. `visual-check.cjs` timed out under software rendering in the build container on both 1.6.5 and this branch, so rerun it on a machine with a GPU.
+
+**Not in this release yet.** New units and models from the shared asset library, a global leaderboard and the itch.io page.
 
 ## Changes in 1.6.5
 
@@ -49,7 +65,7 @@ Reports include event times, game version, input type and game day. They exclude
 | Event | What it counts |
 | --- | --- |
 | `wgb_pageview` | One visible page load with stats enabled. Returning to the title or restarting in that tab adds no view. |
-| `wgb_start` | A campaign started. Count distinct `run_id` values for plays. |
+| `wgb_start` | A campaign started. Count distinct `run_id` values for plays. From 2.0 it adds `run_n` (campaigns started on this device), `play_days` (calendar days played on this device), `scenario` and `daily`. A `run_n` above 1 or `play_days` above 1 marks a returning player. |
 | `wgb_dispatch`, `wgb_delivery`, `wgb_upgrade` | First truck sent, first delivery and first upgrade in a campaign. |
 | `wgb_purchase` | Each completed in-game upgrade, defense installation, ammunition refill or executed operation. Group by `category` and `item`. The first upgrade also triggers the milestone above. |
 | `wgb_progress` | One checkpoint at 15, 30 and 45 seconds of each battle day. Use `day` and `checkpoint_seconds` together. |

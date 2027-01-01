@@ -126,14 +126,19 @@
   game.stats = {
     available: enabledHere,
     get allowed() { return allowed; },
-    start() {
+    // Counters come from the local service record. They are small whole numbers
+    // and a scenario name, never an identifier.
+    start(info = {}) {
       if (!allowed) return;
       try {
         const run_id = crypto.randomUUID();
+        const count = n => Number.isInteger(n) && n > 0 ? Math.min(n, 999) : undefined;
+        const extra = {run_n:count(info.run_n), play_days:count(info.play_days), daily:info.daily === true ? true : undefined,
+          scenario:game.CAUSES?.some(c => c.id === info.scenario) ? info.scenario : undefined};
         campaign = {sent:new Set(), run_id,
           day:1, clock:0, next:15, activeMs:0, since:performance.now(),
           device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
-        write('start', 1);
+        write('start', 1, extra);
       } catch { campaign = null; }
     },
     progress(day, clock) {

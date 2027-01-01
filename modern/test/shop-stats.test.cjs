@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-for (const file of ['engine','sim','tech','traffic','roster']) require('../'+file+'.js');
+for (const file of ['engine','sim','tech','meta','traffic','roster']) require('../'+file+'.js');
 
 test('shop receipts retain the correct day even if Continue is pressed before the next frame', () => {
   const records = [];
