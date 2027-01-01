@@ -238,6 +238,8 @@
         case 'operation': V.news(g.kind==='nuke'?'Both armies wiped out. Send fresh troops and protection.':'Both armies lost their machines. Infantry can still advance.','big',4,2);break;
         case 'brick': V.news(ct[g.side].name+' cuts bids by 25% for the rest of today.','bad',4,2);break;
         case 'restored': V.news(ct[g.side].name+' is back online.','',3);break;
+        case 'towerdown': V.news(ct[g.side].name+' lost its '+ut.DEFENSES.find(d=>d.id===g.kind).name.toLowerCase()+'. Sell a new one between waves.','bad',5,2);T('hit',.8);break;
+        case 'tower': if(g.left===0)V.news(ct[g.side].name+' '+ut.DEFENSES.find(d=>d.id===g.kind).name.toLowerCase()+' is out of stock. Refill between waves.','',4,1);break;
         case 'aps': case 'era':
           if(g.left===0)V.news(ct[g.side].name+(g.type==='aps'?' tanks are out of Trophy interceptors.':' tanks have no reactive tiles left.')+' Refill between waves.','bad',4,1);
           else if(h.stats.kits===1)V.news(g.type==='aps'?'Trophy shot down a rocket short of the tank.':'Reactive armor took the hit for the tank.','',4);
@@ -324,7 +326,7 @@
             T("retreat");
             const X = ct[g.side].name;
             V.news(
-              g.wary<1 ? X+' accepted the fake recall. Units are falling back.' : X+' is withdrawing. HQ is checking your authorization.',
+              g.wary<1 ? X+' believed the deepfaked general. Units are falling back.' : X+' is withdrawing. HQ is checking the video.',
               "big",
               5,
               2,
@@ -437,7 +439,7 @@
         const leader=h>0?0:1,buyer=1-leader;
         const action=g.k[buyer].plague?'Send logistics to resume recruiting.':
           g.k[leader].rout||g.disabled(leader,3)?'Dispatch reinforcements now.':
-          !V.recallBlock(g)?'Use Fake recall to stop the leader.':
+          !V.recallBlock(g)?'Send a deepfake order to stop the leader.':
           g.brickInfo(leader).tier>=3&&!g.brickReason(leader)?'Brick '+(leader?'West':'East')+' to halt the advance.':'Dispatch reinforcements now.';
         S.alertAt=g.time+6;
         V.news(ct[buyer].name+' is close to collapse. '+action,'bad',3.8,2);

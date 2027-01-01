@@ -107,7 +107,7 @@
       Object.assign(team,{freeze:0,dependency:0,device:null,brickTier:0,penalty:0,decon:0,
         air:{drone:0,evac:0,heli:0,jet:0,carrier:0,quad:0,ac130:0,swarm:0,medic:0,rover:0},
         airTier:{drone:0,evac:0,heli:0,jet:0,carrier:0,quad:0,ac130:0,swarm:0,medic:0,rover:0},
-        hardware:{},defense:{},kits:{},batteries:{},atKits:[],atDelay:0,cover:.5,strikeCount:0,nextFocus:0,flight:0,coast:0,rapid:0,fireTier:0,burst:0,
+        hardware:{},defense:{},kits:{},towers:{},batteries:{},atKits:[],atDelay:0,cover:.5,strikeCount:0,nextFocus:0,flight:0,coast:0,rapid:0,fireTier:0,burst:0,
         droneQueue:0,droneFire:0,droneFlash:99,dronePort:0,
         supply:{blades:[],shields:[],powder:[],droneQueue:[]},
         ciws:{level:0,max:0,ammo:0,capacity:0,reserve:0,fire:9,reload:0,
@@ -121,6 +121,10 @@
       if(!system||this.defenseAmmo(team.i,kind).capacity)return;
       const {capacity}=system;
       team.base[kind]=1;
+      if(system.tower){
+        const site=system.tower,dir=team.i?-1:1;
+        team.towers[kind]={kind,spec:site,x:-dir*site.x,z:site.z,hp:site.hp,max:site.hp,t:site.every*.5,hurt:9,built:0};
+      }
       if(system.kit){team.kits[kind]={ammo:capacity,reserve:0,capacity};return}
       if(kind==='ciws'){
         const level=ciwsLevel(this.day),max=ciwsMagazine(level);

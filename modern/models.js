@@ -1913,6 +1913,50 @@
    return o.done();
  };
  S.Builder=Z;
+ // Production towers sold to either side. Local +Z faces the front.
+ S.tower=kind=>{
+   const o=new Z().bone(),concrete=0x8d8a7f,olive=0x5f6a4c,steel=0x59636a,dark=0x1b2126,sand=0xb7a17a;
+   const paint=()=>o.col(0xd6d6d6,1).mat(.1,.2),plain=c=>o.col(c).mat(.012,.2),metal=c=>o.col(c).mat(.014,.42);
+   plain(concrete).box(0,0,0,kind==='bay'?6.4:4.4,.32,kind==='bay'?5.6:4.4);
+   if(kind==='barracks'){
+     plain(olive).box(0,.32,0,2.9,4.6,2.9,.86);
+     paint().box(0,3.5,0,2.72,.46,2.72);
+     plain(concrete).box(0,4.92,0,3.3,.3,3.3);
+     plain(olive).box(0,5.22,0,2.2,1.1,2.2,.8);
+     plain(dark).box(0,.32,1.46,1,1.9,.08).box(0,5.5,1.02,1.3,.34,.08);
+     for(const x of [-1.55,1.55])plain(sand).box(x,.32,1.75,1.1,.62,.7,.86);
+     metal(steel).cyl(.8,6.32,-.6,.045,2.3,6);
+     paint().bone(4,-.6).box(.8,7.95,-.16,.04,.62,.9).bone();
+   }else if(kind==='hive'){
+     metal(steel).cyl(0,.32,0,1.15,3.9,10,.95);
+     paint().cyl(0,3.1,0,1.04,.42,10,1.02);
+     metal(0x3d464c).cyl(0,4.22,0,1.75,.28,6);
+     for(let i=0;i<6;i++){
+       const a=i*Math.PI/3;
+       o.at(Math.sin(a)*1.18,4.5,Math.cos(a)*1.18,a);
+       metal(olive).box(0,0,0,.86,.95,.86);
+       plain(dark).box(0,.95,0,.66,.03,.66);
+     }
+     o.at();
+     metal(steel).cyl(0,4.5,0,.3,1.4,8,.2).cyl(0,5.9,0,.03,1.5,5);
+     o.col(0x5cecff).mat(2).box(0,5.86,0,.16,.16,.16);
+     plain(dark).box(0,.32,1.13,.8,1.7,.08);
+   }else{
+     metal(olive).box(0,.32,-.3,5.2,3.1,4.2);
+     metal(steel).box(0,3.42,-.3,5.5,.26,4.5).box(0,3.68,-.3,3.6,.5,4.1,.7,1);
+     plain(dark).box(0,.32,1.82,3.5,2.6,.1);
+     paint().box(0,2.98,1.84,5.1,.34,.08);
+     for(const x of [-2.2,2.2]){
+       metal(steel).box(x,.32,2.6,.22,5,.22).box(x,4.1,1.2,.16,.16,3);
+       o.col(0xe9b530).mat(.02,.2).box(x,.32,2.6,.5,.5,.5);
+     }
+     metal(steel).box(0,5.12,2.6,4.7,.3,.3);
+     metal(0x3d464c).box(.7,4.62,2.6,.5,.5,.5).cyl(.7,3.72,2.6,.03,.9,5);
+     o.col(0xffad38).mat(2).box(-2.2,5.44,2.6,.16,.16,.16);
+     metal(steel).cyl(-1.9,3.68,-1.6,.32,1.1,8,.26);
+   }
+   return o.done();
+ };
  S.tracer=(color=0xffcf77)=>new Z().bone(17).col(color,1).mat(3).box(0,-.5,0,1,1,1).done();
  (ut.Models = S),
       (ut.BONE = W),

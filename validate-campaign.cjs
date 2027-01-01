@@ -23,7 +23,7 @@ function replayCampaign({seed,days=WG.lastTechDay,period=35,operation='nuke',bas
           if(!q)break;
           const cash=sim.purse;
           assert(q.cost>0&&cash>=q.cost&&q.gain===q.bid-q.cost);
-          assert(sim.k[q.side].threats[kind]);
+          assert(WG.DEFENSES.find(d=>d.id===kind).day||sim.k[q.side].threats[kind],'towers open by day, batteries by threat');
           assert(sim.sellBase(q.side,kind));
           assert(!sim.sellBase(q.side,kind),'full stores cannot be sold twice');
           assert.equal(sim.purse,cash+q.gain);

@@ -11,7 +11,7 @@ test('tank kits are offered only once the buyer\u2019s tank has taken anti-tank 
   assert.equal(s.baseQuote(0,'era').reason,'No hostile anti-tank fire');
   assert.equal(s.baseQuote(0,'aps').reason,'No hostile anti-tank rockets');
   assert(!s.sellBase(0,'era')&&!s.sellBase(0,'aps'));
-  assert(!s.defenseStock().some(d=>d.kit));
+  assert(!s.defenseStock().some(d=>d.kit&&!d.tower));
   tank(s,0);
   s.batter(s.k[0],10);
   assert(!s.k[0].threats.era,'rifle fire is not anti-tank fire');
@@ -21,7 +21,7 @@ test('tank kits are offered only once the buyer\u2019s tank has taken anti-tank 
   s.batter(s.k[0],10,'shaped');
   assert.equal(s.baseQuote(0,'aps').reason,'');
   assert.equal(s.baseQuote(1,'era').reason,'No hostile anti-tank fire','the other buyer has seen none');
-  assert.deepEqual(s.defenseStock().filter(d=>d.kit).map(d=>d.id),['era','aps']);
+  assert.deepEqual(s.defenseStock().filter(d=>d.kit&&!d.tower).map(d=>d.id),['era','aps']);
 });
 
 test('reactive armor blunts one hit per tile and is refilled between waves',()=>{
@@ -113,4 +113,101 @@ test('infantry thins out from day 11 and never below 55 percent',()=>{
   const s=new Sim(5);
   const share=day=>{s.day=day;return +s.infantryShare().toFixed(3)};
   assert.deepEqual([1,10,11,12,14,16,17,30].map(share),[1,1,.925,.85,.7,.55,.55,.55]);
+});
+
+test('towers open by day, work without trucks and stop when their stock is spent',()=>{
+  const s=closing(new Sim(5));
+  assert.equal(s.baseQuote(0,'barracks').reason,'');
+  assert.equal(s.baseQuote(0,'hive').reason,'Opens after day 5');
+  assert.equal(s.baseQuote(0,'bay').reason,'Opens after day 10');
+  assert.deepEqual(s.defenseStock().map(d=>d.id),['barracks']);
+  const q=s.baseQuote(0,'barracks');
+  assert(s.sellBase(0,'barracks'));
+  assert.equal(s.profit,q.gain);
+  const k=s.k[0],tw=k.towers.barracks;
+  assert(tw.x<0&&s.k[1].towers.barracks===undefined,'it stands on the buyer\u2019s side only');
+  s.phase='war';s.drain();
+  const queue=k.queue;
+  for(let t=0;t<12.5;t+=T.STEP)s.towerStep(k,T.STEP);
+  assert.equal(k.queue,queue+2*T.SQUAD,'first squad after four seconds, then every eight');
+  for(let t=0;t<90;t+=T.STEP)s.towerStep(k,T.STEP);
+  assert.equal(k.queue,queue+10*T.SQUAD);
+  assert.equal(s.defenseAmmo(0,'barracks').ammo,0);
+  assert.equal(s.drain().filter(e=>e.type==='tower').length,10);
+  s.phase='dawn';
+  const refill=s.baseQuote(0,'barracks');
+  assert(refill.restock&&refill.quantity===10&&refill.cost<q.cost);
+  assert(s.sellBase(0,'barracks'));
+  assert.equal(s.defenseAmmo(0,'barracks').ammo,10);
+});
+
+test('a drone tower launches from its own roof and stops without power',()=>{
+  const s=war(8),k=s.k[0];
+  s.fitDefense(k,'hive');
+  s.men.length=0;
+  const foe=s.spawn(1,0);
+  s.drain();
+  for(let t=0;t<3;t+=T.STEP)s.towerStep(k,T.STEP);
+  const shot=s.drain().find(e=>e.type==='shot');
+  assert(shot&&shot.drone&&shot.side===0);
+  assert.deepEqual([shot.x,shot.z],[k.towers.hive.x,k.towers.hive.z]);
+  assert.equal(s.shots[0].tgt,foe);
+  assert(s.k[1].threats.laser,'the other side now wants lasers');
+  assert.equal(s.defenseAmmo(0,'hive').ammo,17);
+  s.emp=30;
+  for(let t=0;t<12;t+=T.STEP)s.towerStep(k,T.STEP);
+  assert.equal(s.defenseAmmo(0,'hive').ammo,17);
+});
+
+test('a mech bay builds up to the limit and cycles through unlocked machines',()=>{
+  const s=war(14),k=s.k[1];
+  s.fitDefense(k,'bay');
+  for(let t=0;t<120;t+=T.STEP)s.towerStep(k,T.STEP);
+  const mine=s.mechs.filter(m=>m.s===1);
+  assert.equal(mine.length,3,'day 14 allows three mechs');
+  assert.deepEqual(mine.map(m=>m.tier),[14,13,12]);
+  assert.equal(s.defenseAmmo(1,'bay').ammo,0);
+  assert.equal(s.mechs.filter(m=>m.s===0).length,0);
+});
+
+test('fire support and an advancing front destroy towers, and the buyer orders again at full price',()=>{
+  const s=closing(new Sim(5));
+  const first=s.baseQuote(0,'barracks');
+  assert(s.sellBase(0,'barracks'));
+  const k=s.k[0],tw=k.towers.barracks;
+  s.phase='war';s.drain();
+  s.blastTowers(k,tw.x+30,tw.z,4,90);
+  assert.equal(tw.hp,tw.max,'a distant blast does nothing');
+  s.blastTowers(k,tw.x+1,tw.z,4,90);
+  assert(tw.hp<tw.max&&tw.hp>tw.max-90);
+  // The front passes the tower.
+  s.front=tw.x-6;
+  let t=0;
+  for(;t<30&&k.towers.barracks;t+=T.STEP)s.towerStep(k,T.STEP);
+  assert(!k.towers.barracks&&t>5&&t<11,'about nine seconds under the guns');
+  assert.equal(k.base.barracks,0);
+  assert.deepEqual(s.defenseAmmo(0,'barracks'),{ammo:0,capacity:0});
+  assert.equal(s.drain().filter(e=>e.type==='towerdown').length,1);
+  s.phase='dawn';
+  const again=s.baseQuote(0,'barracks');
+  assert(!again.restock&&again.reason==='');
+  assert.equal(again.cost,first.cost);
+  assert(s.sellBase(0,'barracks')&&k.towers.barracks.hp===k.towers.barracks.max);
+});
+
+test('batteries aim at towers only when there are towers, so older replays are unchanged',()=>{
+  const run=tower=>{
+    const s=war(6);
+    if(tower)s.fitDefense(s.k[1],'barracks');
+    for(let i=0;i<8;i++)s.spawn(1,0);
+    s.deliver({side:0,good:3,price:100,cost:50,load:WG.hardware.find(h=>h.slot===3&&h.day===6)});
+    const aimed=[];
+    for(let t=0;t<20;t+=T.STEP){s.kingdom(s.k[0],T.STEP);for(const e of s.drain())if(e.type==='shot')aimed.push(e.tz)}
+    return {aimed,draws:s.r()};
+  };
+  const plain=run(false),again=run(false),sited=run(true);
+  assert.deepEqual(plain,again,'deterministic');
+  assert(plain.aimed.length>=5);
+  assert(sited.aimed.some(z=>Math.abs(z-(-22.5))<1.5),'at least one rocket went for the tower');
+  assert(!plain.aimed.some(z=>z<-20));
 });

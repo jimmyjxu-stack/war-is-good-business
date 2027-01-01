@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 2.0.0-alpha.3
+# War Is Good Business · Modern Warfare 2.0.0-alpha.4
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,12 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 2.0.0-alpha.4
+
+**Towers.** Three between-wave contracts that keep the battle moving without a truck. The recruiting tower (after day 1) sends a squad every 8 seconds, ten per stock. The drone tower (after day 5) launches a drone from its roof every 5 seconds, eighteen per stock, and needs power. The mech bay (after day 10) builds a mech every 26 seconds up to the side's limit, three per stock, and needs power. Towers stand on the buyer's flank. Enemy fire support aims 22% of its non-drone rounds at them, and a front line that passes a tower tears it down in about nine seconds. A destroyed tower ends the contract, so the buyer pays full price for the next one. In two seeded replays the scripted buyer's towers made 149 and 317 units and 5 and 10 towers were destroyed. In 32 scripted campaigns, 22 completed day 16.
+
+**Deepfake order.** The Fake Recall is now a deepfake order: the leading army sees its own general call a retreat. Rules are unchanged. `base-shop.cjs` still expects the old name.
 
 ## Changes in 2.0.0-alpha.3
 

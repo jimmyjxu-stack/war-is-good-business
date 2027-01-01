@@ -649,7 +649,13 @@
         });
       }
       lateTech(sim,alpha,dt){
-        const {energy,walkers}=this.m;
+        const {energy,walkers}=this.m,towers=this.m.towers||(this.m.towers={});
+        for(const mesh of Object.values(towers))mesh.clear();
+        for(const k of sim.k)for(const id in k.towers||{}){
+          const tw=k.towers[id],mesh=towers[id]||(towers[id]=this.mesh(ut.Models.tower(id),2));
+          mesh.push(tw.x,at.height(tw.x,tw.z)-.12,tw.z,k.i?-Math.PI/2:Math.PI/2,0,0,0,0,...W[k.i],Math.max(0,.5-tw.hurt*3),1,0,0,0);
+        }
+        for(const mesh of Object.values(towers))if(mesh.count)mesh.upload();
         for(const mesh of Object.values(walkers))mesh.clear();
         for(const m of sim.mechs||[]){
           if(m.dead)continue;
@@ -918,6 +924,15 @@
             for(let i=0;i<4;i++)this.later(.32+i*.16,()=>this.sparkle((u.side?1:-1)*46,7,(Math.random()-.5)*12,22,[2,6,10],5));
             break;
           }
+          case 'towerdown': {
+            const y=m(u.x,u.z);
+            this.sparkle(u.x,y+2.5,u.z,40,[9,5.2,1.6],9);
+            this.sparkle(u.x,y+1,u.z,24,[2.4,2.2,2],4);
+            break;
+          }
+          case 'tower':
+            if(u.kind!=='barracks')this.sparkle(u.x,m(u.x,u.z)+(u.kind==='hive'?5.6:3),u.z,6,u.kind==='hive'?[2,6,10]:[10,6,2],3);
+            break;
           case 'aps':
             // The interceptor meets the round a few meters short of the turret.
             this.sparkle(u.x, m(u.x, u.z) + 2.6, u.z, 18, [9, 7, 3.4], 6.5);
@@ -1770,6 +1785,7 @@
           this.G.gl.enable(this.G.gl.CULL_FACE),
           p.rounds.forEach(mesh=>{if(mesh.count)mesh.draw()}),
           Object.values(p.walkers).forEach(mesh=>{if(mesh.count)mesh.draw()}),
+          Object.values(p.towers||{}).forEach(mesh=>{if(mesh.count)mesh.draw()}),
           !m && p.tracers.draw(),
           !m && p.energy.count && p.energy.draw(),
           !m && this.satellite?.draw(),

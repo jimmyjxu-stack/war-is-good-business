@@ -18,7 +18,9 @@ function close(s, ...ids) {
   // and eligibility are exercised separately with the actual dealer.
   if (ids.length) s.offers = ids.map(id=>({id,sold:false}));
 }
-const empty = {ciws:0,dome:0,laser:0,patriot:0,era:0,aps:0};
+const empty = {ciws:0,dome:0,laser:0,patriot:0,era:0,aps:0,barracks:0,hive:0,bay:0};
+// Towers open by day, not by threat, and have their own tests.
+const batteryStock=(sim,...a)=>sim.defenseStock(...a).filter(d=>!d.tower);
 // Tank kits have their own contracts and tests. These cover the four HQ batteries.
 const batteries = WG.DEFENSES.filter(d=>!d.kit);
 
@@ -59,9 +61,9 @@ test('a later day, a parked shipment and an unfired mortar never unlock a defens
   s.deploy(s.k[0],'evac',7,8);
   s.hardwareStep(s.k[0],.1);
   close(s);
-  assert.deepEqual(s.defenseStock(),[]);
-  assert.equal(s.suggestedDefense(),null);
-  for(const system of WG.DEFENSES)for(const k of s.k){
+  assert.deepEqual(batteryStock(s),[]);
+  assert(WG.DEFENSES.find(d=>d.id===s.suggestedDefense()).tower,'with no threat only a tower is on offer');
+  for(const system of WG.DEFENSES.filter(d=>!d.tower))for(const k of s.k){
     const q=s.baseQuote(k.i,system.id);
     assert(!q.unlocked);
     assert.match(q.reason,/No hostile/);
@@ -70,7 +72,7 @@ test('a later day, a parked shipment and an unfired mortar never unlock a defens
   assert.equal(s.purse,4000);
   s.nextDay();
   assert.equal(s.day,17);
-  assert.deepEqual(s.defenseStock(),[]);
+  assert.deepEqual(batteryStock(s),[]);
 });
 
 test('the buyer under attack unlocks the matching contract and skipping keeps the offer',()=>{
@@ -83,9 +85,9 @@ test('the buyer under attack unlocks the matching contract and skipping keeps th
     attack(s,side,tier,slot);
     assert(!s.sellBase(side,expected[0]));
     close(s);
-    for(const stock of [s.defenseStock(),s.defenseStock(side)])
+    for(const stock of [batteryStock(s),batteryStock(s,side)])
       assert.deepEqual(stock.map(d=>d.id),expected);
-    assert.deepEqual(s.defenseStock(1-side),[]);
+    assert.deepEqual(batteryStock(s,1-side),[]);
     assert.equal(s.suggestedDefense(),expected.at(-1));
     for(const kind of expected){
       assert.equal(s.baseQuote(side,kind).reason,'');
@@ -94,7 +96,7 @@ test('the buyer under attack unlocks the matching contract and skipping keeps th
     s.nextDay();
     assert.deepEqual([s.purse,s.profit,s.baseSale,s.offers],[4000,0,null,[]]);
     close(s);
-    assert.deepEqual(s.defenseStock(side).map(d=>d.id),expected);
+    assert.deepEqual(batteryStock(s,side).map(d=>d.id),expected);
     assert.deepEqual(s.k.map(k=>k.base),[empty,empty]);
   }
 });
@@ -104,11 +106,11 @@ test('an active combat sortie creates Patriot demand, a disabled or grounded fli
   s.emp=3;
   s.stock(a,s.item(3,9),2);
   s.hardwareStep(a,.1);
-  assert.deepEqual(s.defenseStock(),[]);
+  assert.deepEqual(batteryStock(s),[]);
   s.emp=0;
   s.hardwareStep(a,.1);
-  assert.deepEqual(s.defenseStock(1).map(d=>d.id),['patriot']);
-  assert.deepEqual(s.defenseStock(0),[]);
+  assert.deepEqual(batteryStock(s,1).map(d=>d.id),['patriot']);
+  assert.deepEqual(batteryStock(s,0),[]);
 });
 
 test('each contract credits its margin once, leaves the crew available and never consumes a truck',()=>{
@@ -192,7 +194,7 @@ test('installed hardware and empty ammunition persist after either field order b
     const fresh=new WG.Sim(73);
     assert.deepEqual(fresh.k.map(k=>k.base),[empty,empty]);
     assert.deepEqual(fresh.k.map(k=>k.defense),[{},{}]);
-    assert.deepEqual(fresh.defenseStock(),[]);
+    assert.deepEqual(batteryStock(fresh),[]);
   }
 });
 

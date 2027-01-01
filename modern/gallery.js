@@ -130,6 +130,9 @@ void main(){
   built('hq-east', 'Buildings', 'Headquarters, Eastern Coalition', () => ({ verts: M.castle(0, armed) }), { team: 0, mode: 1, inst: fixed, note: 'Shown with all four defenses fitted: CIWS, Iron Dome, laser battery and Patriot.' });
   built('hq-west', 'Buildings', 'Headquarters, Western Alliance', () => ({ verts: M.castle(1, armed) }), { team: 1, mode: 1, inst: fixed, note: 'Shown with all four defenses fitted: CIWS, Iron Dome, laser battery and Patriot.' });
   built('retrofit', 'Buildings', 'HQ Retrofit', () => ({ verts: M.fort(1, upgrades.mason.max) }), { mode: 1, inst: fixed, note: 'Armor added by the HQ Retrofit upgrade, at level ' + upgrades.mason.max + '.' });
+  for (const d of WG.DEFENSES.filter(d => d.tower)) {
+    built('tower-' + d.id, 'Buildings', d.name, () => ({ verts: M.tower(d.id) }), { team: 0, note: 'Sold to either side after day ' + d.day + '. ' + d.text });
+  }
   for (const id of Object.keys(M.WORKS)) {
     const level = Math.min(upgrades[id]?.max || 1, 4);
     built('works-' + id, 'Depot', upgrades[id]?.name || id, () => ({ verts: M.works(id, level) }), { mode: 2, inst: fixed, note: 'Built at your depot by this upgrade. Shown at level ' + level + '.' });

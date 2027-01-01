@@ -44,8 +44,8 @@
       },
       {
         id: "orders",
-        name: "Fake Recall",
-        text: "Force the leading army back once.",
+        name: "Deepfake Order",
+        text: "A deepfaked general orders the leading army to retreat. Single use.",
         cost: 70,
         grow: 1.5,
         max: 99,
@@ -68,7 +68,18 @@
       {id:'era', name:'Reactive armor', cost:150, margin:95, capacity:6, threat:'anti-tank fire', kit:true,
         text:'Six explosive tiles for the buyer\u2019s tanks. Each blunts one rocket, missile or tank round.'},
       {id:'aps', name:'Trophy APS', cost:420, margin:260, capacity:4, threat:'anti-tank rockets', kit:true,
-        text:'Four interceptors for the buyer\u2019s tanks. Each destroys one incoming rocket, missile or drone. Needs power.'}
+        text:'Four interceptors for the buyer\u2019s tanks. Each destroys one incoming rocket, missile or drone. Needs power.'},
+      // Production towers stand on the buyer's flank and work without a truck.
+      // Enemy fire support and an advancing front can destroy them.
+      {id:'barracks', name:'Recruiting tower', cost:240, margin:150, capacity:10, day:1, kit:true,
+        tower:{hp:420,every:8,x:34,z:-22.5},
+        text:'Sends a squad to the front every 8 seconds with no truck needed. Ten squads per stock. Enemy fire can destroy it.'},
+      {id:'hive', name:'Drone tower', cost:380, margin:240, capacity:18, day:5, kit:true,
+        tower:{hp:360,every:5,x:37,z:16.5,top:5.6,power:true},
+        text:'Launches an attack drone every 5 seconds while the side has power. Eighteen drones per stock.'},
+      {id:'bay', name:'Mech bay', cost:560, margin:360, capacity:3, day:10, kit:true,
+        tower:{hp:620,every:26,x:29.5,z:17,power:true},
+        text:'Builds a mech every 26 seconds, up to the side\u2019s limit, while it has power. Three mechs per stock.'}
     ],
     at = [
       [-1 / 0, "Unpaid Volunteer"],
@@ -139,6 +150,7 @@
       NEWS_GAP: 4,
       ROOM: 8,
       ERA_SHAPED: .4, ERA_KINETIC: .85,
+      TOWER_SIEGE: 45, TOWER_AIM: .22,
       THIN_DAY: 10, THIN: .075, THIN_MAX: .45,
       RAM_DAY: 4,
       RAM_LEAD: 0.35,
@@ -170,8 +182,8 @@
       {
         id: "inspection",
         name: "Comms Check",
-        text: "HQ verifies every radio call. Fake recalls are disabled today.",
-        brief: "no fake recalls",
+        text: "HQ verifies every video call. Deepfake orders are disabled today.",
+        brief: "no deepfake orders",
       },
       {
         id: "payday",
@@ -321,18 +333,18 @@
         make: (r, t, a) => ({
           from: "Radio operator",
           text: [
-            `One spare recall code. ${ut.fmt(Math.round(a * 0.7))} and I never heard your voice.`,
+            `One cloned voice model of their general. ${ut.fmt(Math.round(a * 0.7))} and I never heard yours.`,
             `HQ printed a spare authorization slip. I'll put your name on it for ${ut.fmt(Math.round(a * 0.7))}.`,
-            `I can put one recall through for ${ut.fmt(Math.round(a * 0.7))}. Call it a roaming fee.`,
+            `I can render one retreat order for ${ut.fmt(Math.round(a * 0.7))}. Call it a compute fee.`,
           ],
-          hint: "Gain one fake recall.",
-          a: "Buy recall",
+          hint: "Gain one deepfake order.",
+          a: "Buy deepfake",
           b: "Report it",
         }),
         can: (r, t) => r.purse >= Math.round(t.n * 0.7) + r.breadMin(),
         a(r, t) {
           const a = Math.round(t.n * 0.7);
-          return r.earn(-a), r.orders++, "One fake recall ready to transmit.";
+          return r.earn(-a), r.orders++, "One deepfake order ready to send.";
         },
         b: () => [
           "HQ transfers the operator to a station with no radio.",
@@ -571,11 +583,11 @@
             fee: e,
             from: "Radio monitor",
             text: [
-              `I logged ${r.forged} fake recalls in your voice. ${ut.fmt(e)} keeps the recording out of the briefing.`,
-              `Same background jingle on all ${r.forged} fake recalls. Pay ${ut.fmt(e)} or HQ gets the tape.`,
-              `All ${r.forged} fake recalls end with “thanks for your business.” I'll lose the tape for ${ut.fmt(e)}.`,
+              `I traced ${r.forged} deepfaked orders to your render farm. ${ut.fmt(e)} keeps the logs out of the briefing.`,
+              `Same lip-sync glitch on all ${r.forged} deepfakes. Pay ${ut.fmt(e)} or HQ gets the file.`,
+              `The general blinks on the same frame in all ${r.forged} deepfakes. I'll lose the file for ${ut.fmt(e)}.`,
             ],
-            hint: `Refuse or time out and recalls drop from ${r.fooled().toFixed(1)}s to ${r.fooled(2).toFixed(1)}s.`,
+            hint: `Refuse or time out and deepfakes drop from ${r.fooled().toFixed(1)}s to ${r.fooled(2).toFixed(1)}s.`,
             a: "Pay up",
             b: "Let it air",
           };
@@ -816,7 +828,7 @@
       {
         id: "letters",
         name: "Open Channel",
-        text: "Start with two fake recalls. Both HQs catch on sooner.",
+        text: "Start with two deepfake orders. Both HQs catch on sooner.",
         orders: 2,
         trust: 2,
       },
@@ -857,7 +869,7 @@
       {
         id: "fog",
         name: "Fog of War",
-        text: "Start with three fake recalls. Nobody can check the paperwork, so cargo costs 8% more.",
+        text: "Start with three deepfake orders. Nobody can check the paperwork, so cargo costs 8% more.",
         orders: 3,
         cost: [1.08, 1.08, 1.08, 1.08],
       },
@@ -907,7 +919,7 @@
           shields: 0,
           powder: 0,
           fire: 0,
-          base: { ciws: 0, dome: 0, laser: 0, patriot: 0, era: 0, aps: 0 },
+          base: { ciws: 0, dome: 0, laser: 0, patriot: 0, era: 0, aps: 0, barracks: 0, hive: 0, bay: 0 },
           threats: {},
           gate: W.GATE * (e.gate || 1),
           gateMax: W.GATE * (e.gate || 1),
@@ -1170,9 +1182,9 @@
     }
     forge() {
       if (this.phase !== "war") return !1;
-      if (this.orders <= 0) return this.emit("deny", { text: "No fake recalls left" }), !1;
+      if (this.orders <= 0) return this.emit("deny", { text: "No deepfake orders left" }), !1;
       if (this.is("inspection"))
-        return this.emit("deny", { text: "Comms check blocks fake recalls today" }), !1;
+        return this.emit("deny", { text: "Comms check blocks deepfake orders today" }), !1;
       const t = this.lead >= 0 ? 0 : 1;
       return this.k[t].rout > 0
         ? !1
@@ -1186,14 +1198,15 @@
     // installations in the catalog so players can see why a bid is closed.
     get baseSale(){return this.baseSales.at(-1)??null}
     defenseStock(side) {
-      return defenses.filter(({id})=>this.k.some(k=>(side==null||k.i===side)&&k.threats[id]));
+      return defenses.filter(({id,day})=>day?this.day>=day:this.k.some(k=>(side==null||k.i===side)&&k.threats[id]));
     }
     suggestedDefense() {
       const stock=this.defenseStock();
       // Prefer an actionable contract, then a dry battery or a newly
       // threatened buyer over topping up a nearly full installation.
       let choice=stock[0]?.id??null,best=-1;
-      for(const {id} of stock)for(const side of [0,1]){
+      // On a tie a threatened battery comes before a tower.
+      for(const {id} of [...stock.filter(d=>d.tower),...stock.filter(d=>!d.tower)])for(const side of [0,1]){
         const q=this.baseQuote(side,id);
         if(q.reason)continue;
         const rank=q.restock?(q.ammo?1-q.ammo/q.capacity:3):2;
@@ -1210,7 +1223,7 @@
       const system=defenses.find(d=>d.id===kind);
       if(!system||(side!==0&&side!==1))return null;
       const buyer=this.k[side],level=buyer.base[kind],installed=level>0;
-      const unlocked=!!buyer.threats[kind],restock=installed;
+      const unlocked=system.day?this.day>=system.day:!!buyer.threats[kind],restock=installed;
       const {ammo}=this.defenseAmmo(side,kind),capacity=system.capacity;
       const quantity=capacity-ammo;
       // A full refill costs half the initial package. Charge and earn on
@@ -1220,7 +1233,7 @@
       const gain=Math.round(system.margin*scale*(1+.6*Math.max(0,this.terr(side)))*
         (1-buyer.penalty)*(1+.35*this.upg.service)*(this.is('fair')?1.3:1));
       const reason=this.phase!=="dawn"?"Available between waves":
-        !unlocked?"No hostile "+system.threat:
+        !unlocked?(system.day?"Opens after day "+system.day:"No hostile "+system.threat):
         !quantity?"Ammo full":
         this.purse-(this.operation?.cost||0)<cost?"Insufficient funds":"";
       return {side,kind,level,installed,unlocked,restock,ammo,capacity,quantity,cost,bid:cost+gain,gain,reason};
@@ -1526,6 +1539,7 @@
           if(!this.disabled(a.i,4))this.kingdom(a,t);
           this.cover(a,t);
           this.defend(a,t);
+          if(this.phase==='war')this.towerStep(a,t);
         }
         this.landTankRounds(t);
         this.mechStep(t);
@@ -1697,6 +1711,10 @@
         const attackCrowd=[5,6,10,12,13,14,15,16].includes(tier);
         let target=attackCrowd&&troops.length?null:armor;
         if(!target&&!drone&&tier<11)target=this.supportTarget(team,tier,troops.length);
+        // Batteries spare some rounds for the enemy's towers. No random
+        // draw is made while there is nothing to aim at.
+        const sites=drone?[]:Object.values(enemy.towers);
+        if(sites.length&&this.r()<W.TOWER_AIM)target=sites[this.r.int(sites.length)];
         if(!target&&troops.length){
           // Avoid sending entire salvos after the same squad. The committed
           // targets of rockets or drones already in flight influence the next shot.
@@ -1735,7 +1753,7 @@
         }
       }
     }
-    launch(team,target,tier,slot,dt){
+    launch(team,target,tier,slot,dt,from){
       const side=team.i, drone=this.droneRound(slot,tier);
       const rocket=!drone&&tier===6, missile=!drone&&tier>=9;
       const meta={uid:++this.shotNumber,side,tier,slot,drone,rocket,missile};
@@ -1751,7 +1769,7 @@
         source=ut.airMuzzle(team.hardware[ut.flights[tier]],tier===14?(team.hardware.quad.passes%4===1?-1:1):0);
       }else if(drone){
         team.droneFlash=0;
-        source=ut.dronePort?.(side,port);
+        source=from||ut.dronePort?.(side,port);
       }else if(missile){
         const kind=tier===9?'gunship':'jet';
         source=ut.airPose?.(kind,side,ut.airTime(team,kind));
@@ -2108,6 +2126,51 @@
         }
       }
     }
+    // Towers turn one sale into a steady stream of units for that side.
+    towerStep(team,dt){
+      const dir=team.i?-1:1;
+      for(const id in team.towers){
+        const tw=team.towers[id],kit=team.kits[id],spec=tw.spec;
+        tw.hurt+=dt;
+        // An enemy line that has passed the tower tears it down.
+        if(dir*(this.front-tw.x)<-2)this.hitTower(team,id,W.TOWER_SIEGE*dt);
+        if(!team.towers[id]||!kit.ammo||team.rout||(spec.power&&this.offline(team.i)))continue;
+        if((tw.t-=dt)>0)continue;
+        tw.t=spec.every;
+        if(id==='barracks')team.queue+=W.SQUAD;
+        else if(id==='hive'){
+          const enemy=this.k[1-team.i];
+          let target=enemy.ram&&-dir*enemy.ram.x>=0?enemy.ram:null,best=-Infinity;
+          if(!target)for(const m of this.mechs)if(m.s!==team.i&&!m.dead&&-dir*m.x>best){best=-dir*m.x;target=m}
+          if(!target)for(const u of this.men)if(u.s!==team.i&&!u.dead&&-dir*u.x>best){best=-dir*u.x;target=u}
+          if(!target){tw.t=1;continue}
+          this.launch(team,target,8,1,dt,{x:tw.x,y:V.height(tw.x,tw.z)+spec.top,z:tw.z});
+        }else{
+          if(this.mechs.filter(m=>m.s===team.i&&!m.dead).length>=this.mechLimit()){tw.t=2;continue}
+          const tiers=[11,12,13,14,16].filter(t=>t<=Math.max(11,this.day));
+          this.deliverMech(team.i,tiers[tiers.length-1-tw.built%Math.min(3,tiers.length)]);
+        }
+        tw.built++;kit.ammo--;
+        this.stats.towerUnits=(this.stats.towerUnits||0)+1;
+        this.emit('tower',{side:team.i,kind:id,x:tw.x,z:tw.z,left:kit.ammo});
+      }
+    }
+    hitTower(team,id,damage){
+      const tw=team.towers[id];
+      if(!tw||damage<=0)return;
+      tw.hp-=damage;tw.hurt=0;
+      if(tw.hp>0)return;
+      // The contract is gone with the building. The buyer needs a new one.
+      delete team.towers[id];delete team.kits[id];team.base[id]=0;
+      this.stats.towersLost=(this.stats.towersLost||0)+1;
+      this.emit('towerdown',{side:team.i,kind:id,x:tw.x,z:tw.z});
+    }
+    blastTowers(team,x,z,radius,damage){
+      for(const id in team.towers){
+        const tw=team.towers[id],d=Math.hypot(tw.x-x,tw.z-z);
+        if(d<radius+2.5)this.hitTower(team,id,damage*(1-d/(radius+4)));
+      }
+    }
     // A shaped charge (rocket, missile, drone) or a tank round first meets
     // the buyer's kits. Trophy needs power and only stops shaped charges.
     armorKit(team,tank,damage,kind){
@@ -2359,6 +2422,7 @@
             const radius=light?2.35:hunter?2.65:gunship?4.12:a.missile?4.35:a.drone?3.4+Math.min(level,6)*.12:3.4+level*.12;
             const damage=light?42+2*(a.tier-8):hunter?145:gunship?92:a.missile?96:52+Math.min(level,6)*3.5;
             this.blastHardware(n,a.x1,a.y1,a.z1,radius,damage);
+            this.blastTowers(n,a.x1,a.z1,radius,damage);
             if(w&&Math.hypot(w.x-a.x1,w.z-a.z1)<4){
               this.batter(n,light?49:hunter?276:gunship?282:a.missile?207:80+Math.min(level,6)*9,
                 a.drone||a.missile||a.rocket?'shaped':undefined);
