@@ -6,7 +6,9 @@
   const SITE = 'https://xudesignstudio.com/';
   // Managed by studio-support in the asset library. Store builds strip everything between the markers.
   const slot = `<!--xu-support:start--><nav data-xu-support="1" aria-label="Support Xu Design Studio" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:8px 0;max-width:100%;flex-basis:auto;position:static;font-family:inherit;line-height:1.35;text-transform:none;letter-spacing:normal"><span style="flex-basis:100%;font-size:13px;font-weight:500;text-align:center;color:inherit">Support Xu Design Studio</span><a href="https://ko-fi.com/xudesignstudio" target="_blank" rel="noopener noreferrer" aria-label="Tip on Ko-fi (opens in a new tab)" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:6px 12px;border:1px solid currentColor;border-radius:9px;color:inherit;text-decoration:underline;text-underline-offset:3px;font-size:14px;font-weight:600;white-space:normal;text-align:center;width:auto;max-width:100%">Tip on Ko-fi ↗</a></nav><!--xu-support:end-->`;
-  const tips = slot.replace(/<!--.*?-->/g, '');
+  const pitch = `<!--tip-copy:start--><h2 id="studioTitle">Support the studio</h2><p>I’m Jimmy. I make games in San Francisco. War Is Good Business is free to play, with no ads and no account.</p><p>If you enjoyed it, a tip on Ko-fi helps me make the next one. Tips don’t change prices, unlock cargo or affect your records.</p><!--tip-copy:end-->`;
+  const shown = html => html.replace(/<!--.*?-->/g, '');
+  const tips = shown(slot);
   const count = action => U.stats?.studio?.(action);
   const el = id => document.getElementById(id);
 
@@ -17,8 +19,9 @@
     const marks = [...days.values()].map(lead => Math.abs(lead) < .08 ? '⬜' : lead > 0 ? '🟥' : '🟦');
     return (marks.length > limit ? '… ' : '') + marks.slice(-limit).join('');
   }
-  function result(g, daily) {
-    const day = daily ? 'Daily operation ' + U.Meta.dayKey() : g.cause.name;
+  // dailyKey is the date the daily operation started on. A run can end after midnight UTC.
+  function result(g, dailyKey) {
+    const day = dailyKey ? 'Daily operation ' + dailyKey : g.cause.name;
     return ['War Is Good Business · ' + day,
       g.day + (g.day === 1 ? ' day · ' : ' days · ') + U.fmt(g.profit) + ' profit · ' + U.rank(g.profit).name,
       front(g.history)].filter(Boolean).join('\n');
@@ -67,9 +70,7 @@
     if (sheet.open) return;
     const close = '<button class="x" data-close aria-label="Close">' + icon('close') + '</button>';
     sheet.innerHTML = close + '<div class="eyebrow"><span class="emblem">' + window.emblem + '</span>Xu Design Studio</div>' +
-      (tips ? '<h2 id="studioTitle">Support the studio</h2>' +
-        '<p>I’m Jimmy. I make games in San Francisco. War Is Good Business is free to play, with no ads and no account.</p>' +
-        '<p>If you enjoyed it, a tip on Ko-fi helps me make the next one. Tips don’t change prices, unlock cargo or affect your records.</p>' + tips
+      (tips ? shown(pitch) + tips
         : '<h2 id="studioTitle">From the studio</h2>' +
         '<p>I’m Jimmy. I make games in San Francisco. Thanks for playing War Is Good Business.</p>') +
       '<div class="studioMore"><button class="secondary" data-share><span aria-live="polite">Share the game</span></button>' +

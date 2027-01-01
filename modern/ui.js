@@ -451,7 +451,8 @@
    '<div class="actions">'+button(war.daily?'daily':'start',war.daily?'Retry daily':'New campaign','R')+button('share','Share result','','secondary')+(war.daily?button('start','New campaign','','secondary'):button('daily','Daily operation','D','secondary'))+button('home','Main menu','','secondary')+'</div>'+
    '<details class="tally"><summary>Your ten best</summary>'+recordTable(meta.records(),m.place)+'</details></div>');
    U.bindChart(g,tip);
-   this.result=U.studio.result(g,war.daily);
+   this.result=U.studio.result(g,war.dailyKey);
+   el('screen').querySelector('[data-a="share"] span').ariaLive='polite';
   }
  };
 })(WG);

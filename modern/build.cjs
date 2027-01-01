@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),read=f=>fs.readFileSync(path.join(__dirname,f)),str=f=>read(f).toString(),data=(f,t)=>'data:'+t+';base64,'+read(f).toString('base64');
 const art={},sounds={};
-// A store build (WGB_STORE=itch) leaves out the studio's outside support links. The store page takes payments.
-const store=code=>process.env.WGB_STORE?code.replace(/<!--xu-support:start-->[\s\S]*?<!--xu-support:end-->/g,''):code;
+// A store build (WGB_STORE=itch) leaves out the studio's support link and the words that ask for a tip. The store page takes payments.
+const store=code=>process.env.WGB_STORE?code.replace(/<!--(xu-support|tip-copy):start-->[\s\S]*?<!--\1:end-->/g,''):code;
 const stats=JSON.parse(str('stats-config.json'));
 if(stats && (!['us','eu'].includes(stats.region) || typeof stats.token !== 'string' ||
     !/^phc_[a-zA-Z0-9_-]{16,150}$/.test(stats.token)))
