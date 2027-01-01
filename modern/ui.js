@@ -93,9 +93,10 @@
   '<h3>Supply progression</h3><div class="tableScroll"><table><tr><th>Day</th>'+categories.map(t=>'<th>'+t+'</th>').join('')+'</tr>'+
   Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
-  (U.stats.available?'<h3>Play stats</h3>'+
+  (U.stats.available?'<h3>Play stats</h3>'+(U.stats.allowed?
    '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.'+(U.studio?' It counts when someone opens the studio panel, follows its links or shares a result.':'')+'</p>'+
-   '<p>Each campaign gets a fresh random ID. This browser also keeps a running count of your campaigns, days played and minutes in battle, and sends those totals with each campaign. Clearing this site’s data resets them. The game saves no player ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
+   '<p>Each campaign gets a fresh random ID. This browser also keeps a running count of your campaigns, restarts, days played and minutes in battle, and when you last played. It sends the counts with each campaign, never the dates. Clearing this site’s data resets them. The game saves no player ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':
+   '<p>You turned play stats off in an earlier version. That still holds: this browser keeps no totals and sends nothing.</p>'):'')+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;

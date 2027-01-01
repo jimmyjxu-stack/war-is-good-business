@@ -3,11 +3,12 @@
   'use strict';
   const config = /*PLAY_STATS*/null;
   const isTest = location.hash === '#stats-test';
-  const enabledHere = !!config &&
+  const published = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&
-    /^\/war-is-good-business\/(index\.html)?$/.test(location.pathname) &&
-    (!navigator.webdriver || isTest) && !navigator.globalPrivacyControl &&
-    ![navigator.doNotTrack, navigator.msDoNotTrack, globalThis.doNotTrack].some(v => v === '1' || v === 'yes' || v === 1) &&
+    /^\/war-is-good-business\/(index\.html)?$/.test(location.pathname);
+  const privacySignal = !!navigator.globalPrivacyControl ||
+    [navigator.doNotTrack, navigator.msDoNotTrack, globalThis.doNotTrack].some(v => v === '1' || v === 'yes' || v === 1);
+  const enabledHere = published && !privacySignal && (!navigator.webdriver || isTest) &&
     !['seed','war','noanalytics'].some(k => new URLSearchParams(location.search).has(k)) &&
     typeof globalThis.crypto?.randomUUID === 'function';
 
@@ -26,10 +27,12 @@
   // No new analytics preferences or visitor IDs. Keep earlier denials in force.
   let allowed = enabledHere && storage.get('enabled', true) === true;
   let campaign = null, viewed = false;
-  if (enabledHere) {
+  if (enabledHere || (published && privacySignal)) {
     storage.remove('visitor');
     storage.remove('remember');
     if (!allowed) storage.remove(TOTALS);
+  }
+  if (enabledHere) {
     addEventListener('storage', event => {
       // An older open tab can still withdraw permission. Never resume an
       // interrupted run or attach later milestones to a different campaign.
@@ -121,23 +124,33 @@
     const totals = {runs:whole(saved.runs, 1e6), sitting:whole(saved.sitting, 1e6), days:whole(saved.days, 1e6),
       day:typeof saved.day === 'string' ? saved.day : '',
       ms:Number.isFinite(saved.ms) && saved.ms > 0 ? saved.ms : 0, seen:Number.isFinite(saved.seen) ? saved.seen : 0};
+    // A long gap ends the sitting, whatever the first event after it is.
+    if (Math.abs(now - totals.seen) >= SITTING_MS) totals.sitting = 0;
     change(totals, now);
     totals.seen = now;
     storage.set(TOTALS, totals);
     return storage.get(TOTALS, null)?.seen === now ? totals : null;
   }
   // Battle time in every campaign this browser has played, this one included.
+  // The second number is where the stretch this campaign added begins. It moves up
+  // when a campaign in another tab has added time, so no minute is reported twice.
   function playerMinutes() {
-    const active = elapsed(performance.now());
-    const totals = addUp(t => { t.ms += Math.max(0, active - campaign.counted); });
+    const active = elapsed(performance.now()), added = Math.max(0, active - campaign.counted);
+    const totals = addUp(t => {
+      if (t.ms !== campaign.total) campaign.from = t.ms;
+      campaign.total = t.ms += added;
+      // Playing on after a long gap begins a sitting, so the next start is a restart.
+      if (added) t.sitting ||= 1;
+    });
     campaign.counted = active;
-    return totals ? whole(totals.ms / 60e3, 99999) : undefined;
+    return totals ? {player_minutes:whole(totals.ms / 60e3, 99999),
+      player_minutes_from:whole(campaign.from / 60e3, 99999)} : {};
   }
   function countStart() {
     let newDay = false;
     const totals = addUp((t, now) => {
       const today = localDay(now);
-      t.sitting = Math.abs(now - t.seen) < SITTING_MS ? t.sitting + 1 : 1;
+      t.sitting++;
       t.runs++;
       if ((newDay = t.day !== today)) { t.days++; t.day = today; }
     });
@@ -155,8 +168,7 @@
     const properties = {run_id,day,device,linked:false,
       active_seconds:kind === 'start' ? 0 : Math.round(elapsed(performance.now())) / 1000,
       game_seconds:Math.round(((day - 1) * game.TUNE.DAY + campaign.clock) * 1000) / 1000,
-      player_minutes:playerMinutes(),
-      ...extra};
+      ...playerMinutes(), ...extra};
     if (kind === 'dawn') properties.days_survived = day;
     if (endings.has(kind)) {
       properties.end_reason = endings.get(kind);

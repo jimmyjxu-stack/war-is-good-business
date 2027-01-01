@@ -48,8 +48,8 @@ test('Default visible load and campaigns have separate IDs and store only runnin
   assert.equal(events[1].properties.linked,false);
   assert.equal(events[1].properties.device,'touch');
   assert.deepEqual(Object.keys(events[0].properties).sort(),['$geoip_disable','$ip','build','is_test']);
-  assert.deepEqual(Object.keys(events[1].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','new_day','play_days','player_minutes','run_id','run_n','session_run']);
-  assert.deepEqual(Object.keys(events[2].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','player_minutes','run_id']);
+  assert.deepEqual(Object.keys(events[1].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','new_day','play_days','player_minutes','player_minutes_from','run_id','run_n','session_run']);
+  assert.deepEqual(Object.keys(events[2].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','player_minutes','player_minutes_from','run_id']);
   for(const {url,opts,wire,properties} of events){
     assert.equal(url,'https://us.i.posthog.com/i/v1/analytics/events');
     assert.equal(opts.headers.Authorization,'Bearer '+token);
@@ -266,6 +266,10 @@ test('Operations executed before the day event use the new day clock and exclude
 const startCounts = events => events.filter(e=>e.event==='wgb_start')
   .map(({properties:p})=>[p.run_n,p.session_run,p.play_days,p.new_day,p.player_minutes]);
 
+// The whole minutes of a browser's total that these events report as newly reached.
+const crossed = events => [...new Set(events.filter(e=>e.properties.run_id).flatMap(({properties:p})=>
+  Array.from({length:p.player_minutes-p.player_minutes_from},(_,i)=>p.player_minutes_from+1+i)))];
+
 test('Restarts, replays and time per player add up across runs, reloads and days',()=>{
   const storage=new Map(), minute=60e3;
   let now=new Date(2027,0,1,12).getTime();
@@ -296,14 +300,69 @@ test('Each player crosses every total once, so runs alone give time per player',
     for(let run=0;run<=player+1;run++){
       const c=client({storage,now});
       c.stats.start();c.advance(length[run]*minute);c.stats.retire();
-      const seen=c.events.slice(1).map(e=>e.properties.player_minutes);
-      for(let m=Math.min(...seen)+1;m<=Math.max(...seen);m++)reached.set(m,(reached.get(m)||0)+1);
+      for(const m of crossed(c.events))reached.set(m,(reached.get(m)||0)+1);
       now=c.now()+2*60*minute;
     }
   }
   // Totals are 4.6, 15.6 and 18.5 minutes.
   for(let m=1;m<=18;m++)assert.equal(reached.get(m),[4.6,15.6,18.5].filter(t=>t>=m).length,'minute '+m);
   assert.equal(reached.has(19),false);
+});
+
+test('An idle or resumed tab never claims minutes played in another tab',()=>{
+  const storage=new Map(), minute=60e3, a=client({storage});
+  a.stats.start();a.advance(5*minute);a.stats.pause('hidden');
+  const b=client({storage,now:a.now()});
+  b.stats.start();b.advance(15*minute);b.stats.retire();
+  a.advance(15*minute);a.stats.hidden();
+  assert.deepEqual(crossed(a.events),[1,2,3,4,5]);
+  a.stats.resume();a.advance(3*minute);a.stats.pagehide(false);
+  assert.deepEqual(crossed(a.events),[1,2,3,4,5,21,22,23]);
+  assert.deepEqual(crossed(b.events),Array.from({length:15},(_,i)=>i+6));
+  // A lost report in the middle of a campaign loses no minute.
+  const c=client({storage,now:a.now()});
+  c.stats.start();c.advance(2*minute);c.stats.pause();c.stats.resume();c.advance(2*minute);c.stats.retire();
+  assert.deepEqual(crossed(c.events.filter(e=>e.event!=='wgb_pause'&&e.event!=='wgb_resume')),[24,25,26,27]);
+});
+
+test('A long break ends the sitting, even when the first event after it is from the old campaign',()=>{
+  const hour=3600e3, next=(act)=>{
+    const storage=new Map(), c=client({storage});
+    c.stats.start();c.stats.retire();c.stats.start();c.advance(120e3);c.stats.pause('hidden');
+    c.advance(11*hour);act(c);
+    const d=client({storage,now:c.now()+5e3});
+    d.stats.start();
+    return startCounts(d.events)[0][1];
+  };
+  assert.equal(next(c=>c.stats.pagehide(false)),1);
+  assert.equal(next(c=>c.stats.retire()),1);
+  assert.equal(next(c=>{c.stats.resume();c.advance(60e3);c.stats.event('fall',1,{side:0})}),2);
+});
+
+test('Sittings last 30 minutes, days follow the local calendar and checkpoints save time',()=>{
+  const minute=60e3, pair=(from,to)=>{
+    const storage=new Map();
+    client({storage,now:from}).stats.start();
+    const c=client({storage,now:to});
+    c.stats.start();
+    return startCounts(c.events)[0].slice(1,4);
+  };
+  const noon=new Date(2027,0,1,12).getTime();
+  assert.deepEqual(pair(noon,noon+29*minute),[2,1,false]);
+  assert.deepEqual(pair(noon,noon+31*minute),[1,1,false]);
+  assert.deepEqual(pair(noon,new Date(2027,1,1,12).getTime()),[1,2,true]);
+  // 11 PM and 1 AM in Chicago are two days there and one day in UTC.
+  const zone=process.env.TZ;
+  try{
+    process.env.TZ='America/Chicago';
+    assert.deepEqual(pair(Date.UTC(2027,0,2,5),Date.UTC(2027,0,2,7)),[1,2,true]);
+  }finally{if(zone===undefined)delete process.env.TZ;else process.env.TZ=zone}
+  // A browser that closes without warning keeps the time up to its last checkpoint.
+  const storage=new Map(), c=client({storage});
+  c.stats.start();
+  for(const t of [15,30]){c.advance(15e3);c.stats.progress(1,t)}
+  c.advance(10e3);
+  assert.equal(storage.get('totals').ms,30e3);
 });
 
 test('Two open tabs add to the same totals without losing time',()=>{
@@ -320,7 +379,7 @@ test('Without working storage a campaign is sent without totals, and damaged tot
   const blocked=client({writable:false});
   blocked.stats.start();blocked.stats.retire();
   assert.deepEqual(names(blocked.events),['pageview','start','retire']);
-  for(const k of ['run_n','session_run','play_days','new_day','player_minutes'])
+  for(const k of ['run_n','session_run','play_days','new_day','player_minutes','player_minutes_from'])
     assert.equal(blocked.events[1].properties[k],undefined);
   for(const bad of ['text',7,{runs:-3,ms:'x',sitting:NaN,days:null,day:9,seen:'y'}]){
     const c=client({storage:new Map([['totals',bad]])});
@@ -337,8 +396,14 @@ test('Opt-outs, privacy signals and live checks never touch a player\'s totals',
   const later=client();
   later.stats.start();later.elsewhere('enabled',false);later.stats.start();
   assert(!later.storage.has('totals'));
-  const gpc=client({storage:new Map(),navigator:{globalPrivacyControl:true}});
-  gpc.stats.start();assert.equal(gpc.storage.size,0);
+  for(const navigator of [{globalPrivacyControl:true},{doNotTrack:'1'}]){
+    const c=client({storage:new Map([['totals',{...totals}],['visitor',{id:'old'}]]),navigator});
+    c.stats.start();assert.equal(c.storage.size,0);
+  }
+  for(const href of [gameURL+'?noanalytics',gameURL+'?seed=8']){
+    const c=client({storage:new Map([['totals',{...totals}]]),href});
+    c.stats.start();assert.deepEqual(c.storage.get('totals'),totals);
+  }
   const storage=new Map([['totals',{...totals}]]);
   const check=client({storage,href:gameURL+'#stats-test'});
   check.stats.start();check.advance(60e3);check.stats.retire();
