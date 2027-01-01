@@ -1334,7 +1334,7 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
           t = this.now;
         if (t && t.age < t.read && p < 2 && (p || t.rank)) return void (this.q.length < 4 && this.q.push(r));
         t &&
-          t.age < t.read &&
+          t.age < 1 &&
           t.rank &&
           t.hold >= 4 &&
           t.text !== j &&

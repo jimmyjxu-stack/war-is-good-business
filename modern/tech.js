@@ -280,8 +280,12 @@
         if(w.state==='repair'||w.held)return;
         w.hp=(w.hp??45)-n;
         if(w.hp>0)return;
-        if(w.state==='out'){this.profit-=w.cost;this.today.profit-=w.cost}
-        Object.assign(w,{trip:null,parking:null,t:0,pt:0,state:'repair',repair:5});
+        if(w.state==='out'){
+          // An insured load still pays in full. The cargo is gone either way.
+          if(this.mods.insured){const gain=w.price-w.cost;this.purse+=w.price;this.profit+=gain;this.today.profit+=gain}
+          else{this.profit-=w.cost;this.today.profit-=w.cost}
+        }
+        Object.assign(w,{trip:null,parking:null,t:0,pt:0,state:'repair',repair:this.mods.truck});
         b.uid=++this.bodyNumber;
       }else{
         b.hp=Math.max(0,b.hp-n);b.hit=.32;

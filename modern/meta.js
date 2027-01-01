@@ -5,10 +5,10 @@
   const DAY_MS = 864e5, TOP = 10;
   // Scenarios earned by total days survived across every campaign on this device.
   const UNLOCKS = Object.freeze([
-    Object.freeze({id:'skeleton', days:12}),
-    Object.freeze({id:'chest', days:30}),
-    Object.freeze({id:'levy', days:60}),
-    Object.freeze({id:'fog', days:100})
+    Object.freeze({id:'skeleton', days:4}),
+    Object.freeze({id:'chest', days:12}),
+    Object.freeze({id:'levy', days:30}),
+    Object.freeze({id:'fog', days:60})
   ]);
   const pad = n => String(n).padStart(2, '0');
   // Calendar day in UTC, so every player gets the same daily operation.

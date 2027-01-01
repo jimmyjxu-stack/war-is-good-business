@@ -21,6 +21,19 @@
   '<p>No finished campaigns yet.</p>',
  unlockLine=meta=>{const next=meta.nextUnlock(),open=meta.unlocked().length,total=meta.UNLOCKS.length;
   return 'Scenarios unlocked '+open+'/'+total+(next?' · '+causeName(next.id)+' in '+next.left+' more day'+(next.left===1?'':'s')+' survived':'')};
+ const pips=n=>'<span class="pips" aria-label="'+(n?U.Medals.GRADES[n-1]+' medal':'No medal yet')+'">'+[0,1,2].map(i=>'<i class="'+(i<n?'g'+i:'')+'"></i>').join('')+'</span>',
+  favors=n=>n+(n===1?' favor':' favors'),
+  amount=m=>m.money?cash(m.value)+' of '+cash(m.goal):Math.floor(m.value)+' of '+m.goal,
+  medalRow=m=>'<li class="medal'+(m.done?' done':'')+'">'+pips(m.grade)+'<div><b>'+m.name+'</b><span>'+m.text+'</span>'+
+   (m.done?'':'<div class="meter"><u style="transform:scaleX('+m.share.toFixed(3)+')"></u></div>')+'</div><small>'+(m.done?'Complete':amount(m)+'<em>+'+favors(m.reward)+'</em>')+'</small></li>',
+  upgradeCard=(u,company,wide)=>{
+   const have=company.state().upgrades[u.id],price=company.cost(u.id),ok=price!==null&&price<=company.state().favors;
+   return '<button class="upgrade '+(price===null?'maxed':ok?'ready':'short')+'" data-upgrade="'+u.id+'" '+(ok?'':'disabled')+'>'+icon(u.icon)+
+    '<span><b>'+u.name+(u.cost.length>1?' <em>'+have+'/'+u.cost.length+'</em>':'')+'</b><span>'+(have?'Now: '+u.level(have)+(price===null?'':'<br>Next: '+u.level(have+1)):u.text)+'</span></span>'+
+    '<strong>'+(price===null?icon('check'):price+icon(ok?'plus':'lock'))+'</strong></button>'},
+  fieldTiles=company=>(U.THEATERS||[]).length<2?'':'<div class="fields" role="group" aria-label="Battlefield">'+company.theaters().map(t=>
+   '<button data-field="'+t.id+'" aria-pressed="'+(t.id===company.theater())+'" '+(t.open?'':'disabled')+'>'+(window.art['theater-'+t.id]?'<img alt="" src="'+window.art['theater-'+t.id]+'">':'')+
+   '<span><b>'+t.name+'</b>'+(t.open?'<small>'+t.brief+'</small>':'<small>'+icon('lock')+t.needs+'</small>')+'</span></button>').join('')+'</div>';
  let was=false,hover=null;
  function hideHint(){hover=null;el('hint').hidden=true}
  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches;
@@ -67,8 +80,9 @@
     const details=sale?'<b>'+sign(sale.gain)+'</b><small class="complete">'+icon('check')+status+'</small><small>'+summary+'</small>':
       (q.reason?'<strong>'+(q.reason==='Insufficient funds'?'Need '+cash(q.cost):q.reason)+'</strong>':'<b>'+sign(q.gain)+'</b>')+
       (q.unlocked&&q.quantity?'<small>'+terms+'</small><small>Cost '+cash(q.cost)+' · Bid '+cash(q.bid)+'</small>':q.unlocked?'<small>'+summary+'</small>':'');
+    const short=kind==='barracks'&&!sale&&k.alive<g.k[1-d].alive*.6;
     return '<button class="contract '+team[d]+(sale?' receipt':'')+'" data-base="'+kind+'" data-side="'+d+'" aria-label="'+title+'" title="'+title+'" '+(q.reason?'disabled':'')+'>'+
-      '<span>'+(q.reason?'':kbd(d?'W':'Q'))+name+' <em>'+hp+'% HQ</em></span>'+details+'</button>';
+      '<span>'+(q.reason?'':kbd(d?'W':'Q'))+name+' <em'+(short?' class="need">Needs troops':'>'+hp+'% HQ')+'</em></span>'+details+'</button>';
   }).join('');
   const tabs=stock.length>1?'<div class="systems" role="group" aria-label="Defense systems">'+buttons+'</div>':'';
   const progress=sales.length+open?' · '+sales.length+'/'+(sales.length+open)+' filled':' · Ammo full';
@@ -99,6 +113,8 @@
   (touch?'<div><h3>Touch controls</h3><p>Tap an East or West profit to send a truck. Tap cargo for details. Pinch to zoom, drag to pan or twist with two fingers to rotate. Tap the box to hide the depot.</p></div>':'<div class="shortcuts"><h3>Controls</h3>'+[
   ['1 2 3 4','Sell to Eastern Coalition'],['7 8 9 0','Sell to Western Alliance'],['5 6','Answer radio calls'],['F','Deepfake order'],['Z X','Brick East / West'],['H','Map overview'],['V','Hide or show the depot'],['Space','Focus on front'],['WASD / ↑↓←→','Pan map'],['Q E','Rotate view'],['P / Esc','Pause or resume'],['G / M','Graphics / sound'],['1 2 3','Buy daily upgrades'],['← →','Change defense between waves'],['Q W','Sell defense to East / West'],['A','Refill all defenses between waves'],['N / E','Nuclear reset / EMP between days'],['Enter','Start or advance day'],['R','Restart after loss'],['?','Field manual']].map(r=>shortcut(...r)).join('')+
   '<p>Drag to pan. Zoom with the wheel or pinch. Right-drag or twist with two fingers to rotate.</p></div>')+'</div>'+
+  '<h3>Company</h3><p>Every campaign earns favors: one for each day you complete, plus favors for medals. Spend them at Head office on upgrades that last. Favors you have earned also raise your company level, which opens battlefields and truck paint. Medals count in every campaign. The daily operation ignores upgrades, so everyone starts it equal.</p>'+
+  '<h3>Boardroom</h3><p>From day 2 someone may make you an offer between days. Each states its full price. You can always say no, and an offer you ignore counts as no. Only a demand has a price for refusing, and it says so.</p>'+
   '<h3>First days</h3><p>On your first campaign the clock waits for your first truck. During days 1 to 3, the first HQ to collapse holds for 8 seconds on emergency reserves, once per campaign. Use the time to send it rations.</p>'+
   '<h3>Daily operation</h3><p>One scenario and one battlefield per calendar day (UTC), the same for everyone. Play it as often as you like. Your best profit and your streak of consecutive days stay on this device.</p>'+
   '<h3>Forecasts</h3><p>A forecast can change the next day. After day 16 there is one every day. Arms Fair raises defense profits, Hazard Pay raises priority orders, Mobilization speeds up recruiting and Sanctions raise weapon and firepower costs.</p>'+
@@ -283,7 +299,7 @@
    text('orders','×'+g.orders);el('forge').classList.toggle('off',!!block);
    el('forge').dataset.tip=block||'Recall the leading army for '+g.fooled().toFixed(1)+'s. Repeated orders lose effectiveness.';
    const ready=g.wagons.filter(x=>x.state==='idle').length;
-   text('wagons',ready+'/'+g.wagons.length+' ready');
+   text('wagons',ready?ready+'/'+g.wagons.length+' ready':'Next in '+U.nextTruck(g)+'s');
    if(this.fleet!==g.wagons.length){this.fleet=g.wagons.length;el('trucks').innerHTML=g.wagons.map(()=>'<i>'+icon('truck')+'<u></u></i>').join('')}
    g.wagons.forEach((w,i)=>{let e=el('trucks').children[i];e.className=w.state==='idle'?'ready':team[w.side]+' '+w.state;
    e.children[1].style.transform='scaleX('+(w.state==='idle'?0:w.t)+')';
@@ -327,9 +343,12 @@
     a.firstChild.dataset.tip=item.name+' · '+item.detail+(item.electronic?' Adds 25% dependency.':'')+(on?' Cost '+exact(cost)+'.':'');
     for(let d=0;d<2;d++){
      const b=this.btn[d][i],bid=g.price(d,i),margin=bid-cost,bonus=g.want?.side===d&&g.want.good===i,why=g.why(d,i);
-     b.classList.toggle('off',!!why);b.classList.toggle('loss',margin<0);b.classList.toggle('wanted',bonus);
-     b.classList.toggle('teach',!!(this.teach&&i===0&&g.time<14&&g.stats.sold===0&&ready===g.wagons.length));
-     text(b.children[1].firstChild,on?sign(margin):'—');text(b.children[1].lastChild,touch?(d?'West':'East'):on?(g.glut(d,i)<.8?'Full ':'Bid ')+cash(bid):'');
+     // A depot with every truck out is busy, not broken. Keep its prices lit.
+     const busy=why==='All trucks deployed',tag=g.rookie&&Math.abs(g.lead)>.33?(g.lead>0?0:1)===d?'leads':'help':'';
+     b.classList.toggle('off',!!why&&!busy);b.classList.toggle('busy',busy);b.classList.toggle('risky',tag==='leads');b.classList.toggle('loss',margin<0);b.classList.toggle('wanted',bonus);
+     const aid=this.aid;
+     b.classList.toggle('teach',aid?(aid.side===d||aid.side===2)&&(aid.good<0||aid.good===i)&&!why:!!(this.teach&&i===0&&g.time<14&&g.stats.sold===0&&ready===g.wagons.length));
+     text(b.children[1].firstChild,on?sign(margin):'—');text(b.children[1].lastChild,(tag==='help'?'Help ':'')+(d?'West':'East')+(tag==='leads'?' leads':'')+(!touch&&on&&!tag?(g.glut(d,i)<.8?' · Full ':' · ')+cash(bid):''));
      if(bonus)b.lastChild.style.transform='scaleX('+g.want.t/g.want.max+')';
      b.dataset.tip=(why?why+' · ':'')+side(d)+(on?' pays '+exact(bid)+' for '+item.name+'. Net '+exact(margin,true)+'.':'')+(bonus?' Priority order.':'')+(g.k[d].penalty?' Angry buyer · bids down 25% today.':'');
      b.ariaLabel='Sell '+item.name+' to '+side(d)+(touch?'':' ('+keys[d][i]+')')+'. '+b.dataset.tip;
@@ -342,6 +361,71 @@
    const deals=g.deals().join('  ·  ');el('pact').hidden=!deals||!!r;if(deals)text('pact',deals);
    if(hover)this.showHint()
   },
+  // The current paid task, above the battlefield notices.
+  task(t){
+   const node=el('task');
+   node.hidden=!t;
+   if(!t){node.dataset.v='';return}
+   html('task','<span class="step">'+t.n+'/'+t.total+'</span><b>'+t.title+'</b><em>'+t.reward+'</em>');
+  },
+  talk(side,line){
+   const node=el('talk');
+   node.hidden=side<0;
+   if(side<0)return;
+   node.className=team[side];
+   const key=side?'general-west':'general-east';
+   node.innerHTML=(window.art[key]?'<img alt="" src="'+window.art[key]+'">':'')+'<span><small>'+U.SIDES[side].king+'</small>'+line+'</span>';
+  },
+  placeTalk(d,x,y){
+   const node=el('talk'),w=node.offsetWidth,h=node.offsetHeight,bound=el('fieldBounds').getBoundingClientRect();
+   if(!Number.isFinite(x+y))return;
+   // Keep the whole bubble inside the visible field, on the speaker's half.
+   const left=U.clamp(x-(d?w-34:34),8,bound.width-w-8),top=U.clamp(y-h-12,el('track').getBoundingClientRect().bottom+(el('notices').offsetHeight||0)+12,bound.height-h-60);
+   node.style.transform='translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)';
+  },
+  medal(m){
+   const e=document.createElement('div');
+   e.className='medalToast';
+   e.innerHTML=pips(m.grade+1)+'<div><small>'+m.label+' medal</small><b>'+m.name+'</b></div><em>+'+favors(m.reward)+'</em>';
+   el('toasts').append(e);
+   setTimeout(()=>e.remove(),4200);
+  },
+  // Lasting upgrades, battlefields, paint and medals.
+  office(company,medals){
+   const box=el('office'),draw=()=>{
+    const c=company.state(),next=company.nextLevel(),top=box.scrollTop;
+    box.innerHTML='<button id="exitOffice" class="x" aria-label="Close head office">'+icon('close')+'</button>'+
+     '<div class="officeHead"><div><div class="eyebrow">'+emblem+'Head office</div><h2>'+company.LEVELS[company.level()].name+'</h2></div>'+
+     '<div class="wallet"><small>Favors</small><b>'+c.favors+'</b></div></div>'+
+     (next?'<div class="levelBar"><div class="meter"><u style="transform:scaleX('+((c.earned-next.from)/(next.at-next.from)).toFixed(3)+')"></u></div><small>'+favors(next.left)+' to '+next.name+'</small></div>':'<p class="levelBar"><small>Top of the food chain</small></p>')+
+     '<h3>Lasting upgrades</h3><div class="upgrades">'+company.UPGRADES.map(u=>upgradeCard(u,company)).join('')+'</div>'+
+     ((U.THEATERS||[]).length>1?'<h3>Battlefield</h3>'+fieldTiles(company):'')+
+     '<h3>Truck paint</h3><div class="paints">'+company.liveries().map(l=>'<button data-paint="'+l.id+'" aria-pressed="'+(l.id===company.livery().id)+'" '+(l.open?'':'disabled')+'><i style="background:'+l.swatch+'">'+(l.open?'':icon('lock'))+'</i><b>'+l.name+'</b>'+(l.open?'':'<small>'+l.needs+'</small>')+'</button>').join('')+'</div>'+
+     '<h3>Medals <small>'+medals.earned()+' of '+medals.total+'</small></h3><ul class="medals">'+medals.all().map(medalRow).join('')+'</ul>'+
+     '<button class="secondary" id="officeDone">Close</button>';
+    el('exitOffice').onclick=el('officeDone').onclick=()=>box.close();
+    box.scrollTop=top;
+   };
+   box.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.dataset.upgrade&&this.act.upgrade(b.dataset.upgrade)||b.dataset.field&&company.deploy(b.dataset.field)||b.dataset.paint&&company.paint(b.dataset.paint))draw();
+   };
+   box.onclose=()=>{if(U.game.mode==='title')this.title(U.game.best,U.game.meta,company,medals);else if(U.game.mode==='over')this.rewards(company)};
+   draw();
+   box.showModal();
+   box.scrollTop=0;
+  },
+  fields(company){const old=el('screen').querySelector('.fields');if(old)old.outerHTML=fieldTiles(company)},
+  // The next upgrade to buy, or how far away it is. Shown after a campaign.
+  rewards(company){
+   const node=el('screen').querySelector('.spend');
+   if(!node)return;
+   const ready=company.affordable().sort((a,b)=>company.cost(b.id)-company.cost(a.id)).slice(0,2),next=company.cheapest(),have=company.state().favors;
+   node.innerHTML=ready.length?ready.map(u=>upgradeCard(u,company)).join(''):
+    next?'<div class="levelBar"><div class="meter"><u style="transform:scaleX('+Math.min(1,have/company.cost(next.id)).toFixed(3)+')"></u></div><small>'+favors(company.cost(next.id)-have)+' to '+next.name+'</small></div>':'';
+  },
+  spend(id,company,act){if(act.upgrade(id))this.rewards(company)},
   show(content){
    hideHint();
    const screen=el('screen');
@@ -363,20 +447,25 @@
   },
   settled(){return performance.now()-this.shownAt>230},
   utility(){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+'</div>'},
-  title(best,meta){
-   const daily=meta.today(),career=meta.career();
+  title(best,meta,company,medals){
+   const daily=meta.today(),career=meta.career(),fresh=!career.campaigns,ready=fresh?0:company.affordable().length;
    this.show('<div class="cover"></div><div id="dust"></div>'+this.utility()+'<div class="titleGroup">'+
     '<div class="brandlock"><div class="edition">'+emblem+'<span>Modern warfare</span></div>'+
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
-    '<div class="actions">'+button('start','Start campaign','Enter')+button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+
-    '<div class="dailyNote">'+icon('sun')+'<span>Today · <b>'+causeName(daily.cause)+'</b>'+(daily.best!==null?' · Your best '+cash(daily.best):' · Not played yet')+(daily.streak>1?' · '+daily.streak+'-day streak':'')+'</span></div>'+
+    // A new player gets one decision. The rest opens after the first campaign.
+    (fresh?'<div class="actions first">'+button('start','Start selling','Enter')+'</div>':
+    '<div class="actions">'+button('start','Start campaign','Enter')+
+     '<button class="secondary" data-a="office"><span>Head office</span>'+(ready?'<i class="count" aria-label="'+ready+' upgrades ready">'+ready+'</i>':kbd('O'))+'</button>'+
+     button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+fieldTiles(company)+
+    '<div class="dailyNote">'+icon('sun')+'<span>Today · <b>'+causeName(daily.cause)+'</b>'+(daily.best!==null?' · Your best '+cash(daily.best):' · Not played yet')+(daily.streak>1?' · '+daily.streak+'-day streak':'')+'</span></div>')+
     (U.stats.allowed?'<small class="statsNote">Campaign stats go to PostHog. Each run gets a new ID.</small>':'')+
-    (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+(career.longest?' · Longest war '+career.longest+' days':'')+'</div>':'')+'</div>');
+    (best>0?'<div class="record">'+icon('star')+'<span>Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+(career.longest?' · Longest war '+career.longest+' days':'')+'</span></div>':'')+'</div>');
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },
   pause(g){
-    this.show('<div class="page pause">'+top('Day '+pad(g.day))+'<h2>Paused</h2><p><b>'+g.cause.name+'</b> · '+g.cause.text+'</p><div class="nums">'+small('Cash',cash(g.purse))+small('Profit',cash(g.profit))+small('Delivered',g.stats.sold)+'</div><div class="actions">'+button('pause','Resume','P')+button('help','Field manual','?','secondary')+'</div>'+this.utility()+'<button class="quiet" id="retire">End campaign</button></div>');
+    this.show('<div class="page pause">'+top('Day '+pad(g.day))+'<h2>Paused</h2><p><b>'+g.cause.name+'</b> · '+g.cause.text+'</p><div class="nums">'+small('Cash',cash(g.purse))+small('Profit',cash(g.profit))+small('Delivered',g.stats.sold)+'</div>'+
+     (U.game.meta.career().campaigns>1?'<ul class="medals near">'+U.game.medals.nearest(3).map(medalRow).join('')+'</ul>':'')+'<div class="actions">'+button('pause','Resume','P')+button('help','Field manual','?','secondary')+'</div>'+this.utility()+'<button class="quiet" id="retire">End campaign</button></div>');
     const retire=el('retire');retire.onclick=e=>{if(retire.dataset.a)return;e.stopPropagation();retire.textContent='Confirm end and return to title';retire.dataset.a='retire'}
   },
   cycle(n){
@@ -411,6 +500,20 @@
    }).join('');
    const inventory=id=>id==='orders'?g.orders:g.upg[id];
    const held=U.UPGRADES.filter(u=>inventory(u.id)).map(u=>'<li>'+icon(upgrades[u.id])+u.name+' × '+inventory(u.id)+'</li>').join('');
+   const swap=g.redraws&&!chosen?'<button class="swap" data-a="redraw" '+(g.redrawLeft?'':'disabled')+'>'+icon('accord')+(g.redrawLeft?'Swap offers'+(touch?'':kbd('S')):'Swapped')+'</button>':'';
+   const notes=(g.boardroom?.news||[]).map(n=>'<li class="'+(n.won?'pos':'neg')+'">'+n.text+'</li>'),contract=U.game.contract;
+   if(contract){
+    const end=U.Intro.FINISH;
+    if(g.day===end.day&&contract.state.done)notes.unshift('<li class="pos">First contract complete. '+cash(end.cash)+' paid.</li>');
+    else if(g.day<end.day)notes.unshift('<li class="contractLine"><span class="steps">'+[1,2,3].map(n=>'<i class="'+(n<=g.day?'on':'')+'"></i>').join('')+'</span>First contract · Finish day '+end.day+' for '+cash(end.cash)+'</li>');
+   }
+   const few=g.k[0].alive<g.k[1].alive?g.k[0]:g.k[1],many=g.k[1-few.i];
+   if(few.alive<many.alive*.45)notes.push('<li class="neg">'+side(few.i)+' has '+few.alive+' soldiers left against '+many.alive+'. Send it your first truck.</li>');
+   const offer=g.boardroom?.offer,demand=offer&&/, or /.test(offer.terms);
+   const short=offer?.fee&&budget-offer.fee<g.breadMin()+4;
+   const boardroom=!offer?'':'<section class="boardroom'+(offer.answer===null?'':' closed')+'" aria-label="Boardroom offer"><img alt="" src="'+window.art['upgrade-'+offer.art]+'"><div>'+
+    '<small>'+(demand?'Demand':'Offer')+' · '+offer.from+'</small>'+(offer.answer===null?'<p>“'+offer.line+'”</p>':'')+'<p class="terms">'+(offer.answer===null?offer.terms:offer.answer?'Agreed. '+offer.terms:'You said no.')+'</p></div>'+
+    (offer.answer===null?'<div class="choice"><button class="secondary" data-deal="no">'+(touch?'':kbd('X'))+offer.no+'</button><button class="secondary accept" data-deal="yes" '+(short?'disabled':'')+'>'+(touch?'':kbd('Y'))+(short?'Need '+cash(offer.fee+g.breadMin()+4):offer.yes)+'</button></div>':'')+'</section>';
    const intel='<details class="intel"><summary>Inventory</summary><div><ul>'+(held||'<li>No perks yet</li>')+'</ul>'+
      g.k.map(k=>'<p><b>'+(k.i?'West':'East')+' HQ</b> '+defenseList(g,k)+'</p>').join('')+'</div></details>';
    const brief='<div class="brief">'+(newItems.length?'<p><b>New stock</b> '+newItems.join(' · ')+'</p>':'')+
@@ -426,32 +529,44 @@
        '<span>'+desc+'</span></span>'+(q.reason?icon('lock'):kbd(nuke?'N':'E'))+'</button>'
      }).join('')+'</section>';
    const status=g.operation?g.operation.name+' · '+cash(g.operation.cost)+' reserved. Select again to cancel.':'';
-   this.show('<div class="page shop'+(redraw?' refresh':'')+'">'+heading+report+baseMarket(g,this.system)+
-    '<div class="perkHead"><h3>'+(chosen?'Perk purchased':'Buy one perk')+'</h3>'+intel+'</div><div class="offers">'+choices+'</div>'+
+   this.show('<div class="page shop'+(redraw?' refresh':'')+'">'+heading+report+(notes.length?'<ul class="notes">'+notes.join('')+'</ul>':'')+(this.showMarket(g)?baseMarket(g,this.system):'')+
+    '<div class="perkHead"><h3>'+(chosen?'Perk purchased':'Buy one perk')+'</h3>'+swap+intel+'</div><div class="offers">'+choices+'</div>'+boardroom+
     '<div id="denial" role="status">'+status+'</div>'+orders+
     '<div class="outlook">'+brief+button('next',(g.operation?'Confirm & start ':'Start ')+'day '+pad(g.day+1),'Enter')+'</div></div>');
    // Extend the colors of narrow art into the surround without zooming the picture.
    for(const image of all('.offer .art img'))image.parentElement.style.setProperty('--scene','url("'+image.src+'")');
    if(redraw)el('screen').scrollTop=scroll;
   },
+  // The first shop of a first campaign shows defense orders once they can be paid.
+  showMarket(g){return !(U.game.contract&&g.day===1&&!g.baseSales.length&&g.defenseStock().every(d=>g.k.every(k=>g.baseQuote(k.i,d.id).reason)))},
   over(g,best,record,war){
    const broke=g.winner<0,n=g.lostControl(),rank=U.rank(g.profit),k=g.stats,m=war.meta,meta=U.game.meta;
-   const lines=[];
-   if(m.place)lines.push('<b>No. '+m.place+'</b> of your ten best campaigns');
-   if(m.recordDays&&m.longest>1)lines.push('<b>Longest war yet</b> · '+m.longest+' days');
+   const lines=[],firstRun=meta.career().campaigns<2;
+   if(!firstRun&&m.place)lines.push('<b>No. '+m.place+'</b> of your ten best campaigns');
+   if(!firstRun&&m.recordDays&&m.longest>1)lines.push('<b>Longest war yet</b> · '+m.longest+' days');
    if(war.daily)lines.push('<b>Daily operation</b> · '+(m.dailyBest?'Best today':'Best today stands')+(m.streak>1?' · '+m.streak+'-day streak':''));
    for(const id of m.unlocked){const c=U.CAUSES.find(x=>x.id===id);lines.push('<b>New scenario · '+c.name+'</b> '+c.text)}
    if(!m.unlocked.length&&m.next)lines.push(causeName(m.next.id)+' unlocks after '+m.next.left+' more day'+(m.next.left===1?'':'s')+' survived');
-   const story=broke?'You ran out of funds and emergency credit. Leave enough cash for your next truck.':side(g.winner)+' took the '+side(1-g.winner)+' headquarters. With the fighting over, both supply contracts have ended.';
+   const story=broke?'You ran out of funds and emergency credit. Leave enough cash for your next truck.':side(g.winner)+' took the '+side(1-g.winner)+' headquarters. You sent the winner '+k.crates[g.winner]+' trucks and the loser '+k.crates[1-g.winner]+'. With no war, nobody is buying.';
    const tip=n?'The front tipped on day '+n.day+'. After that you sent '+n.won+' loads to the winner and '+n.lost+' to its opponent.':'Best sale '+cash(k.bestSale);
    this.show('<div class="page report">'+top(g.cause.name)+'<h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
    '<div class="nums">'+small('Total profit',cash(g.profit),'amber')+small('Days',g.day)+small('Deliveries',k.sold)+small('Intercepts',k.intercepts)+'</div>'+
+   this.earned(m.company)+
+   '<ul class="standing">'+lines.map(l=>'<li>'+l+'</li>').join('')+'</ul>'+
    (g.history.length>4?U.chart(g,n):'')+
    '<div class="badge">'+icon('star')+'<div><b>'+rank.name+'</b><span>'+(record?'New best profit':('Best '+cash(best)))+' · '+(rank.next?cash(Math.ceil(rank.more))+' to '+rank.next:'Highest rank')+'</span></div></div>'+
-   '<ul class="standing">'+lines.map(l=>'<li>'+l+'</li>').join('')+'</ul>'+
-   '<div class="actions">'+button(war.daily?'daily':'start',war.daily?'Retry daily':'New campaign','R')+(war.daily?button('start','New campaign','','secondary'):button('daily','Daily operation','D','secondary'))+button('home','Main menu','','secondary')+'</div>'+
+   '<div class="actions">'+button(war.daily?'daily':'start',war.daily?'Retry daily':firstRun?'Play again':'New campaign','R')+(war.daily?button('start','New campaign','','secondary'):button('daily','Daily operation','D','secondary'))+button('home','Main menu','','secondary')+'</div>'+
    '<details class="tally"><summary>Your ten best</summary>'+recordTable(meta.records(),m.place)+'</details></div>');
    U.bindChart(g,tip);
+   this.rewards(U.game.company);
+  },
+  // Favors from this campaign, medals won and the next lasting upgrade.
+  earned(c){
+   if(!c)return '';
+   return '<section class="earned"><div class="favorHead"><b>+'+favors(c.gain)+'</b><span>'+[c.days?c.days+' for your time in business':'',c.medal?c.medal+' for medals':''].filter(Boolean).join(' · ')+'</span>'+
+    '<button class="quiet" data-a="office">Head office</button></div>'+(c.levelUp?'<p class="levelUp">'+icon('star')+'<span>Your company is now a <b>'+c.levelUp+'</b></span></p>':'')+
+    (c.won.length?'<ul class="won">'+c.won.slice(0,4).map(w=>'<li>'+pips(w.grade+1)+w.name+'</li>').join('')+(c.won.length>4?'<li>and '+(c.won.length-4)+' more</li>':'')+'</ul>':'')+
+    '<div class="spend"></div></section>';
   }
  };
 })(WG);

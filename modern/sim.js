@@ -891,6 +891,8 @@
         (this.stats = { fines: 0, dead: 0, sold: 0, crates: [0, 0], bestSale: 0, brink: 0 }),
         (this.upg = {}),
         _t.forEach((n) => (this.upg[n.id] = 0)),
+        // Campaign extras. Neutral unless campaign.js prepares this simulation.
+        (this.mods = { bid: 1, east: 1, west: 1, cost: 1, speed: 1, spawn: 1, fooled: 1, truck: 5, hold: 0, holdDays: 0, perk: 1 }),
         (this.orders = e.orders || 1),
         (this.trust = e.trust || W.TRUST),
         (this.forged = 0),
@@ -971,6 +973,12 @@
     newWagon(t) {
       return { i: t, state: "idle", side: 0, good: 0, t: 0, pt: 0, price: 0 };
     }
+    // Rented trucks can leave a gap in the yard.
+    freeBay() {
+      let t = 0;
+      while (this.wagons.some((a) => a.i === t)) t++;
+      return t;
+    }
     terr(t) {
       return et(t === 0 ? this.lead : -this.lead, -1, 1);
     }
@@ -988,6 +996,7 @@
           this.marketScale(day) *
           surcharge *
           (this.cause.cost ? this.cause.cost[t] : 1) *
+          this.mods.cost *
           Math.pow(0.84, this.upg.bulk) *
           (t === 0 && condition?.id === "harvest" ? 0.5 : 1) *
           ((t === 1 || t === 3) && condition?.id === "sanctions" ? 1.25 : 1),
@@ -1001,7 +1010,9 @@
           : 1 + W.LOSER_PAY * a) *
         (a < -0.08 ? 1 + 0.3 * this.upg.bonds : 1) *
         (this.medal < 0 ? 1 : this.medal === t ? 1.25 : 0.75) *
-        (this.cause.pay ? this.cause.pay[t] : 1)
+        (this.cause.pay ? this.cause.pay[t] : 1) *
+        this.mods.bid *
+        (t ? this.mods.west : this.mods.east)
       );
     }
     price(t, a) {
@@ -1152,6 +1163,7 @@
         this.bet && t.push(`Bet on ${a(this.bet.side)} at sunset`),
         this.haste && t.push(`Truck boost · ${e(this.haste)}`),
         this.medal >= 0 && t.push(`${a(this.medal)} medal`),
+        ut.Deals && t.push(...ut.Deals.strip(this)),
         t
       );
     }
@@ -1178,13 +1190,15 @@
       return !0;
     }
     fooled(t = 0) {
-      return 6.5 / (1 + W.DOUBT * Math.max(0, this.forged + t + 1 - this.trust));
+      return (6.5 * this.mods.fooled) / (1 + W.DOUBT * Math.max(0, this.forged + t + 1 - this.trust));
     }
     forge() {
       if (this.phase !== "war") return !1;
       if (this.orders <= 0) return this.emit("deny", { text: "No deepfake orders left" }), !1;
       if (this.is("inspection"))
         return this.emit("deny", { text: "Comms check blocks deepfake orders today" }), !1;
+      if (this.mods.press)
+        return this.emit("deny", { text: "No deepfake orders while the cameras roll" }), !1;
       const t = this.lead >= 0 ? 0 : 1;
       return this.k[t].rout > 0
         ? !1
@@ -1278,6 +1292,16 @@
       this.emit("baseSale",this.baseSale);
       return true;
     }
+    // A lasting upgrade: swap the perks on offer once in each shop.
+    redraw() {
+      if (this.phase !== "dawn" || !(this.redrawLeft > 0) || this.offers.some((o) => o.sold)) return !1;
+      const old = this.offers.map((o) => o.id), rest = _t.filter((p) => !old.includes(p.id));
+      const pool = rest.filter((p) => this.upg[p.id] < p.max && (!p.day || p.day <= this.day));
+      if (pool.length < 3) return !1;
+      this.redrawLeft--;
+      this.offers = Array.from({ length: 3 }, () => ({ id: pool.splice(this.r.int(pool.length), 1)[0].id, sold: !1 }));
+      return this.emit("redraw", {}), !0;
+    }
     // One choice from each line of business, with crisis offers when useful.
     perkOffers() {
       const pool=_t.filter(p=>this.upg[p.id]<p.max&&(!p.day||p.day<=this.day));
@@ -1295,7 +1319,9 @@
     }
     upCost(t) {
       const a = _t.find((e) => e.id === t);
-      return Math.round(a.cost * Math.pow(a.grow, t === "orders" ? this.ordersBought || 0 : this.upg[t]));
+      const e = Math.round(a.cost * Math.pow(a.grow, t === "orders" ? this.ordersBought || 0 : this.upg[t]));
+      // A lasting upgrade can discount the first perk of a campaign.
+      return this.perksBought || this.mods.perk === 1 ? e : Math.round(e * this.mods.perk);
     }
     buy(t) {
       const a = this.offers.find((n) => n.id === t);
@@ -1309,7 +1335,8 @@
         (a.sold = !0),
         (a.paid = e),
         this.upg[t]++,
-        t === "wagon" && this.wagons.push(this.newWagon(this.wagons.length)),
+        (this.perksBought = (this.perksBought || 0) + 1),
+        t === "wagon" && this.wagons.push(this.newWagon(this.freeBay())),
         t === "orders" && (this.orders++, (this.ordersBought = (this.ordersBought || 0) + 1)),
         t === "mason")
       )
@@ -1325,6 +1352,7 @@
         (this.baseSales.length=0),
         (this.clock = 0),
         (this.today = { profit: 0, dead: 0, sold: 0 }),
+        ut.Deals && ut.Deals.sunrise(this),
         this.executeOperation(),
         (this.offers = []),
         (this.eventT = this.r.range(7, 12)),
@@ -1457,6 +1485,7 @@
         this.today.sold++,
         this.stats.sold++,
         this.stats.crates[t.side]++,
+        this.goal?.counts && this.goal.counts[t.side]++,
         this.sent.push({ t: this.time, side: t.side, good: t.good }),
         (this.stats.bestSale = Math.max(this.stats.bestSale, R)),
         e.id === "bread" && (a.queue += w),
@@ -1566,6 +1595,7 @@
             ? this.r.pick(gt.filter((e) => e !== this.cond))
             : null);
       this.offers=this.perkOffers();
+      ut.Deals && ut.Deals.dawn(this);
       this.emit("dawn",{});
       this.operationBudget=this.purse;
     }
@@ -1581,6 +1611,8 @@
       else if ((this.wantT -= t) <= 0) {
         const n = St.map((w, R) => R).filter((w) => this.unlocked(w));
         (this.want = { side: this.r.int(2), good: this.r.pick(n), t: 18, max: 18 }),
+          // New players follow the gold border. Point it at the side that needs help.
+          this.rookie && this.day < 4 && Math.abs(this.lead) > 0.1 && (this.want.side = this.lead > 0 ? 1 : 0),
           this.emit("want", this.want);
       }
       if (
@@ -1605,6 +1637,7 @@
       const a =
           (W.WAGON_SPEED *
             (this.cause.speed || 1) *
+            this.mods.speed *
             (this.is("rain") ? 0.75 : 1) *
             (this.haste ? 2 : 1) *
             Math.pow(1.14, this.upg.axle)) /
@@ -1652,6 +1685,7 @@
             a *
             W.SPAWN *
             (this.cause.spawn ? this.cause.spawn[e] : 1) *
+            this.mods.spawn *
             (this.is("draft") ? 1.3 : 1) *
             this.infantryShare() *
             (1 + W.SPAWN_DAY * (this.day - 1)) *
@@ -2371,12 +2405,12 @@
           // Nothing can finish the HQ while its reserve holds the gate.
           D.gate = Math.max(D.gate, this.reprieve.floor);
           (this.reprieve.t -= t) <= 0 && (this.reprieve = null);
-        } else if (D.gate <= 0 && this.phase === "war" && this.day <= W.REPRIEVE_DAY && !this.reprieved) {
+        } else if (D.gate <= 0 && this.phase === "war" && this.day <= W.REPRIEVE_DAY + this.mods.holdDays && !this.reprieved) {
           this.reprieved = !0;
           D.gate = D.gateMax * W.REPRIEVE_HP;
           D.queue += W.SQUAD;
-          this.reprieve = { side: D.i, t: W.REPRIEVE, floor: D.gate };
-          this.emit("reprieve", { side: D.i, seconds: W.REPRIEVE });
+          this.reprieve = { side: D.i, t: W.REPRIEVE + this.mods.hold, floor: D.gate };
+          this.emit("reprieve", { side: D.i, seconds: W.REPRIEVE + this.mods.hold });
         }
         D.gate <= 0 && this.phase === "war" && this.fall(D.i);
       }

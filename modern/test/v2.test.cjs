@@ -79,7 +79,7 @@ test('unlockable scenarios start as described and stay out of the rotation until
   const meta=Meta.create(memory(),WG.CAUSES);
   assert.deepEqual(meta.available(),WG.CAUSES.slice(0,8).map(c=>c.id));
   assert.equal(meta.available()[0],'goose');
-  assert.deepEqual(meta.available(12),[...WG.CAUSES.slice(0,8).map(c=>c.id),'skeleton']);
+  assert.deepEqual(meta.available(4),[...WG.CAUSES.slice(0,8).map(c=>c.id),'skeleton']);
   assert.equal(meta.available(100).length,WG.CAUSES.length);
   for(const u of Meta.UNLOCKS)assert(WG.CAUSES.some(c=>c.id===u.id));
 });
@@ -87,11 +87,11 @@ test('the service record ranks campaigns, counts days and reports each unlock on
   const store=memory(),meta=Meta.create(store,WG.CAUSES);
   assert.deepEqual(meta.begin(day(1)),{run:1,playDays:1});
   let r=meta.finish({profit:500,days:7,cause:'goose'},day(1));
-  assert.equal(r.place,1);assert.equal(r.recordDays,true);assert.deepEqual(r.unlocked,[]);
-  assert.deepEqual(r.next,{id:'skeleton',days:12,left:5});
+  assert.equal(r.place,1);assert.equal(r.recordDays,true);assert.deepEqual(r.unlocked,['skeleton']);
+  assert.deepEqual(r.next,{id:'chest',days:12,left:5});
   assert.deepEqual(meta.begin(day(1)),{run:2,playDays:1});
   r=meta.finish({profit:900,days:6,cause:'tower'},day(1));
-  assert.equal(r.place,1);assert.equal(r.recordDays,false);assert.deepEqual(r.unlocked,['skeleton']);
+  assert.equal(r.place,1);assert.equal(r.recordDays,false);assert.deepEqual(r.unlocked,['chest']);
   assert.deepEqual(meta.begin(day(3)),{run:3,playDays:2});
   r=meta.finish({profit:100,days:1,cause:'goose'},day(3));
   assert.equal(r.place,3);assert.deepEqual(r.unlocked,[]);

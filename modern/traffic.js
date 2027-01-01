@@ -144,7 +144,21 @@
     }else p=roads[s.side].at(d);
     return {...p,distance,visible:true,parked:s.state==='idle',queued:false,moving:t.at>t.before+1e-6&&!s.held};
   };
+  // Seconds until the next truck is back in its bay, for the depot display.
+  WG.nextTruck=sim=>{
+    let best=Infinity;
+    for(const s of sim.wagons){
+      if(s.state==='idle')return 0;
+      if(s.state==='repair'){best=Math.min(best,s.repair);continue}
+      if(s.held)continue;
+      const {half,total}=roads[s.side],at=s.trip?.at??s.t*half;
+      const rate=(s.good<0?1.625/24:sim.fleetSpeed||.15)*half;
+      best=Math.min(best,Math.max(0,half-at)/rate+(total-Math.max(at,half))/(rate*1.6));
+    }
+    return Math.max(1,Math.ceil(best));
+  };
   WG.moveTraffic=(sim,dt,outSpeed,slowSpeed)=>{
+    sim.fleetSpeed=outSpeed;
     const lines=[[],[]],active=[],waiting=[];
     for(const s of sim.wagons){
       s.pt=s.t;s.parking=null;
