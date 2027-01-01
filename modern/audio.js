@@ -11,6 +11,12 @@
   let ctx, master, world, ui, noise, rotor, air = [], warming = null;
   let muted = false, initialized = false, paused = true, lastSim, lastUpdate = -10;
   let intensity = 0, tension = 0, uiUntil = 0;
+  // Output trim on each side of the peak protector. Small-arms fire has to
+  // carry on a phone speaker, and the guard below still rounds the peaks.
+  const LEVEL = 1, OUTPUT = .82;
+  const apple = typeof navigator!=='undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent||'') ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1));
+  let carrier = null;
   const canPlay = () => ctx && !muted && !document.hidden && ctx.state!=='closed';
   const running = () => !paused && WG.game?.mode!=='title';
   const now = () => ctx.currentTime;
@@ -69,9 +75,9 @@
           }
           guard.curve=curve;
           guard.connect(ctx.destination);
-          protector.connect(channel(guard,.5));
-        }else protector.connect(ctx.destination);
-        master=channel(protector,.73);
+          protector.connect(channel(guard,OUTPUT));
+        }else protector.connect(channel(ctx.destination,OUTPUT));
+        master=channel(protector,LEVEL);
         const rumbleCut=filter('highpass',37);
         rumbleCut.connect(master);
         world=channel(rumbleCut,0);
@@ -84,9 +90,53 @@
         sync();
       }
       if (ctx.state!=='running') ctx.resume().then(sync).catch(()=>{});
+      route(true);
       prepare();
     } catch { /* Audio may be unavailable in an embedded or restricted view. */ }
   }
+  // One second of 16-bit silence at the mix rate, so iOS keeps its output format.
+  function silence(rate) {
+    const n=Math.round(rate), wav=new DataView(new ArrayBuffer(44+n*2));
+    const text=(at,word)=>{for(let i=0;i<word.length;i++)wav.setUint8(at+i,word.charCodeAt(i));};
+    text(0,'RIFF');wav.setUint32(4,36+n*2,true);text(8,'WAVEfmt ');
+    wav.setUint32(16,16,true);wav.setUint16(20,1,true);wav.setUint16(22,1,true);
+    wav.setUint32(24,n,true);wav.setUint32(28,n*2,true);wav.setUint16(32,2,true);wav.setUint16(34,16,true);
+    text(36,'data');wav.setUint32(40,n*2,true);
+    return URL.createObjectURL(new Blob([wav.buffer],{type:'audio/wav'}));
+  }
+  // iPhones and iPads play Web Audio on the ringer channel, so the silent
+  // switch mutes the whole game. Ask for the media channel where the page may,
+  // and otherwise hold it open with a silent media element. An embedded frame
+  // (itch.io, a shared preview) cannot set the session type itself.
+  function route(on) {
+    try {
+      const session=navigator.audioSession;
+      if (on && session && session.type!=='playback') session.type='playback';
+    } catch { /* Not offered here. */ }
+    if (!apple || !ctx) return;
+    try {
+      if (on) {
+        if (!carrier) {
+          carrier=document.createElement('audio');
+          carrier.loop=true;carrier.preload='auto';
+          carrier.setAttribute('playsinline','');
+          carrier.setAttribute('x-webkit-airplay','deny');
+          carrier.disableRemotePlayback=true;
+          carrier.src=silence(ctx.sampleRate);
+        }
+        if (carrier.paused) carrier.play()?.catch(()=>{});
+      } else if (carrier && !carrier.paused) carrier.pause();
+    } catch { /* The game stays playable without it. */ }
+  }
+  // A call, an alarm or a trip to another app can leave the context suspended
+  // or interrupted. Any later tap or key press brings the sound back.
+  function wake() {
+    if (!initialized || muted || document.hidden) return;
+    if (!ctx) return init();
+    if (ctx.state!=='running' && ctx.state!=='closed') ctx.resume().then(sync).catch(()=>{});
+    route(true);
+  }
+  for (const type of ['pointerup','touchend','click','keydown']) document.addEventListener(type,wake,true);
 
   // Decode outside the frame loop. Warm in pairs and reuse one buffer per asset.
   function load(id) {
@@ -145,7 +195,12 @@
   function sync() {
     if (!ctx || !master) return;
     const enabled=canPlay(), active=enabled&&running();
-    trim(master,enabled?.73:0,.012);
+    if(!enabled) route(false);
+    else {
+      if(ctx.state!=='running') ctx.resume().then(sync).catch(()=>{});
+      if(carrier?.paused) route(true);
+    }
+    trim(master,enabled?LEVEL:0,.012);
     trim(world,active?1:0,.026);
     if(!active) {
       for (const v of voices) stopVoice(v);

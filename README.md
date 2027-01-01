@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 2.0.0-alpha.1
+# War Is Good Business · Modern Warfare 2.0.0-alpha.2
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,12 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 2.0.0-alpha.2
+
+**Sound.** On iPhone and iPad the game now asks for the media audio channel, so the silent switch no longer mutes it. Where a page may not set that itself (an embedded frame, such as itch.io), a silent media element holds the channel open while the game is audible. The trade-off is that the game's sound now interrupts music from another app on those devices; the in-game mute button releases the channel. Any tap or key press resumes sound after a call or an app switch. The output stage is about 7 dB louder: a day-1 battle measured about -34 dBFS RMS on 1.6.5 and about -27 dBFS here, with peaks still under the peak guard.
+
+**Model library.** `npm run build:library` writes `dist/models/index.html`, a page that shows all 60 meshes the game draws on a turntable. It runs the game's own vertex shader, so joints and walker legs sit as they do in play. The lighting is a plain studio light.
 
 ## Changes in 2.0.0-alpha.1
 

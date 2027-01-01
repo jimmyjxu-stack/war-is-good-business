@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>War Is Good Business model library</title>
+<meta name="claude:search" content="A viewer for every 3D model in the strategy game War Is Good Business. Pick a soldier, tank, mech, truck, drone, aircraft or building from the grid and turn it on a turntable, zoom in, switch team colors and play its motion. Dark military styling with a large preview above a grid of thumbnails. Also called an asset gallery or model viewer.">
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header class="top">
+  <p class="eyebrow">War Is Good Business 2.0</p>
+  <h1>Model library</h1>
+  <p id="total" class="total">Loading models</p>
+</header>
+<main>
+  <section class="viewer" aria-label="Selected model">
+    <div class="frame">
+      <canvas id="stage" width="640" height="480" aria-label="Selected model, drag to turn"></canvas>
+      <button type="button" id="prev" class="step" aria-label="Previous model">&#8249;</button>
+      <button type="button" id="next" class="step" aria-label="Next model">&#8250;</button>
+    </div>
+    <div class="info">
+      <h2 id="name">Loading</h2>
+      <p id="facts" class="facts"></p>
+      <p id="note" class="note"></p>
+      <div class="tools">
+        <button type="button" id="spin" aria-pressed="true">Turntable</button>
+        <button type="button" id="move" aria-pressed="true">Motion</button>
+        <button type="button" id="team">Colors</button>
+        <button type="button" id="reset">Reset view</button>
+      </div>
+      <p class="hint">Drag to turn. Pinch or scroll to zoom. Lit with a plain studio light, not the game's weather and shadows.</p>
+    </div>
+  </section>
+  <section id="grid" class="grid" aria-label="All models"></section>
+</main>
+<!--SCRIPTS-->
+</body>
+</html>
