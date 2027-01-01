@@ -12230,7 +12230,7 @@ ut.chart=t;ut.bindChart=a})(WG);
 // Only the published game can submit stats. Explicit live checks are tagged separately.
 ((game) => {
   'use strict';
-  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.5"};
+  const config = {"region":"us","token":"phc_mqB2dCKBfmYv52xZLC3Txtffjhvfu5CKqGLiLZCbjNNe","build":"1.6.6"};
   const isTest = location.hash === '#stats-test';
   const enabledHere = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&
@@ -12247,13 +12247,18 @@ ut.chart=t;ut.bindChart=a})(WG);
     ['fall','hq'], ['broke','broke'], ['reduced','reduced']
   ]);
   const endings = new Map([['hq','hq_fell'], ['broke','credit_exhausted'], ['retire','retired']]);
+  const studioActions = new Set(['open','tip','site','share_result','share_game','preview']);
   const pending = new Set();
+  // Running totals for this browser, kept on the device. Only small whole numbers
+  // leave it. A live check keeps its own totals so it never counts as a player.
+  const TOTALS = isTest ? 'totals-test' : 'totals', SITTING_MS = 30 * 60e3;
   // No new analytics preferences or visitor IDs. Keep earlier denials in force.
   let allowed = enabledHere && storage.get('enabled', true) === true;
   let campaign = null, viewed = false;
   if (enabledHere) {
     storage.remove('visitor');
     storage.remove('remember');
+    if (!allowed) storage.remove(TOTALS);
     addEventListener('storage', event => {
       // An older open tab can still withdraw permission. Never resume an
       // interrupted run or attach later milestones to a different campaign.
@@ -12261,6 +12266,7 @@ ut.chart=t;ut.bindChart=a})(WG);
       if (event.key !== null && storage.get('enabled', false) === true) return;
       allowed = false;
       campaign = null;
+      storage.remove(TOTALS);
       for (const request of pending) request.abort();
       pending.clear();
     });
@@ -12331,6 +12337,42 @@ ut.chart=t;ut.bindChart=a})(WG);
     campaign.activeMs = elapsed(performance.now());
     campaign.since = null;
   }
+  const whole = (value, top) => Number.isFinite(value) && value > 0 ? Math.min(Math.floor(value), top) : 0;
+  const localDay = now => {
+    const d = new Date(now);
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  };
+  // Read, change and save in one step, because another tab may have added to the
+  // totals. Returns null when the browser keeps nothing, so that a private window
+  // without storage does not report every campaign as someone's first.
+  function addUp(change) {
+    const now = Date.now(), saved = storage.get(TOTALS, null) || {};
+    const totals = {runs:whole(saved.runs, 1e6), sitting:whole(saved.sitting, 1e6), days:whole(saved.days, 1e6),
+      day:typeof saved.day === 'string' ? saved.day : '',
+      ms:Number.isFinite(saved.ms) && saved.ms > 0 ? saved.ms : 0, seen:Number.isFinite(saved.seen) ? saved.seen : 0};
+    change(totals, now);
+    totals.seen = now;
+    storage.set(TOTALS, totals);
+    return storage.get(TOTALS, null)?.seen === now ? totals : null;
+  }
+  // Battle time in every campaign this browser has played, this one included.
+  function playerMinutes() {
+    const active = elapsed(performance.now());
+    const totals = addUp(t => { t.ms += Math.max(0, active - campaign.counted); });
+    campaign.counted = active;
+    return totals ? whole(totals.ms / 60e3, 99999) : undefined;
+  }
+  function countStart() {
+    let newDay = false;
+    const totals = addUp((t, now) => {
+      const today = localDay(now);
+      t.sitting = Math.abs(now - t.seen) < SITTING_MS ? t.sitting + 1 : 1;
+      t.runs++;
+      if ((newDay = t.day !== today)) { t.days++; t.day = today; }
+    });
+    return totals ? {run_n:whole(totals.runs, 999), session_run:whole(totals.sitting, 999),
+      play_days:whole(totals.days, 999), new_day:newDay} : {};
+  }
   const repeating = new Set(['purchase','progress','pause','resume','hidden','pagehide']);
   function write(kind, day, extra = {}) {
     if (!repeating.has(kind)) {
@@ -12342,6 +12384,7 @@ ut.chart=t;ut.bindChart=a})(WG);
     const properties = {run_id,day,device,linked:false,
       active_seconds:kind === 'start' ? 0 : Math.round(elapsed(performance.now())) / 1000,
       game_seconds:Math.round(((day - 1) * game.TUNE.DAY + campaign.clock) * 1000) / 1000,
+      player_minutes:playerMinutes(),
       ...extra};
     if (kind === 'dawn') properties.days_survived = day;
     if (endings.has(kind)) {
@@ -12360,9 +12403,9 @@ ut.chart=t;ut.bindChart=a})(WG);
       try {
         const run_id = crypto.randomUUID();
         campaign = {sent:new Set(), run_id,
-          day:1, clock:0, next:15, activeMs:0, since:performance.now(),
+          day:1, clock:0, next:15, activeMs:0, counted:0, since:performance.now(),
           device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
-        write('start', 1);
+        write('start', 1, countStart());
       } catch { campaign = null; }
     },
     progress(day, clock) {
@@ -12384,6 +12427,12 @@ ut.chart=t;ut.bindChart=a})(WG);
       if (!campaign || campaign.since !== null || document.hidden || campaign.inShop) return;
       campaign.since = performance.now();
       write('resume', campaign.day);
+    },
+    // The studio panel works with no campaign running, so like a page load each
+    // action has its own random ID and is never tied to a campaign.
+    studio(action) {
+      if (!allowed || !studioActions.has(action)) return;
+      void send('studio', crypto.randomUUID(), {action}).catch(() => {});
     },
     hidden() {
       if (campaign) write('hidden', campaign.day);
@@ -12524,8 +12573,8 @@ ut.chart=t;ut.bindChart=a})(WG);
   Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
   (U.stats.available?'<h3>Play stats</h3>'+
-   '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.</p>'+
-   '<p>Each campaign gets a fresh random ID. The game saves no tracking ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
+   '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.'+(U.studio?' It counts when someone opens the studio panel, follows its links or shares a result.':'')+'</p>'+
+   '<p>Each campaign gets a fresh random ID. This browser also keeps a running count of your campaigns, days played and minutes in battle, and sends those totals with each campaign. Clearing this site’s data resets them. The game saves no player ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;
@@ -12785,7 +12834,7 @@ ut.chart=t;ut.bindChart=a})(WG);
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
     '<div class="actions">'+button('start','Start campaign','Enter')+button('help','Field manual','?','secondary')+'</div>'+
-    (U.stats.allowed?'<small class="statsNote">Campaign stats go to PostHog. Each run gets a new ID.</small>':'')+
+    (U.stats.allowed?'<small class="statsNote">Campaign stats and play totals go to PostHog. No player ID.</small>':'')+
     (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+'</div>':'')+'</div>');
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },

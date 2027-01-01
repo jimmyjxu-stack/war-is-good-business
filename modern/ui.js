@@ -94,8 +94,8 @@
   Array.from({length:U.lastTechDay},(_,k)=>'<tr class="'+(g.day===k+1?'today':'')+'"><td>'+(k+1)+'</td>'+categories.map((c,i)=>'<td>'+(g.stocked(i)>k+1?'—':g.item(i,k+1).name)+'</td>').join('')+'</tr>').join('')+
   '</table></div>'+
   (U.stats.available?'<h3>Play stats</h3>'+
-   '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.</p>'+
-   '<p>Each campaign gets a fresh random ID. The game saves no tracking ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
+   '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.'+(U.studio?' It counts when someone opens the studio panel, follows its links or shares a result.':'')+'</p>'+
+   '<p>Each campaign gets a fresh random ID. This browser also keeps a running count of your campaigns, days played and minutes in battle, and sends those totals with each campaign. Clearing this site’s data resets them. The game saves no player ID and records no screen or keystrokes. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;
@@ -355,7 +355,7 @@
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
     '<div class="actions">'+button('start','Start campaign','Enter')+button('help','Field manual','?','secondary')+'</div>'+
-    (U.stats.allowed?'<small class="statsNote">Campaign stats go to PostHog. Each run gets a new ID.</small>':'')+
+    (U.stats.allowed?'<small class="statsNote">Campaign stats and play totals go to PostHog. No player ID.</small>':'')+
     (best>0?'<div class="record">'+icon('star')+' Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+'</div>':'')+'</div>');
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },

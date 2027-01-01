@@ -6,9 +6,8 @@ const gameURL = 'https://jimmyjxu-stack.github.io/war-is-good-business/';
 const token = 'phc_mockAnalyticsGameOnlyFakeKey';
 
 function client({href=gameURL,navigator={},touch=false,storage=new Map(),configured=true,
-  offline=false,region='us',status=200,result='ok',hidden=false,writable=true}={}) {
+  offline=false,region='us',status=200,result='ok',hidden=false,writable=true,now=1700000000000}={}) {
   const events=[], listeners={};
-  let now=1700000000000;
   const mock={
     location:new URL(href), navigator, crypto, performance:{now:()=>now}, Date:class extends Date{static now(){return now}},
     WG:{TUNE:{DAY:45},UPGRADES:[{id:'axle'},{id:'orders'}],DEFENSES:[{id:'dome'}]},
@@ -27,20 +26,21 @@ function client({href=gameURL,navigator={},touch=false,storage=new Map(),configu
   };
   const conf=configured?{region,token,build:'0.0.0'}:null;
   vm.runInNewContext(script.replace('/*PLAY_STATS*/null',JSON.stringify(conf)),mock);
-  return {stats:mock.WG.stats,storage,events,advance:ms=>now+=ms,
+  return {stats:mock.WG.stats,storage,events,now:()=>now,advance:ms=>now+=ms,
     visible(){mock.document.hidden=false;listeners.visibilitychange()},
     elsewhere(k,v){storage.set(k,v);listeners.storage({key:'wgb.posthog.'+k})}};
 }
 const names = events => events.map(e=>e.event.slice(4));
 
-test('Default visible load and campaigns have separate IDs and write no tracking ID or preference',()=>{
+test('Default visible load and campaigns have separate IDs and store only running totals',()=>{
   const {stats,events,storage,visible}=client({hidden:true,href:gameURL+'index.html?utm_source=untrusted',touch:true});
   assert(stats.allowed);
   assert.equal(events.length,0);
   visible();visible();
   stats.start();stats.event('dispatch',1);stats.retire();stats.start();
   assert.deepEqual(names(events),['pageview','start','dispatch','retire','start']);
-  assert.equal(storage.size,0);
+  assert.deepEqual([...storage.keys()],['totals']);
+  assert.deepEqual(Object.keys(storage.get('totals')).sort(),['day','days','ms','runs','seen','sitting']);
   assert.notEqual(events[0].distinct_id,events[1].distinct_id);
   assert.notEqual(events[1].distinct_id,events[4].distinct_id);
   assert.equal(events[1].distinct_id,events[2].distinct_id);
@@ -48,7 +48,8 @@ test('Default visible load and campaigns have separate IDs and write no tracking
   assert.equal(events[1].properties.linked,false);
   assert.equal(events[1].properties.device,'touch');
   assert.deepEqual(Object.keys(events[0].properties).sort(),['$geoip_disable','$ip','build','is_test']);
-  assert.deepEqual(Object.keys(events[1].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','run_id']);
+  assert.deepEqual(Object.keys(events[1].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','new_day','play_days','player_minutes','run_id','run_n','session_run']);
+  assert.deepEqual(Object.keys(events[2].properties).sort(),['$geoip_disable','$ip','active_seconds','build','day','device','game_seconds','is_test','linked','player_minutes','run_id']);
   for(const {url,opts,wire,properties} of events){
     assert.equal(url,'https://us.i.posthog.com/i/v1/analytics/events');
     assert.equal(opts.headers.Authorization,'Bearer '+token);
@@ -260,6 +261,103 @@ test('Operations executed before the day event use the new day clock and exclude
   stats.event('day',2);stats.event('home',2);
   assert.deepEqual(events.slice(-2).map(e=>[e.event,e.properties.game_seconds,e.properties.active_seconds]),
     [['wgb_purchase',45,45],['wgb_day',45,45]]);
+});
+
+const startCounts = events => events.filter(e=>e.event==='wgb_start')
+  .map(({properties:p})=>[p.run_n,p.session_run,p.play_days,p.new_day,p.player_minutes]);
+
+test('Restarts, replays and time per player add up across runs, reloads and days',()=>{
+  const storage=new Map(), minute=60e3;
+  let now=new Date(2027,0,1,12).getTime();
+  const visit=()=>client({storage,now});
+  let c=visit();
+  c.stats.start();c.advance(3*minute);c.stats.event('fall',1,{side:0});
+  c.advance(minute);                                 // Reading the results is not battle time.
+  c.stats.start();c.advance(2.5*minute);c.stats.pagehide(false);
+  now=c.now()+5*minute;c=visit();                    // A quick reload stays in the same sitting.
+  c.stats.start();c.advance(minute);c.stats.pause();
+  c.advance(90*minute);c.stats.resume();             // A long pause adds no time.
+  c.advance(4*minute);c.stats.retire();
+  assert.deepEqual(startCounts(c.events),[[3,3,1,false,5]]);
+  assert.equal(c.events.at(-1).properties.player_minutes,10);
+  assert.equal(c.events.at(-1).properties.active_seconds,300);
+  now=c.now()+45*minute;c=visit();                   // Later the same day: a new sitting.
+  c.stats.start();c.advance(minute);c.stats.pagehide(false);
+  now=new Date(2027,0,4,9).getTime();c=visit();      // Three days later.
+  c.stats.start();c.stats.retire();c.stats.start();
+  assert.deepEqual(startCounts(c.events),[[5,1,2,true,11],[6,2,2,false,11]]);
+});
+
+test('Each player crosses every total once, so runs alone give time per player',()=>{
+  const reached=new Map(), length=[4.2,.4,11,2.9,7.7], minute=60e3;
+  for(let player=0;player<3;player++){
+    const storage=new Map();
+    let now=1700000000000;
+    for(let run=0;run<=player+1;run++){
+      const c=client({storage,now});
+      c.stats.start();c.advance(length[run]*minute);c.stats.retire();
+      const seen=c.events.slice(1).map(e=>e.properties.player_minutes);
+      for(let m=Math.min(...seen)+1;m<=Math.max(...seen);m++)reached.set(m,(reached.get(m)||0)+1);
+      now=c.now()+2*60*minute;
+    }
+  }
+  // Totals are 4.6, 15.6 and 18.5 minutes.
+  for(let m=1;m<=18;m++)assert.equal(reached.get(m),[4.6,15.6,18.5].filter(t=>t>=m).length,'minute '+m);
+  assert.equal(reached.has(19),false);
+});
+
+test('Two open tabs add to the same totals without losing time',()=>{
+  const storage=new Map(), a=client({storage}), b=client({storage});
+  a.stats.start();b.stats.start();
+  a.advance(120e3);b.advance(60e3);
+  b.stats.retire();a.stats.retire();
+  assert.equal(b.events.at(-1).properties.player_minutes,1);
+  assert.equal(a.events.at(-1).properties.player_minutes,3);
+  assert.deepEqual(startCounts(b.events).map(c=>c[0]),[2]);
+});
+
+test('Without working storage a campaign is sent without totals, and damaged totals start over',()=>{
+  const blocked=client({writable:false});
+  blocked.stats.start();blocked.stats.retire();
+  assert.deepEqual(names(blocked.events),['pageview','start','retire']);
+  for(const k of ['run_n','session_run','play_days','new_day','player_minutes'])
+    assert.equal(blocked.events[1].properties[k],undefined);
+  for(const bad of ['text',7,{runs:-3,ms:'x',sitting:NaN,days:null,day:9,seen:'y'}]){
+    const c=client({storage:new Map([['totals',bad]])});
+    c.stats.start();
+    assert.deepEqual(startCounts(c.events),[[1,1,1,true,0]]);
+  }
+});
+
+test('Opt-outs, privacy signals and live checks never touch a player\'s totals',()=>{
+  const totals={runs:4,sitting:1,days:2,day:'2027-1-1',ms:9e5,seen:1};
+  const denied=new Map([['enabled',false],['totals',{...totals}]]);
+  client({storage:denied}).stats.start();
+  assert(!denied.has('totals'));
+  const later=client();
+  later.stats.start();later.elsewhere('enabled',false);later.stats.start();
+  assert(!later.storage.has('totals'));
+  const gpc=client({storage:new Map(),navigator:{globalPrivacyControl:true}});
+  gpc.stats.start();assert.equal(gpc.storage.size,0);
+  const storage=new Map([['totals',{...totals}]]);
+  const check=client({storage,href:gameURL+'#stats-test'});
+  check.stats.start();check.advance(60e3);check.stats.retire();
+  assert.deepEqual(storage.get('totals'),totals);
+  assert.deepEqual(startCounts(check.events),[[1,1,1,true,0]]);
+});
+
+test('Studio panel actions are allowlisted, repeat freely and stay apart from campaigns',()=>{
+  const {stats,events,elsewhere}=client();
+  for(const action of ['open','tip','open','untrusted',undefined,{},'preview'])stats.studio(action);
+  stats.start();stats.studio('share_result');stats.retire();
+  const sent=events.filter(e=>e.event==='wgb_studio');
+  assert.deepEqual(sent.map(e=>e.properties.action),['open','tip','open','preview','share_result']);
+  assert.equal(new Set(events.slice(1).map(e=>e.distinct_id)).size,sent.length+1);
+  for(const e of sent)assert.deepEqual(Object.keys(e.properties).sort(),['$geoip_disable','$ip','action','build','is_test']);
+  elsewhere('enabled',false);stats.studio('open');
+  assert.equal(events.at(-1).event,'wgb_retire');
+  const offsite=client({href:'https://example.invalid/'});
+  offsite.stats.studio('open');assert.equal(offsite.events.length,0);
 });
 
 test('No sharing controls or tracking preference setters are exposed',()=>{
