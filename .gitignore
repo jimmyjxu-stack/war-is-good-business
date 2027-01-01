@@ -10,3 +10,6 @@ Thumbs.db
 /War-Is-Good-Business.html
 /modern/War-Is-Good-Business.html
 dist/
+
+# Private models shared from other studio games. See modern/borrow-build.mjs.
+modern/borrowed.bin

@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 2.0.0-alpha.4
+# War Is Good Business · Modern Warfare 2.0.0-alpha.5
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,10 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 2.0.0-alpha.5
+
+**Shared models.** `modern/borrow-build.mjs` bakes code-built models from the studio's Rookford model library into `modern/borrowed.bin`, and `modern/borrowed.js` reads that pack. When the pack is present, the three towers use Rookford's bunker, drone station and vehicle bay, each on a team-coloured pad with a pennant, and the model library also shows two hovercraft kept for the coastal map. Rookford is a private project, so the pack is ignored by git. Without it the game builds and plays with the code-built towers.
 
 ## Changes in 2.0.0-alpha.4
 

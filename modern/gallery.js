@@ -131,7 +131,12 @@ void main(){
   built('hq-west', 'Buildings', 'Headquarters, Western Alliance', () => ({ verts: M.castle(1, armed) }), { team: 1, mode: 1, inst: fixed, note: 'Shown with all four defenses fitted: CIWS, Iron Dome, laser battery and Patriot.' });
   built('retrofit', 'Buildings', 'HQ Retrofit', () => ({ verts: M.fort(1, upgrades.mason.max) }), { mode: 1, inst: fixed, note: 'Armor added by the HQ Retrofit upgrade, at level ' + upgrades.mason.max + '.' });
   for (const d of WG.DEFENSES.filter(d => d.tower)) {
-    built('tower-' + d.id, 'Buildings', d.name, () => ({ verts: M.tower(d.id) }), { team: 0, note: 'Sold to either side after day ' + d.day + '. ' + d.text });
+    built('tower-' + d.id, 'Buildings', d.name, () => ({ verts: M.tower(d.id) }), { team: 0, note: 'Sold to either side after day ' + d.day + '. ' + d.text,
+      source: WG.Borrowed?.has('tower-' + d.id) ? 'From Rookford' : 'Built in code' });
+  }
+  // Shared from the Rookford model library and waiting for the coastal map.
+  for (const [key, name] of [['hovercraft', 'Hovercraft'], ['landing-craft', 'Landing craft']]) {
+    if (WG.Borrowed?.has(key)) built(key, 'Naval, not in play yet', name, () => ({ verts: WG.Borrowed.mesh(key) }), { source: 'From Rookford', note: 'Brought over from Frontline Defense: Rookford for the coastal map. It does not appear in battle yet.' });
   }
   for (const id of Object.keys(M.WORKS)) {
     const level = Math.min(upgrades[id]?.max || 1, 4);

@@ -1915,6 +1915,18 @@
  S.Builder=Z;
  // Production towers sold to either side. Local +Z faces the front.
  S.tower=kind=>{
+   // Prefer the studio's Rookford building when its pack is bundled. A team
+   // pad and pennant mark the owner, since the shared model has no team paint.
+   const shared=ut.Borrowed?.mesh('tower-'+kind);
+   if(shared){
+     const mark=new Z().bone();
+     mark.col(0xd6d6d6,1).mat(.1,.2).box(0,.02,0,5.6,.08,5.6);
+     mark.col(0x59636a).mat(.014,.42).cyl(2.3,0,-2.3,.05,5.4,6);
+     mark.col(0xd6d6d6,1).mat(.1,.2).bone(4,-2.3).box(2.3,4.6,-1.78,.04,.72,1.04).bone();
+     const flag=mark.done(),all=new Float32Array(shared.length+flag.length);
+     all.set(shared);all.set(flag,shared.length);
+     return all;
+   }
    const o=new Z().bone(),concrete=0x8d8a7f,olive=0x5f6a4c,steel=0x59636a,dark=0x1b2126,sand=0xb7a17a;
    const paint=()=>o.col(0xd6d6d6,1).mat(.1,.2),plain=c=>o.col(c).mat(.012,.2),metal=c=>o.col(c).mat(.014,.42);
    plain(concrete).box(0,0,0,kind==='bay'?6.4:4.4,.32,kind==='bay'?5.6:4.4);
