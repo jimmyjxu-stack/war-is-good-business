@@ -154,6 +154,8 @@
       overview:n,
       focus(){Z.cam.tx=S.sim.front;Z.cam.tz=-2;Z.cam.tdist=48;w=false;},
       help(){V.help()},
+      studio(){ut.studio.open()},
+      share(){ut.studio.share(_t("screen").querySelector('[data-a="share"]'),V.result,'share_result')},
       home(){m.clear();E();},
       retire(){
         if (S.mode !== "play" || !S.paused || S.sim.phase !== "war") return;
@@ -459,6 +461,7 @@
         if(!g.repeat && (g.key==='/' || g.key==='?')) _t("manual").close();
         return;
       }
+      if(_t("studio").open)return;
       const h = /^Digit\d$/.test(g.code) ? g.code[5] : g.key.toLowerCase(),
         k = document.activeElement && document.activeElement.tagName === "BUTTON";
       if (canMoveCamera() && cameraKeys.has(h)) {

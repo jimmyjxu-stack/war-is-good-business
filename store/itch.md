@@ -9,7 +9,7 @@ npm run build:itch
 cd dist/itch && zip -9 ../War-Is-Good-Business-itch.zip index.html
 ```
 
-The build is one `index.html`. It leaves out the Ko-fi and Patreon links, because the itch.io page takes payments. Campaign stats only run on the GitHub Pages address, so plays on itch.io are not counted.
+The build is one `index.html`. It leaves out the Ko-fi link, because the itch.io page takes payments. The title button then reads Studio and the panel keeps the share button and the link to the studio's other games. Campaign stats only run on the GitHub Pages address, so plays on itch.io are not counted.
 
 ## Page settings
 
