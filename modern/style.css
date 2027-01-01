@@ -801,6 +801,7 @@ article:not(.locked) .cost::before{content:"Cost "}
 .live #screen{background:linear-gradient(90deg,#060b0fd9 0%,#070d12a6 34%,#070d1233 62%,transparent),linear-gradient(0deg,#070f18d9,transparent 42%)}
 .cover,.cover::after{transition:opacity .9s}.live .cover{opacity:0}.live #c{pointer-events:none}
 .titleGroup .actions.first .primary{min-width:min(100%,340px);height:clamp(58px,8vh,84px);font-size:clamp(20px,1.6vw,30px);justify-content:space-between}
+.still{animation:none}.primary.wait{display:flex;align-items:center;opacity:.62;text-transform:uppercase;filter:saturate(.6)}
 .count{min-width:24px;height:24px;border-radius:12px;background:var(--gold);color:#17130c;font:800 14px/24px Barlow;text-align:center;padding:0 7px;letter-spacing:0}
 .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;max-width:640px}
 .fields button{position:relative;display:block;overflow:hidden;border-radius:7px;border:1px solid #ffffff38;background:#0d151a;text-align:left;height:clamp(74px,11vh,104px)}

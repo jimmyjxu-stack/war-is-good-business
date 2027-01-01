@@ -2,6 +2,7 @@
 *.woff2 binary
 *.bin binary
 *.wav binary
+*.mp3 binary
 *.glb binary
 *.jpg binary
 *.webp binary
