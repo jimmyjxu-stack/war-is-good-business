@@ -86,7 +86,7 @@ void main(){
   }
   forge('atTube', 'Infantry', 'Anti-tank launcher', 2, 'Single-use tube carried on the shoulder or slung on the pack.');
   // The shader lifts the tube from its own origin to the shoulder mount.
-  entries[entries.length - 1].bounds = { center: [.29, 1.64, .3], radius: .78 };
+  Object.assign(entries[entries.length - 1], { source: 'Built in code', bounds: { center: [.29, 1.64, .3], radius: .78 } });
   forge('east-tank', 'Armor and mechs', 'Breacher tank, Eastern Coalition', 0, 'Rolls on the enemy HQ once a side leads.', 2);
   forge('west-tank', 'Armor and mechs', 'Breacher tank, Western Alliance', 1, 'Rolls on the enemy HQ once a side leads.', 2);
   for (const [tier, name] of [[11, 'Sentry Rover'], [12, 'Gun Dog'], [13, 'Robot Gunner'], [14, 'Siege Exosuit'], [16, 'Tracked Escort']]) {
@@ -138,8 +138,8 @@ void main(){
     built('day-' + id, 'Depot', 'Forecast stall, ' + (forecasts[id] || id), () => ({ verts: M.day(id) }), { mode: 2, inst: fixed, note: 'Appears beside the depot on a ' + (forecasts[id] || id) + ' day.' });
   }
   if (satellite) add({ id: 'satellite', group: 'Battlefield', name: 'Satellite', get: () => satellite, note: 'Passes overhead when a shutdown order is accepted.' });
-  roster.wrecks.forEach((w, i) => add({ id: 'wreck-' + i, group: 'Battlefield', name: 'Wreck ' + (i + 1), source: 'Forge model', get: () => w.model,
-    note: 'Burnt-out hull with its scorched ground. Blocks the line of fire.', inst: t => unit(2) }));
+  roster.wrecks.forEach((w, i) => add({ id: 'wreck-' + i, group: 'Battlefield', name: 'Tank wreck ' + (i + 1), source: 'Forge model, burnt in code', get: () => w.model,
+    note: 'A burnt-out ' + (i < 2 ? 'Eastern' : 'Western') + ' Breacher with debris and scorched ground. Blocks the line of fire.', inst: t => unit(2) }));
   built('scenery', 'Battlefield', 'Battlefield', () => ({ verts: M.scenery() }), { mode: 2, heavy: true, inst: () => [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0],
     note: 'Terrain, roads, depot and scenery as one mesh. The game adds painted textures on top.' });
 
