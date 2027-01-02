@@ -26,7 +26,7 @@ assert.equal(await touch.evaluate(()=>WG.game.R.q.name),'Medium');
 await touch.close();
 await p.goto(gameURL+'?seed=1');
 assert.equal(await ev(()=>WG.game.R.q.name),'High');
-await wait(650);await press('/');await wait(155);await shot('manual');await until(()=>manual.open);await press('Escape');await wait(100);await press('Enter');
+await wait(650);await press('/');await wait(155);await shot('manual');await until(()=>manual.open);await press('Escape');await wait(100);await press('c');
 await wait(600);await until(()=>WG.game.mode==='play');
 for(let k of ['1','7'])await press(k);
 await wait(130);assert.equal(await ev(()=>WG.game.sim.wagons.filter(x=>x.state!=='idle').length),2);

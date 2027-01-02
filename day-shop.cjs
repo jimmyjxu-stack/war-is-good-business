@@ -35,7 +35,7 @@ require('node:fs').mkdirSync('verify',{recursive:true});
   };
   await p.goto(pathToFileURL(path.resolve(process.argv[2]||'docs/index.html')).href+'?seed=1&gfx=1');
   await p.waitForFunction(()=>WG.UI.settled());
-  await p.keyboard.press('Enter');
+  await p.keyboard.press('c');
   await p.evaluate(()=>{
    const {sim:s,process:handle}=WG.game;
    s.day=4;s.purse=3264;s.today={sold:9,dead:156,profit:1739};

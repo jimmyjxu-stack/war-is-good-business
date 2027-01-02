@@ -140,13 +140,8 @@
       ]
     },
     till:{
-      start:'Tap a side to sell it something. Gold from the left, credits from the right.',
-      gold:'Mmm, gold. Crunchy.', credits:'Credits! They tickle.', short:'My tummy’s empty. Sell something first.',
-      counter:'Sold them one thing? Sell the others the thing that beats it.',
-      research:'New stock! I call it an investment. You call it shopping.',
-      rateUp:'Gold is up! Good time to swap some.', rateDown:'Gold is down. Cheap shiny, get some.',
-      lead:'Too one-sided. If they win, we’re a picnic stand.', streak:'{n} in a row! I love us.',
-      collapse:'Ouch. We’re paying for that wall.', rich:'I’m so full. Invest me!', truce:'Tea break. Everybody hug. Nobody? Okay.'
+      rateUp:'Gold is up! Good time to sell some.', rateDown:'Gold is down. Cheap shiny, get some.',
+      streak:'{n} in a row! I love us.'
     }
   };
   // A line for the moment, never the same one twice running.

@@ -89,7 +89,7 @@ const game=pathToFileURL(path.resolve(process.argv[2]||'docs/index.html')).href;
 
    await p.goto(game+'?seed=86&gfx=1');
    await p.waitForFunction(()=>WG.UI.settled());
-   await act('[data-a=start]','Enter');
+   await act('[data-a=start]','c');
    await p.evaluate(()=>{
     const s=WG.game.sim;
     s.eventT=s.letterT=s.wantT=90;

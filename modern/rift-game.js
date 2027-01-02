@@ -126,9 +126,15 @@
     }
     // Say once in a while who needs help, and what stops the slide.
     watch(s, dt) {
-      if (s.phase !== 'war' || abs(s.lead) < .5 || (this.alertAt -= dt) > 0) return;
-      this.alertAt = 14;
+      if (s.phase !== 'war' || abs(s.lead) < .25 || (this.alertAt -= dt) > 0) return;
       const weak = s.lead > 0 ? HUMAN : MYSTIC;
+      if (abs(s.lead) < .5) {
+        // No need to step in yet. The buyers boast, worry or complain about your other customer.
+        this.alertAt = 5;
+        const mood = ['winning', 'losing', 'caught'][this.mood = ((this.mood ?? -1) + 1) % 3];
+        return this.chat(mood, mood === 'losing' ? weak : 1 - weak, {}, 24);
+      }
+      this.alertAt = 14;
       this.ui.news(SIDES[weak].name + ' are losing. ' + (s.truces && abs(s.lead) > .7 ? 'Call a ceasefire.' : 'Sell to them before the gate breaks.'), 'bad', 3.6, 1);
     }
     spot(x, y, z) { const p = this.R.screen(x, at.height(x, z) + y, z), box = this.R.canvas.getBoundingClientRect(); return [p[0] + box.left, p[1] + box.top]; }
@@ -146,15 +152,17 @@
           break;
         }
         case 'gold': ui.fly(MYSTIC, this.spot(-3, 2, 31), min(12, 3 + round(Math.log2(1 + e.n / 12)))); break;
-        case 'filled': if (e.streak % 5 || !e.streak) this.chat('filled', e.side); else ui.news(e.streak + ' orders in a row. Every sale pays ' + round(RIFT.TUNING.STREAK * min(RIFT.TUNING.STREAK_MAX, e.streak) * 100) + '% more.', 'big', 2.4); break;
+        case 'filled': if (e.streak % 5 || !e.streak) this.chat('filled', e.side); else ui.news(WG.RIFT_TEXT.say('streak', 'till', {n:e.streak}) + ' Every sale pays ' + round(RIFT.TUNING.STREAK * min(RIFT.TUNING.STREAK_MAX, e.streak) * 100) + '% more.', 'big', 2.4); break;
         case 'order':
           // Plain words until the player has read them twice, then in character.
           this.asked ||= {};
-          if (!e.soft && (s.stats.filled < 4 || e.wish) && (this.asked[e.wish || e.id] = (this.asked[e.wish || e.id] || 0) + 1) <= 2) ui.news(SIDES[e.side].name + (e.wish && !s.owns(e.wish) ? ' need ' + arms[e.wish].label + ' to stop ' + arms[e.against].label + '. Research it.' : ' want ' + arms[e.id].label + ' to stop ' + arms[e.against].label + '.'), SIDES[e.side].id, 3.2);
-          else this.chat(e.soft ? 'call' : 'order', e.side, {item:arms[e.wish && !s.owns(e.wish) ? e.wish : e.id].label, enemy:arms[e.against]?.label});
+          if (!e.soft && (s.stats.filled < 4 || e.wish) && (this.asked[e.wish || e.id] = (this.asked[e.wish || e.id] || 0) + 1) <= 2) {
+            this.chatAt = s.time + 4;
+            ui.news(SIDES[e.side].name + (e.wish && !s.owns(e.wish) ? ' need ' + arms[e.wish].label + ' to stop ' + arms[e.against].label + '. Research it.' : ' want ' + arms[e.id].label + ' to stop ' + arms[e.against].label + '.'), SIDES[e.side].id, 3.2);
+          } else this.chat(e.soft ? 'call' : 'order', e.side, {item:arms[e.wish && !s.owns(e.wish) ? e.wish : e.id].label, enemy:arms[e.against]?.label});
           break;
         case 'lapsed': this.chat('lapsed', e.side, {item:arms[e.id].label}); break;
-        case 'research': if (e.node.kind === 'arm') ui.news(e.node.name + ' is on sale. The first loads pay 50% more.', 'big', 4, 1); break;
+        case 'research': if (e.node.kind === 'arm') ui.news('Now on sale: ' + e.node.name + '. The first loads pay 50% more.', 'big', 4, 1); break;
         case 'goal':
           ui.news('Done: ' + e.title, 'big', 3, 1);
           this.pay(e.gold, e.credits);
@@ -164,7 +172,7 @@
           this.pay(e.gold, e.credits);
           this.save();
           break;
-        case 'rate': ui.news(e.up ? 'Gold jumps. Sell some while it lasts.' : 'Gold drops. A good time to buy some.', '', 3.2); break;
+        case 'rate': ui.news(WG.RIFT_TEXT.say(e.up ? 'rateUp' : 'rateDown', 'till'), '', 3.2); break;
         case 'truce': ui.news(SIDES[e.side].name + ' pull back. Use the pause to arm the other side.', 'big', 3.4, 1); this.chatAt = 0; this.chat('truce', e.side, {}, 8); break;
         case 'held': ui.news(SIDES[e.side].name + ' barely held the gate. Next time it falls.', 'bad', 5, 2); break;
         case 'advance': ui.news('You were out of stock money. A bank lends you ' + n(e.amount) + ' credits.', 'big', 4, 1); break;

@@ -1,14 +1,26 @@
-# War Is Good Business · Modern Warfare 2.0.0-alpha.6
+# Arms & Charms · 2.0.0-alpha.8
 
-A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
+Two worlds at war. One shop. Sell to both. A 3D game for the browser, formerly War Is Good Business. Humans pay in credits, Mystics pay in gold, and if either headquarters falls you pay to put it back up.
 
 [Play in your browser](https://jimmyjxu-stack.github.io/war-is-good-business/) · [Watch the 41-second preview](https://jimmyjxu-stack.github.io/war-is-good-business/preview.mp4?v=1.6.0) · [Get the playable HTML](docs/index.html) · [Controls](#controls) · [Build and test](#build-and-test) · [Game audit](Game-Audit.md)
 
-![A satellite sends a shutdown command to Eastern HQ over the factory and battlefield](media/gameplay.jpg)
+![The shop between two worlds: the Mystics' stall on the left, the Humans' stall on the right and the battle above](media/arms-and-charms.jpg)
 
-Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
+The links above open the published game, which is still 1.6. This branch holds 2.0.
 
-Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+## Changes in 2.0.0-alpha.8
+
+**A shorter name.** The game is now Arms & Charms. The name, tagline and description live in `modern/brand.js`, and the wordmark is `modern/logo.svg`.
+
+**A story for two customers.** A crack opened between two worlds, both sides want the same meadow, and you own the only shop. Till, a cash box that is half treasure chest and half card machine, runs the counter. Archmage Mumble buys for the Mystics at Wonky Tower. General Bluster buys for the Humans at Fort Overkill. They tell the story in speech bubbles on the title screen, so nothing holds up the first tap. During the war the same three announce orders, thank you for deliveries, sulk when an order goes stale and comment when a headquarters falls. An order is spelled out in plain words twice before the jokes take over. All 32 things you can sell have a new name and description, from Rookies and Big Kevin to Wandlings and Grumpy Trees.
+
+**A toy-box look.** Every screen has thick cream and plum panels, chunky buttons, gold coins for the Mystics, blue credit chips for the Humans and two new typefaces. The title is a rendered picture with the wordmark over it. The war is fought on a bright meadow between a crooked tower and an overbuilt fort, and each buyer has a stall with an awning.
+
+**One button for a new player.** The title says Open the shop and starts the two-world war. Classic campaign sits below it with C on the keyboard. After the first campaign the title becomes a counter with Classic campaign, Head office, Daily operation and Field manual.
+
+**The field manual opens with the story.** It introduces the three characters and the two-world war, then covers the classic campaign.
+
+**Steadier sheets.** The exchange redraws ten times a second to follow the rate. It now changes in place, so a button no longer disappears under a finger.
 
 ## Changes in 2.0.0-alpha.6
 
@@ -133,9 +145,9 @@ From 1.6.5 on, count distinct campaigns. Unique browsers and repeat starts canno
 
 Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For silent checks on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL. To verify ingestion intentionally, load the game in a fresh tab with the exact fragment `#stats-test`. This allows automated verification on the published host and tags every event with `is_test = true`. It never links test campaigns to returning players. Opt-outs and browser privacy signals still apply.
 
-## Run your first convoy
+## Classic campaign: your first convoy
 
-Choose **Start selling**, or **Start campaign** once you have played. Send rations to both armies, then equip whichever side is struggling. Tap or click a buyer’s profit under an item to send a truck. The dispatch spends your cargo cost immediately and locks in that bid through delivery. Gold borders mark time-limited premium orders. Rapid repeat sales lower demand. A truck can take another order after it parks.
+Choose **Classic campaign** on the title. You start with $1.3B and 45 seconds per day. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit. Send rations to both armies, then equip whichever side is struggling. Tap or click a buyer’s profit under an item to send a truck. The dispatch spends your cargo cost immediately and locks in that bid through delivery. Gold borders mark time-limited premium orders. Rapid repeat sales lower demand. A truck can take another order after it parks.
 
 Check each HQ and the front line before taking the highest bid. Answer incoming calls before their countdown expires. On a phone, tap cargo art for details. Keyboard shortcuts appear on desktop.
 
@@ -186,7 +198,8 @@ Open **Inventory** to check each HQ’s remaining ammunition, including reserves
 | Y, X between days | Accept or decline the boardroom offer |
 | S between days | Swap the three perks, with Second opinion |
 | D, O | Daily operation or head office, from the title and the report |
-| Enter | Start a campaign or advance a day |
+| Enter | Open the shop from the title, or advance a day |
+| C | Start a classic campaign from the title |
 | R | Restart from the results screen |
 
 Drag to pan, scroll or pinch to zoom, and right-drag or twist with two fingers to rotate. Hover over cargo for the current tier’s benefits. Tap the cargo art on touch screens. Pause to open the manual at any time during a battle.
