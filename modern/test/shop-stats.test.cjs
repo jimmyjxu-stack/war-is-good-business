@@ -12,6 +12,7 @@ test('shop receipts retain the correct day even if Continue is pressed before th
   const world = {
     ...WG, UI:ui, Audio:{event:noop,play:noop,setMuted:noop},
     Renderer:class {q = {}; setTier(){} reset(){} event(){}},
+    RiftGame:class {saved(){return null}},
     stats:{event:(type,day,info)=>records.push([type,day,info.id || info.kind,info.restock])}
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../controller.js'),'utf8'), {

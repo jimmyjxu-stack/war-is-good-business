@@ -22,7 +22,7 @@
   };
   const FLYER = {heli:{size:1.15, flap:0}, wyvern:{size:1.15, flap:8.5}, gunship:{size:1.1, flap:0}, dragon:{size:1.15, flap:5.2}};
   const BAY = i => 3.1 * Math.ceil(i / 2) * (i % 2 ? -1 : 1);
-  const PILE = [{x:-15.4, z:30.4}, {x:15.4, z:30.4}];
+  const PILE = [{x:-8.5, z:18.4}, {x:8.5, z:18.4}];
   // Which of the five piles stands in the yard for a balance.
   const pileOf = (side, n) => n < 1 ? 0 : clamp(1 + Math.floor(Math.log(max(1, n / (side ? 120 : 24))) / Math.log(5)), 1, 5);
 
@@ -115,7 +115,8 @@
           flash = max(0, .5 - u.hurt * 4);
           fall = max(0, .16 - u.hurt * .8);
           const since = max(0, u.atk - this.lag);
-          if (since < .26) kick = 1 - since / .26;
+          // Guns only hop a little. Rank 2 and the mystics swing the whole arm.
+          if (since < .26) kick = (1 - since / .26) * (u.s && u.rank !== 2 ? .35 : 1);
           if (u.burn > 0 && dt > 0 && random() < dt * 9 * this.q) this.flame(x, y + .9, z, u.s ? WITCH : FIRE, .5);
         }
         this.put((u.s ? 'human-' : 'mystic-') + (u.rank || 0), u.s, x, y, z, yaw, scale, {phase, walk:dead ? 0 : u.mv, kick, fall, flash, cap:200, far:wide});
@@ -187,13 +188,13 @@
             if (random() < dt * 9) this.R.light(t.x + dir * spec.ahead, ground + 2, t.z, V.mul(color, 1.7), 9, .22);
           }
         } else if (spec.kind === 'sweep' && t.sweep != null) {
-          const f = clamp(t.sweep - this.lag / 1.15, 0, 1), d = spec.ahead + spec.depth * (f < .5 ? 2 * f : 2 - 2 * f), x = t.x + dir * d;
+          const f = clamp(t.sweep - this.lag / 1.15, 0, 1), d = spec.ahead + .7 + spec.depth * (f < .5 ? 2 * f : 2 - 2 * f), x = t.x + dir * d;
           this.put('grid-beam', t.s, x, height(x, t.z) + .02, t.z, base, 1, {param:1, cap:8});
           if (dt > 0 && random() < dt * 30) this.add({x, y:height(x, t.z) + .2, z:t.z + random() * 13 - 6.5, type:1, add:1, c:[5, .7, .8], s0:.4, s1:.05, life:.3, vy:1});
         } else if (spec.kind === 'lance' && t.beam?.at) {
-          const b = t.beam, x = lerp(b.px, b.at.x, alpha), z = lerp(b.pz, b.at.z, alpha), y = height(x, z), top = ground + spec.top * .93;
-          this.ray(t.x, top, t.z, x, y, z, [5.5, 4.4, 1.9], .5 + .07 * sin(this.R.time * 50));
-          this.ray(t.x, top, t.z, x, y, z, [9, 8.4, 6], .2);
+          const b = t.beam, x = lerp(b.px, b.at.x, alpha), z = lerp(b.pz, b.at.z, alpha), y = height(x, z), top = ground + 7.29, lx = t.x + sin(t.yaw) * 2.12, lz = t.z + cos(t.yaw) * 2.12;
+          this.ray(lx, top, lz, x, y, z, [5.5, 4.4, 1.9], .5 + .07 * sin(this.R.time * 50));
+          this.ray(lx, top, lz, x, y, z, [9, 8.4, 6], .2);
           if (dt > 0) {
             this.flame(x, y + .3, z, FIRE, 1.6, 4);
             this.R.burn(x, z, 1.9, .6);
@@ -229,7 +230,7 @@
       for (const f of sim.flyers) {
         const B = FLYER[f.arm], x = lerp(f.px ?? f.x, f.x, alpha), y = lerp(f.py ?? f.y, f.y, alpha), z = lerp(f.pz ?? f.z, f.z, alpha);
         const since = max(0, f.atk - this.lag), turn = atan2(sin(f.yaw - (f.pyaw ?? f.yaw)), cos(f.yaw - (f.pyaw ?? f.yaw)));
-        this.put(f.arm, f.s, x, y, z, f.yaw - turn * (1 - alpha), B.size, {phase:this.R.time * B.flap + f.uid, walk:1, kick:since < .5 ? 1 - since / .5 : 0, pitch:f.pitch, bank:f.bank, flash:f.dead ? -.5 : max(0, .5 - f.hurt * 4), cap:6});
+        this.put(f.arm, f.s, x, y, z, f.yaw - turn * (1 - alpha), B.size, {phase:this.R.time * B.flap + f.uid, walk:.3, kick:since < .5 ? 1 - since / .5 : 0, pitch:f.pitch, bank:f.bank, flash:f.dead ? -.5 : max(0, .5 - f.hurt * 4), cap:6});
         if (dt <= 0) continue;
         if (f.dead) { this.smoke(x, y, z, f.s, 1.3); if (random() < .5) this.flame(x, y, z, f.s ? FIRE : WITCH, 1.2, 1); }
         else if (f.hp < f.max * .4 && random() < dt * 10) this.smoke(x, y, z, f.s, .9);
@@ -256,7 +257,7 @@
         this.put(side ? 'camp-human' : 'camp-mystic', side, c.x, height(c.x, c.z) - .05, c.z, side ? -half : half, 1, {cap:1});
         p.t += dt;
         if (stage !== p.stage) { p.stage = stage; p.t = 0; }
-        if (stage) this.put((side ? 'credit-' : 'gold-') + stage, side, x, height(x, z), z, side ? -.45 : .45, 1.25 * (1 + .22 * sin(min(1, p.t / .35) * PI)), {cap:1});
+        if (stage) this.put((side ? 'credit-' : 'gold-') + stage, side, x, height(x, z), z, side ? -.3 : .3, 1.9 * (1 + .22 * sin(min(1, p.t / .35) * PI)), {cap:1});
       }
       for (const w of sim.wagons) {
         if (!w.gold) continue;
@@ -418,7 +419,7 @@
           if (e.spent) { this.poof(e.x, h(e.x, e.z) + 1, e.z, side, 1.6); this.poof(e.x, h(e.x, e.z) + 2, e.z, side, 1.2); } else { this.burst(e.x, h(e.x, e.z) + .6, e.z, 1 - side, 1.6); this.poof(e.x, h(e.x, e.z) + 1, e.z, side, 1.7); R.shake = min(1, R.shake + .12); }
           return true;
         case 'turretshot': {
-          const t = e.turret, a = {x:t.x + sin(t.yaw) * 1.9, y:h(t.x, t.z) + (side ? 1.75 : 2.5), z:t.z + cos(t.yaw) * 1.9}, b = {x:e.x, y:h(e.x, e.z) + 1, z:e.z};
+          const t = e.turret, ahead = side ? 1.65 : 1, a = {x:t.x + sin(t.yaw) * ahead, y:h(t.x, t.z) + (side ? 1.09 : 2.24), z:t.z + cos(t.yaw) * ahead}, b = {x:e.x, y:h(e.x, e.z) + 1, z:e.z};
           if (side) { const o = random() < .5 ? .16 : -.16; a.x += cos(t.yaw) * o; a.z -= sin(t.yaw) * o; this.tracer(a, b, {size:.085, time:.1}); this.add({...a, type:1, add:1, c:GLOW[1].spark, s0:.75, s1:.1, life:.06}); if (random() < .2) R.light(a.x, a.y, a.z, [12, 6, 1.5], 4, .08); }
           else { this.orb(a, b, {size:.72, time:.2, c:WITCH, tail:3}); this.add({...a, type:1, add:1, c:GLOW[0].spark, s0:1, s1:.1, life:.12}); }
           return true;
@@ -530,13 +531,13 @@
       const m = e.mech, R = this.R, b = {x:e.x, y:height(e.x, e.z) + 1, z:e.z}, side = e.side, t = e.flight;
       const flash = (a, size) => { this.add({...a, type:1, add:1, c:GLOW[side].spark, s0:1.5 * size, s1:.2, life:.1}); R.light(a.x, a.y, a.z, V.mul(GLOW[side].hot, 3.4 * size), 7, .14); };
       switch (e.gun) {
-        case 'shell': { const a = this.muzzle(m, 3, 1.75); flash(a, 1.2); this.tracer(a, b, {size:.17, time:t, c:[7, 3.6, 1]}); for (let i = 0; i < 4 * this.q; i++) this.add({...a, vx:sin(m.yaw) * 4 * random(), vy:.6, vz:cos(m.yaw) * 4 * random(), drag:3, type:0, c:[.66, .63, .58], a:.5, s0:.4, s1:1.4, life:.6}); break; }
-        case 'rock': this.lob(this.muzzle(m, .8, 3.4), b, t, {c:[.3, .27, .4], size:.95}); break;
-        case 'bullet': { const a = this.muzzle(m, 1.2, 1.15, e.burst % 2 ? .25 : -.25); this.tracer(a, b, {size:.07, time:.1}); this.add({...a, type:1, add:1, c:GLOW[1].spark, s0:.5, s1:.08, life:.05}); break; }
+        case 'shell': { const a = this.muzzle(m, 1.55, 1.9); flash(a, 1.2); this.tracer(a, b, {size:.17, time:t, c:[7, 3.6, 1]}); for (let i = 0; i < 4 * this.q; i++) this.add({...a, vx:sin(m.yaw) * 4 * random(), vy:.6, vz:cos(m.yaw) * 4 * random(), drag:3, type:0, c:[.66, .63, .58], a:.5, s0:.4, s1:1.4, life:.6}); break; }
+        case 'rock': this.lob(this.muzzle(m, 1.2, 2.0), b, t, {c:[.3, .27, .4], size:.95}); break;
+        case 'bullet': { const a = this.muzzle(m, .76, 1.58); this.tracer(a, b, {size:.07, time:.1}); this.add({...a, type:1, add:1, c:GLOW[1].spark, s0:.5, s1:.08, life:.05}); break; }
         case 'bite': R.dust(m.x, m.z, 2); break;
-        case 'rocket': for (const s of [-1, 1]) { const a = this.muzzle(m, .7, 3, s * .9); flash(a, .8); this.tracer(a, b, {size:.15, time:t, c:[8, 4, 1.2], delay:s > 0 ? .07 : 0}); for (let i = 0; i < 5 * this.q; i++) { const f = i / 5; R.later(f * t, () => this.add({x:lerp(a.x, b.x, f), y:lerp(a.y, b.y, f), z:lerp(a.z, b.z, f), type:0, c:[.8, .78, .74], a:.5, s0:.25, s1:.9, life:.7})); } } break;
-        case 'spear': { const a = this.muzzle(m, 1, 3.5, .8); this.tracer(a, b, {size:.17, time:t, c:[1.5, 2.6, .5]}); R.sparkle(a.x, a.y, a.z, 3, [2, 4, .8], 3); break; }
-        case 'cannon': { const a = this.muzzle(m, 2.6, 4.2, e.burst % 2 ? 1.5 : -1.5); flash(a, 1.7); this.tracer(a, b, {size:.22, time:t, c:[8, 4.6, 1.4]}); this.tracer(a, b, {size:.18, time:t, c:[8, 4.6, 1.4], delay:.05}); break; }
+        case 'rocket': for (const s of [-1, 1]) { const a = this.muzzle(m, .35, 2.63, s * 1.08); flash(a, .8); this.tracer(a, b, {size:.15, time:t, c:[8, 4, 1.2], delay:s > 0 ? .07 : 0}); for (let i = 0; i < 5 * this.q; i++) { const f = i / 5; R.later(f * t, () => this.add({x:lerp(a.x, b.x, f), y:lerp(a.y, b.y, f), z:lerp(a.z, b.z, f), type:0, c:[.8, .78, .74], a:.5, s0:.25, s1:.9, life:.7})); } } break;
+        case 'spear': { const a = this.muzzle(m, 1, 3.2, -1.3); this.tracer(a, b, {size:.17, time:t, c:[1.5, 2.6, .5]}); R.sparkle(a.x, a.y, a.z, 3, [2, 4, .8], 3); break; }
+        case 'cannon': { const a = this.muzzle(m, .95, 4.48, e.burst % 2 ? 1.52 : -1.52); flash(a, 1.7); this.tracer(a, b, {size:.22, time:t, c:[8, 4.6, 1.4]}); this.tracer(a, b, {size:.18, time:t, c:[8, 4.6, 1.4], delay:.05}); break; }
         case 'slam': R.sparkle(m.x, height(m.x, m.z) + 6, m.z, 6, STAR, 3); break;
       }
     }
@@ -548,9 +549,9 @@
         for (let i = 0; i < 16 * this.q * big; i++) R.later(i * .018, () => this.add({...a, vx:(b.x - a.x) / .32 + random() * 5 - 2.5, vy:(b.y - a.y) / .32, vz:(b.z - a.z) / .32 + random() * 5 - 2.5, type:4, add:.8, c:color, s0:.5 * big, s1:2.1 * big, life:.33, vr:4}));
         R.light(a.x, a.y, a.z, V.mul(color, 4), 9, .3);
       } else if (e.arm === 'heli') {
-        for (const d of [-1, 1]) { const a = {x:f.x + c * d * 1.2 + s, y:f.y - .4, z:f.z - s * d * 1.2 + c}; this.tracer(a, b, {size:.15, time:.24, c:[8, 4, 1.2], delay:d > 0 ? .08 : 0}); for (let i = 0; i < 5 * this.q; i++) { const q = i / 5; R.later(q * .24, () => this.add({x:lerp(a.x, b.x, q), y:lerp(a.y, b.y, q), z:lerp(a.z, b.z, q), type:0, c:[.84, .82, .78], a:.5, s0:.24, s1:.85, life:.65})); } }
+        for (const d of [-1, 1]) { const a = {x:f.x + c * d * 2.2 + s * 1.27, y:f.y - .46, z:f.z - s * d * 2.2 + c * 1.27}; this.tracer(a, b, {size:.15, time:.24, c:[8, 4, 1.2], delay:d > 0 ? .08 : 0}); for (let i = 0; i < 5 * this.q; i++) { const q = i / 5; R.later(q * .24, () => this.add({x:lerp(a.x, b.x, q), y:lerp(a.y, b.y, q), z:lerp(a.z, b.z, q), type:0, c:[.84, .82, .78], a:.5, s0:.24, s1:.85, life:.65})); } }
       } else {
-        const d = Math.sign((b.x - f.x) * c - (b.z - f.z) * s) || 1, a = {x:f.x + c * d * 1.8, y:f.y - .6, z:f.z - s * d * 1.8};
+        const out = (b.x - f.x) * c - (b.z - f.z) * s > 0 ? 2.8 : .4, a = {x:f.x + c * out, y:f.y - (out > 1 ? .18 : .9), z:f.z - s * out};
         for (let i = 0; i < 4; i++) this.tracer(a, b, {size:.16, time:.26, c:[9, 4.4, 1], delay:i * .045});
         this.add({...a, type:1, add:1, c:GLOW[1].spark, s0:2.1, s1:.3, life:.13});
         R.light(a.x, a.y, a.z, [30, 15, 4], 8, .14);

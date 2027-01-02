@@ -44,7 +44,8 @@
       }else if(t==74||t==75){
         // A turret head turns by the parameter, and 75 also recoils.
         if(t==75)q.z-=iB.z*.35;
-        mat2 r=rot(iD.y);
+        // rot() turns the other way from an instance's own yaw.
+        mat2 r=rot(-iD.y);
         q.xz=r*q.xz;n.xz=r*n.xz;
       }else if(t==77)q*=vec3(1.-.035*sin(beat*4.),1.+.05*sin(beat*4.),1.-.035*sin(beat*4.));
       p=q+pivot;
