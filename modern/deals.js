@@ -5,6 +5,7 @@
   'use strict';
   const side = s => game.SIDES[s].name, near = n => Math.max(5, Math.round(n / 5) * 5);
   const weaker = g => g.lead > 0 ? 1 : 0;
+  const owned = g => g.wagons.filter(w => !w.rented).length;
   // make() fills in amounts. terms is the whole deal in plain words.
   const DEALS = [
     {id:'donation', from:'Sen. Pike', art:'tongue', when:g => g.day > 2,
@@ -23,13 +24,14 @@
       make:(g, n) => ({pay:near(n), owe:near(n * 1.25)}),
       lines:['You have excellent credit. Nobody else in this desert has any.',
         'Our risk department has never met you, so you are approved.'],
-      terms:d => 'Get ' + game.fmt(d.pay) + ' now. ' + game.fmt(d.owe) + ' is collected after 2 days.', yes:'Sign', no:'Keep walking',
+      terms:d => 'Get ' + game.fmt(d.pay) + ' now. ' + game.fmt(d.owe) + ' is collected after 2 days, plus 10% for each day you are late.', yes:'Sign', no:'Keep walking',
       accept(g, d) {
         g.purse += d.pay;
         g.debt = {owe:d.owe, cost:d.owe - d.pay, due:g.day + 2};
       }},
     {id:'rental', from:'Motor pool', art:'wagon',
-      when:g => g.wagons.length < 6,
+      // Two free bays must remain even after buying a truck in the same shop.
+      when:g => owned(g) < 5,
       make:(g, n) => ({fee:near(n * .12)}),
       lines:['Two trucks, no plates, back by sunset. Nobody here counts trucks.',
         'These are not stolen. They are between owners.'],
@@ -72,7 +74,7 @@
       terms:d => 'Win ' + game.fmt(d.win) + ' if both HQs end tomorrow above 50%. Otherwise pay ' + game.fmt(d.lose) + '.', yes:'Take the bet', no:'Decline',
       accept(g, d) { g.goal = {kind:'steady', win:d.win, lose:d.lose, day:g.day + 1, from:'Col. Banks'}; }},
     {id:'quota', from:'Procurement office', art:'crate',
-      make:(g, n) => ({win:near(n * .6), lose:near(n * .25), each:g.wagons.length + 2}),
+      make:(g, n) => ({win:near(n * .6), lose:near(n * .25), each:owned(g) + 2}),
       lines:['We need a delivery record that looks fair. The deliveries can be whatever they like.',
         'The auditors want to see balance. Show them some.'],
       terms:d => 'Win ' + game.fmt(d.win) + ' for ' + d.each + ' loads to each army tomorrow. Otherwise pay ' + game.fmt(d.lose) + '.', yes:'Sign', no:'Decline',
@@ -109,9 +111,14 @@
     }
     return null;
   }
-  function start(g, d, deal, part) {
+  // day is the day that just ended. The effect lasts through day until.
+  function start(g, d, deal, part, day = g.day) {
     const mods = typeof part.mods === 'function' ? part.mods(deal) : part.mods;
-    g.boardroom.active.push({id:d.id, mods, strip:part.strip || '', until:g.day + (part.days || 1), trucks:part.trucks || 0, run:part.start, deal});
+    g.boardroom.active.push({id:d.id, mods, strip:part.strip || '', until:day + (part.days || 1), trucks:part.trucks || 0, run:part.start, deal});
+  }
+  function rules(g) {
+    g.dayRules = {mods:game.Campaign.combine(...g.boardroom.active.map(a => a.mods))};
+    game.Campaign.refresh(g);
   }
   const api = {
     DEALS,
@@ -121,6 +128,9 @@
       if (!b) return;
       b.active = (b.active || []).filter(a => a.until > g.day);
       b.news = [];
+      // Today's discounts end here, so the shop counts tomorrow's real costs.
+      rules(g);
+      api.giveBack(g, g.day);
       if (g.goal && g.goal.day <= g.day) {
         const q = g.goal, won = q.kind === 'steady' ? g.k.every(k => k.gate / k.gateMax > .5) :
           g.k.every(k => (q.counts?.[k.i] || 0) >= q.each);
@@ -136,9 +146,10 @@
         g.profit -= interest;
         g.today.profit -= interest;
         g.debt.owe -= paid;
-        b.news.push({won:false, text:'Gold Harbor Bank collects ' + game.fmt(paid) + '.'});
         if (g.debt.owe > 0) { g.debt.cost = Math.ceil(g.debt.owe * .1); g.debt.owe += g.debt.cost; g.debt.due = g.day + 1; }
         else g.debt = null;
+        b.news.push({won:false, text:'Gold Harbor Bank collects ' + game.fmt(paid) + '.' +
+          (g.debt ? ' You still owe ' + game.fmt(g.debt.owe) + ', 10% late fee included.' : '')});
       }
       b.offer = offer(g);
       if (b.offer) b.heard.push(b.offer.id);
@@ -171,25 +182,27 @@
       if (b.offer?.answer === null) {
         const d = find(b.offer.id);
         b.offer.answer = false;
-        if (d.decline) start(g, d, b.offer, d.decline);
+        if (d.decline) start(g, d, b.offer, d.decline, g.day - 1);
       }
       const active = b.active || [];
       for (const a of active) if (a.run) { a.run(g, a.deal); a.run = null; }
-      // The yard has seven bays. A rented truck still on the road keeps its bay.
-      const rented = active.reduce((n, a) => n + a.trucks, 0);
-      g.wagons = g.wagons.filter(w => !w.rented || w.state === 'out' || w.state === 'back');
-      while (g.wagons.filter(w => w.rented).length < rented && g.wagons.length < 7)
-        g.wagons.push({...g.newWagon(g.freeBay()), rented:true});
+      // The yard has seven bays. A truck from an older rental keeps its bay until it is home.
+      for (const a of active) for (; a.trucks > 0 && g.wagons.length < 7; a.trucks--)
+        g.wagons.push({...g.newWagon(g.freeBay()), rented:true, lease:a.until});
       if (g.goal) g.goal.counts = [0, 0];
-      g.dayRules = {mods:game.Campaign.combine(...active.map(a => a.mods))};
-      game.Campaign.refresh(g);
+      rules(g);
+    },
+    // Rented trucks leave from the yard once their last day is over, never from the road.
+    giveBack(g, lastDay = g.day - 1) {
+      const gone = w => w.rented && w.lease <= lastDay && (w.state === 'idle' || w.state === 'repair');
+      if (g.wagons.some(gone)) g.wagons = g.wagons.filter(w => !gone(w));
     },
     // Lines for the status strip during the day.
     strip(g) {
       const list = (g.boardroom?.active || []).map(a => a.strip).filter(Boolean), q = g.goal;
       if (q?.kind === 'quota') list.push('Quota East ' + Math.min(q.each, q.counts?.[0] || 0) + '/' + q.each + ' · West ' + Math.min(q.each, q.counts?.[1] || 0) + '/' + q.each);
       if (q?.kind === 'steady') list.push('Keep both HQs above 50%');
-      if (g.debt) list.push('Loan due after day ' + g.debt.due);
+      if (g.debt) list.push('Loan: ' + game.fmt(g.debt.owe) + ' due after day ' + g.debt.due);
       return list;
     }
   };

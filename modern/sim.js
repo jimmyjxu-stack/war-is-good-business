@@ -136,6 +136,10 @@
       REPRIEVE: 8,
       REPRIEVE_DAY: 3,
       REPRIEVE_HP: 0.15,
+      // Help for a player's first campaigns, which campaign.js turns on. Through day
+      // DAY riflemen breach an HQ at half speed, and the one reprieve also brings an
+      // airlift and throws the attackers back.
+      ROOKIE: { DAY: 4, BREACH: 0.5, LIFT: 30, ROUT: 7 },
       EVENT: 8,
       EVENT_DAY: 3,
       WINNER_PAY: 2.8,
@@ -979,11 +983,19 @@
       while (this.wagons.some((a) => a.i === t)) t++;
       return t;
     }
+    // With every bay taken, one of the rented trucks stays for good.
+    addTruck() {
+      const t = this.freeBay(), a = t > 6 && this.wagons.find((e) => e.rented);
+      a ? (a.rented = !1) : this.wagons.push(this.newWagon(t));
+    }
     terr(t) {
       return et(t === 0 ? this.lead : -this.lead, -1, 1);
     }
     is(t) {
       return !!this.cond && this.cond.id === t;
+    }
+    sheltered() {
+      return !!this.rookie && this.day <= W.ROOKIE.DAY;
     }
     // New cargo already carries a higher base price. Raise both sides of
     // each quote at the same rate so margins don't compound with tech.
@@ -1336,7 +1348,7 @@
         (a.paid = e),
         this.upg[t]++,
         (this.perksBought = (this.perksBought || 0) + 1),
-        t === "wagon" && this.wagons.push(this.newWagon(this.freeBay())),
+        t === "wagon" && this.addTruck(),
         t === "orders" && (this.orders++, (this.ordersBought = (this.ordersBought || 0) + 1)),
         t === "mason")
       )
@@ -1352,8 +1364,8 @@
         (this.baseSales.length=0),
         (this.clock = 0),
         (this.today = { profit: 0, dead: 0, sold: 0 }),
-        ut.Deals && ut.Deals.sunrise(this),
         this.executeOperation(),
+        ut.Deals && ut.Deals.sunrise(this),
         (this.offers = []),
         (this.eventT = this.r.range(7, 12)),
         this.emit("day", { day: this.day }),
@@ -1644,6 +1656,7 @@
           V.ROAD_LEN,
         e = 1.625 / 24;
       ut.moveTraffic(this,t,a,e);
+      this.boardroom && ut.Deals.giveBack(this);
       if (this.purse < this.breadMin() && this.wagons.every((n) => n.state !== "out" || n.good < 0)) {
         if (this.loans >= 2) {
           (this.phase = "over"), (this.winner = -1), (this.want = null), this.emit("broke", {});
@@ -1976,7 +1989,7 @@
     // then only a handful of riflemen can fire through the breach at once.
     // Tanks still inflict their full structural damage on a direct hit.
     breach(home,damage){
-      const rate=Math.min(W.BREACH_MAX,W.BREACH_RATE+Math.max(0,this.day-6)*W.BREACH_DAY);
+      const rate=Math.min(W.BREACH_MAX,W.BREACH_RATE+Math.max(0,this.day-6)*W.BREACH_DAY)*(this.sheltered()?W.ROOKIE.BREACH:1);
       const room=Math.min(rate,home.breachRoom+(this.time-home.breachAt)*rate);
       const hit=Math.min(room,damage);
       home.breachRoom=room-hit;
@@ -2405,12 +2418,20 @@
           // Nothing can finish the HQ while its reserve holds the gate.
           D.gate = Math.max(D.gate, this.reprieve.floor);
           (this.reprieve.t -= t) <= 0 && (this.reprieve = null);
-        } else if (D.gate <= 0 && this.phase === "war" && this.day <= W.REPRIEVE_DAY + this.mods.holdDays && !this.reprieved) {
+        } else if (D.gate <= 0 && this.phase === "war" && (this.day <= W.REPRIEVE_DAY + this.mods.holdDays || this.sheltered()) && !this.reprieved) {
           this.reprieved = !0;
           D.gate = D.gateMax * W.REPRIEVE_HP;
           D.queue += W.SQUAD;
           this.reprieve = { side: D.i, t: W.REPRIEVE + this.mods.hold, floor: D.gate };
-          this.emit("reprieve", { side: D.i, seconds: W.REPRIEVE + this.mods.hold });
+          const airlift = this.sheltered();
+          if (airlift) {
+            const foe = this.k[1 - D.i];
+            D.queue += W.ROOKIE.LIFT;
+            D.rapid = Math.max(D.rapid, W.REPRIEVE);
+            foe.rout = Math.max(foe.rout, W.ROOKIE.ROUT);
+            this.deploy(D, "evac", 7, W.REPRIEVE); // The transport helicopter of day 7.
+          }
+          this.emit("reprieve", { side: D.i, seconds: W.REPRIEVE + this.mods.hold, airlift });
         }
         D.gate <= 0 && this.phase === "war" && this.fall(D.i);
       }

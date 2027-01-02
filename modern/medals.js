@@ -8,7 +8,7 @@
     {id:'sunrise', name:'Another sunrise', goals:[2,7,16], best:true, text:n => 'Complete ' + n + ' days in one campaign'},
     {id:'freight', name:'Freight forward', goals:[30,250,1200], text:n => 'Deliver ' + n + ' loads'},
     {id:'bothsides', name:'Equal opportunity', goals:[6,25,80], best:true, text:n => 'Deliver ' + n + ' loads to each army in one campaign'},
-    {id:'profit', name:'Good quarter', goals:[500,2500,10000], best:true, money:true, text:n => 'Make ' + game.fmt(n) + ' profit in one campaign'},
+    {id:'profit', name:'Good quarter', goals:[500,5000,40000], best:true, money:true, text:n => 'Make ' + game.fmt(n) + ' profit in one campaign'},
     {id:'priority', name:'The customer is always right', goals:[5,40,160], text:n => 'Fill ' + n + ' priority orders'},
     {id:'underdog', name:'Friend of the underdog', goals:[12,90,400], text:n => 'Deliver ' + n + ' loads to an army that is losing'},
     {id:'balance', name:'Perfectly balanced', goals:[1,8,30], text:n => 'End ' + n + ' day' + (n === 1 ? '' : 's') + ' with the front near the middle'},
@@ -18,7 +18,7 @@
     {id:'radio', name:'Good listener', goals:[4,30,120], text:n => 'Accept ' + n + ' radio calls'},
     {id:'boardroom', name:'Signed in pencil', goals:[2,15,60], text:n => 'Answer ' + n + ' boardroom offers, yes or no'},
     {id:'rescue', name:'Saved by the invoice', goals:[1,4,12], text:n => 'End the day after an HQ went to emergency reserves' + (n === 1 ? '' : ', ' + n + ' times')},
-    {id:'abroad', name:'Frequent flyer', goals:[2,7,15], text:n => 'Complete day 3 in ' + n + ' different scenarios or battlefields'}
+    {id:'abroad', name:'Frequent flyer', goals:[2,8,20], text:n => 'Complete day 3 in ' + n + ' different pairings of scenario and battlefield'}
   ].map(Object.freeze));
   const byId = id => LIST.find(m => m.id === id);
   const num = v => Number.isFinite(v) ? Math.max(0, v) : 0;
@@ -89,8 +89,9 @@
             raise('sunrise', sim.day);
             if (Math.abs(sim.lead) < .2) add('balance');
             if (run.rescued) { run.rescued = false; add('rescue'); }
-            if (sim.day === 3) for (const place of ['c:' + run.cause, 't:' + run.theater]) if (!state.places.includes(place)) {
-              state.places.push(place);
+            if (sim.day === 3) {
+              const place = run.cause + '@' + run.theater;
+              if (!state.places.includes(place)) state.places.push(place);
               raise('abroad', state.places.length);
             }
             break;

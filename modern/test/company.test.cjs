@@ -90,6 +90,13 @@ test('medals count across campaigns, award each grade once and keep their place'
   assert.equal(again.nearest(3).length,3);
 });
 
+test('the traveling medal needs a second pairing of scenario and battlefield',()=>{
+  const store=memory(),m=G.Medals.create(store),g=new G.Sim(1);g.day=3;
+  const visit=place=>{m.begin(g,place);const won=m.track({type:'dawn'},g).some(w=>w.id==='abroad');m.end();return won};
+  assert.equal(visit('river'),false);
+  assert.equal(visit('river'),false);
+  assert.equal(visit('night'),true);
+});
 test('events outside a campaign never count',()=>{
   const m=G.Medals.create(memory());
   assert.deepEqual(m.track({type:'sale',side:0,boost:1},new G.Sim(1)),[]);
@@ -138,8 +145,23 @@ test('saying nothing is the same as saying no',()=>{
   g.nextDay();
   assert.equal(g.mods.speed,.8);
   assert.ok(g.purse<=purse);
+  toDawn(g);g.boardroom.offer=null;g.nextDay();
+  assert.equal(g.mods.speed,1,'one slow day, as after a refusal');
   const h=offered('fuel');h.nextDay();
   assert.equal(h.mods.speed,1);
+});
+test('a discount is over when the shop opens, so the cash reserve counts full prices',()=>{
+  const g=offered('auction');G.Deals.answer(g,true);g.nextDay();
+  assert.equal(g.mods.cost,.65);
+  toDawn(g);
+  assert.equal(g.mods.cost,1);
+  const need=g.breadMin();
+  g.boardroom.offer=null;g.nextDay();
+  assert.ok(need>=g.cost(0,g.day,g.cond,1));
+});
+test('recruits from the talent agency arrive after a nuclear reset',()=>{
+  const queues=accept=>{const g=offered('extras');g.boardroom.offer.s=1;G.Deals.answer(g,accept);g.operation={kind:'nuke',cost:0,key:'nuke'};g.executeOperation=()=>{for(const k of g.k)k.queue=24};g.nextDay();return g.k[1].queue};
+  assert.equal(queues(true)-queues(false),24);
 });
 test('rented trucks use free bays and leave again',()=>{
   const g=offered('rental'),own=g.wagons.length;
@@ -149,6 +171,30 @@ test('rented trucks use free bays and leave again',()=>{
   toDawn(g);g.boardroom.offer=null;g.nextDay();
   assert.equal(g.wagons.filter(w=>!w.rented).length,own);
   assert.equal(g.wagons.length,own);
+});
+test('a rented truck on the road at sunset leaves once it is home',()=>{
+  const g=offered('rental'),own=g.wagons.length;
+  G.Deals.answer(g,true);g.nextDay();
+  while(g.clock<T.DAY-4){for(const k of g.k)k.gate=k.gateMax;g.step(T.STEP)}
+  for(let i=0;i<own+2;i++)assert.ok(g.send(i%2,0));
+  toDawn(g);
+  assert.equal(g.wagons.length,own+2);
+  g.boardroom.offer=null;g.nextDay();
+  assert.equal(g.wagons.length,own+2,'a truck never vanishes from the road');
+  for(let i=0;i<700&&g.wagons.length>own;i++){g.step(T.STEP);g.drain()}
+  assert.equal(g.phase,'war');
+  assert.equal(g.wagons.length,own);
+  assert.ok(!g.wagons.some(w=>w.rented));
+});
+test('buying a truck during a rental never leaves the yard short of bays',()=>{
+  const g=offered('rental');
+  while(g.wagons.length<4)g.addTruck();
+  G.Deals.answer(g,true);g.addTruck();g.nextDay();
+  assert.deepEqual(g.wagons.map(w=>w.i).sort(),[0,1,2,3,4,5,6]);
+  assert.equal(g.wagons.filter(w=>w.rented).length,2);
+  g.addTruck();
+  assert.equal(g.wagons.length,7);
+  assert.equal(g.wagons.filter(w=>!w.rented).length,6);
 });
 test('a loan is collected in full, and never takes the last load',()=>{
   const g=offered('loan'),o=g.boardroom.offer,profit=g.profit;

@@ -60,21 +60,28 @@
   const TASKS = Object.freeze([
     {id:'first', cash:5, title:() => 'Send lunch to either army', aid:() => 2, good:0, done:() => true},
     {id:'other', cash:10, title:(g, s) => 'Now feed ' + name(1 - s.first), aid:(g, s) => 1 - s.first, good:0, done:(e, g, s) => e.side === 1 - s.first},
-    {id:'behind', cash:15, title:g => name(losing(g)) + ' is losing. Send it anything', aid:losing, good:-1, done:(e, g) => e.side === losing(g)}
+    // Early on the front is nearly level, so the army named first stays until the other one is clearly behind.
+    {id:'behind', cash:15, title:(g, s) => (s.far ? name(s.help) + ' is losing. Send it' : 'Keep it even. Send ' + name(s.help)) + ' anything', aid:(g, s) => s.help, good:-1, done:(e, g, s) => e.side === s.help || e.side === losing(g)}
   ].map(Object.freeze));
   const FINISH = Object.freeze({day:3, cash:50});
 
   function contract() {
-    const s = {n:0, first:0, advance:0, done:false};
+    const s = {n:0, first:0, help:-1, far:false, advance:0, done:false};
+    const watch = g => {
+      if (s.help < 0 || s.help !== losing(g) && Math.abs(g.lead) > .25) s.help = losing(g);
+      s.far = s.help === losing(g) && Math.abs(g.lead) > (s.far ? .1 : .16);
+    };
     return {
       state:s, total:TASKS.length,
       view(g) {
         const t = TASKS[s.n];
+        if (t?.id === 'behind') watch(g);
         return t ? {id:t.id, n:s.n + 1, total:TASKS.length, title:t.title(g, s), reward:'+' + game.fmt(t.cash), aid:t.aid(g, s), good:t.good} : null;
       },
       // Returns the task this delivery finished, if any.
       sale(e, g) {
         const t = TASKS[s.n];
+        if (t?.id === 'behind' && s.help < 0) watch(g);
         if (!t || !t.done(e, g, s)) return null;
         if (t.id === 'first') s.first = e.side;
         s.n++;

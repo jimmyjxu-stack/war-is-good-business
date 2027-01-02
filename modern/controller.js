@@ -11,7 +11,8 @@
       company = ut.Company.create(pt),
       medals = ut.Medals.create(pt),
       // A fixed seed or scenario in the address is a test run, never the daily operation.
-      fixed = gt.has("seed") || gt.has("war");
+      fixed = gt.has("seed") || gt.has("war"),
+      calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     let Z;
     try {
       Z = new ut.Renderer(at);
@@ -27,6 +28,8 @@
       sim: null,
       R: Z,
       mode: "title",
+      won: [],
+      pay: { days: 0, medal: 0, level: 0 },
       paused: !1,
       best: pt.get("best", 0),
       frames: [],
@@ -88,7 +91,7 @@
         V.hide(),Z.resize(),
         n(),Object.assign(Z.cam,{x:0,z:Z.cam.tz,dist:Z.cam.tdist,yaw:0,low:0}),
         // A first campaign opens close to the troops and pulls back to the map.
-        S.contract && Object.assign(Z.cam,{x:-6,z:4,dist:52,yaw:.3,low:.75}),
+        S.contract && !calm && Object.assign(Z.cam,{x:-6,z:4,dist:52,yaw:.3,low:.75}),
         t(),V.update(S.sim,0,S.best),
         (V.teach = pt.get("taught", !1) ? null : { step: 0, rescue: 0, forge: 0, until: 0 }),
         (V.gold = void 0),
@@ -96,7 +99,7 @@
         S.contract || V.news(
           V.teach
             ? firstTruck()
-            : `${S.daily ? "Daily operation · " : ""}${S.sim.place ? S.sim.place.name + " · " : ""}${S.sim.cause.name}. ${S.sim.cause.text}`,
+            : `${S.daily ? "Daily operation · " : ""}${S.sim.place ? ut.theater(S.sim.theater).name + " · " : ""}${S.sim.cause.name}. ${S.sim.cause.text}`,
           "big",
           8,
         );
@@ -109,12 +112,14 @@
     }
     // The daily operation is the same for everyone, so company upgrades stay out.
     function prepare(today) {
-      const career = meta.career(), rookie = !today && !fixed && career.longest < 4 && career.campaigns < 5;
+      const rookie = !today && !fixed && meta.rookie(S.best);
       const theater = gt.get("field") || (today ? ut.dailyTheater?.(today.key) : fixed ? "river" : company.theater()) || "river";
       ut.Campaign.prepare(S.sim, { upgrades: today || fixed ? {} : company.state().upgrades, theater, rookie, offers: !fixed || gt.has("offers") });
       ut.setPaint(company.livery().tint);
       medals.begin(S.sim, theater);
       S.won = [];
+      V.held = [];
+      S.pay = { days: 0, medal: 0, level: company.level() };
       S.contract = pt.get("taught", !1) || fixed || today ? null : ut.Intro.contract();
       S.faked = S.bricked = S.tipped = S.boast = S.bye = !1;
       S.praised = 0;
@@ -128,6 +133,11 @@
       say(...lines) { this.queue.push(...lines); },
       cut() { this.queue.length = 0; this.t = 0; },
       step(g) {
+        // A radio call has a countdown. The generals wait until it is answered.
+        if (S.sim.letter) {
+          if (this.side >= 0) { this.side = -1; this.t = 0.25; V.talk(-1); }
+          return;
+        }
         if (this.side < 0 && !this.queue.length) {
           if (!(S.hold > 0) || !S.contract) return;
           const H = ut.Intro.WAITING;
@@ -180,16 +190,22 @@
     // File each campaign once, whether it ends in defeat or from the pause menu.
     function file(h) {
       if (S.filed) return S.filed;
-      // Days completed, not days started. The first campaign always pays for an upgrade.
-      const done = h.day - (h.phase === "dawn" ? 0 : 1), first = company.state().earned === 0;
-      const won = S.won.slice(), medal = won.reduce((T, X) => T + X.reward, 0);
-      const floor = first ? company.cost(company.cheapest().id) - medal : 0;
-      const days = Math.max(ut.Company.payout(done), floor);
+      // Days completed, not days started.
+      payDays(h.day - (h.phase === "dawn" ? 0 : 1));
+      // The first campaign always pays for a first upgrade.
+      const own = company.state(), none = !Object.values(own.upgrades).some(Boolean);
+      const short = none ? company.cost(company.cheapest().id) - own.favors : 0;
+      if (short > 0) company.earn(short), (S.pay.days += short);
       medals.end();
-      const pay = company.earn(days + medal);
+      const level = company.level(), { days, medal } = S.pay;
       S.filed = meta.finish({ profit: h.profit, days: h.day, cause: h.cause.id, daily: S.daily });
-      S.filed.company = { ...pay, days, medal, won };
+      S.filed.company = { gain: days + medal, days, medal, won: S.won.slice(), levelUp: level > S.pay.level ? company.LEVELS[level].name : "" };
       return S.filed;
+    }
+    // Favors are paid as they are earned, so closing the page never loses any.
+    function payDays(done) {
+      const due = ut.Company.payout(done) - S.pay.days;
+      if (due > 0) company.earn(due), (S.pay.days += due);
     }
     function E() {
       (S.mode = "title"), (S.sim = a()), Z.reset();
@@ -311,7 +327,7 @@
       }),
       _t("screen").addEventListener("click", (g) => {
         const h = g.target.closest("button");
-        if(h){h.blur();G.init(); if(h.dataset.a)N[h.dataset.a](); if(h.dataset.buy)N.buy(h.dataset.buy);if(h.dataset.order)N.order(h.dataset.order);if(h.dataset.deal)N.deal(h.dataset.deal==='yes');if(h.dataset.upgrade)V.spend(h.dataset.upgrade,company,N);if(h.dataset.field&&company.deploy(h.dataset.field)){G.play('click');V.fields(company)}if(h.dataset.base)N.sellBase(+h.dataset.side,h.dataset.base);if(h.dataset.system)V.selectSystem(h.dataset.system,g.detail===0)}
+        if(h){h.blur();G.init(); if(h.dataset.a)N[h.dataset.a](); if(h.dataset.buy)N.buy(h.dataset.buy);if(h.dataset.order)N.order(h.dataset.order);if(h.dataset.deal)N.deal(h.dataset.deal==='yes');if(h.dataset.upgrade)V.spend(h.dataset.upgrade,company,N);if(h.dataset.field&&company.deploy(h.dataset.field)){G.play('click');V.fields(company,h.dataset.field)}if(h.dataset.base)N.sellBase(+h.dataset.side,h.dataset.base);if(h.dataset.system)V.selectSystem(h.dataset.system,g.detail===0)}
       });
     // First-contract tasks and medals listen to the same events as the sounds.
     function progress(g, h) {
@@ -325,8 +341,12 @@
         if (done.id === "other") talk.say([1 - g.side, I.BOTH[1 - g.side]]);
       }
       S.contractPaid = done && !done.id ? done.cash : 0;
+      if (g.type === "dawn") payDays(h.day);
+      if (g.type === "day") meta.reach(h.day);
       for (const X of medals.track(g, h)) {
         S.won.push(X);
+        company.earn(X.reward);
+        S.pay.medal += X.reward;
         ut.stats.event("medal", h.day, { id: X.id, grade: X.grade });
         V.medal(X);
       }
@@ -346,7 +366,7 @@
       switch ((Z.event(g), g.type)) {
         case 'unitdown':{
           const title={quad:'Cloaked gunship',carrier:'Drone carrier',ac130:'AC-130',jet:'Jet',gunship:'Attack helicopter',medevac:'Medevac',airlift:'Airlift',medic:'Field medic',rover:'Rover',launcher:'Launcher',ciws:'CIWS'};
-          if(g.kind==='truck')V.news('Truck lost in crossfire. Replacement in 5s.','bad',3,2);
+          if(g.kind==='truck')V.news('Truck lost in crossfire. '+(h.mods.insured?'Cargo paid in full. ':'')+'Replacement in '+h.mods.truck+'s.','bad',3,2);
           else if(g.air||g.rebuild)V.news(ct[g.side].name+' · '+title[g.kind]+(g.air?' shot down.':' destroyed. Repairs take '+g.rebuild+'s.'),'bad',2.8,1);
           break;
         }
@@ -431,11 +451,11 @@
           k &&
             (T("alarm"),
             V.ticker.clear(),
-            V.news(rescue(h, g.side), "bad", 7, 2));
+            V.news(rescue(h, g.side, g.airlift), "bad", 7, 2));
           break;
         case "alarm":
           k &&
-            (T("alarm"), V.news(`${ct[g.side].name} HQ is under attack. Send reinforcements!`, "bad", 6, 2));
+            (T("alarm"), V.news(`${ct[g.side].name} HQ is under attack. ` + (ut.nextTruck(h) ? `Next truck in ${ut.nextTruck(h)}s. Send it ${g.side ? "West" : "East"}.` : "Send reinforcements!"), "bad", 6, 2));
           break;
         case "retreat":
           if (k) {
@@ -549,13 +569,14 @@
       const X = g.phase === "war" && S.contract ? S.contract.view(g) : null;
       V.task(X);
       V.aid = X ? { side: X.aid, good: X.good } :
-        g.rookie && g.phase === "war" && Math.abs(g.lead) > 0.25 ? { side: ut.Intro.losing(g), good: -1 } : null;
+        g.rookie && g.day < 6 && g.phase === "war" && Math.abs(g.lead) > 0.25 ? { side: ut.Intro.losing(g), good: -1 } : null;
     }
     // What can still save a headquarters on its reserves, in order of usefulness.
-    function rescue(g, side) {
+    function rescue(g, side, airlift) {
       const X = side ? "West" : "East";
-      if (!V.recallBlock(g)) return `${X} HQ is falling! Send a deepfake order now.`;
       const H = ut.nextTruck(g);
+      if (airlift) return `${X} HQ called its only airlift. The attackers are falling back. ` + (H ? `Next truck in ${H}s. Send it ${X}.` : `Send ${X} a truck now.`);
+      if (!V.recallBlock(g)) return `${X} HQ is falling! Send a deepfake order now.`;
       return `${X} HQ is falling! ` + (H ? `Next truck in ${H}s. Send it ${X}.` : `Send rations ${X} now.`);
     }
     // New players meet the special tools when they first matter.
@@ -582,7 +603,7 @@
     // The generals comment on a new player's first two days.
     function banter(g) {
       const I = ut.Intro, X = I.losing(g);
-      if (!S.contract || g.phase !== "war" || g.day > 2) return;
+      if (!S.contract || g.phase !== "war" || g.day > 2 || g.letter) return;
       if (!S.boast && Math.abs(g.lead) > 0.33) { S.boast = !0; talk.say([1 - X, I.AHEAD[1 - X]], [X, I.BEHIND[X]]); }
       if (!S.bye && g.day === 1 && g.clock > 38.5) { S.bye = !0; talk.say([0, I.SUNSET[0]], [1, I.SUNSET[1]]); }
     }
@@ -601,6 +622,14 @@
       const g=S.sim,h=g.lead,j=Math.abs(h);
       if(g.phase!=='war'||j<.35)return;
       const urgent=j>.75;
+      // First campaigns: say it while two trucks can still turn the front.
+      if(g.sheltered()&&j>.5){
+        if(V.ticker.now?.rank>=2||g.time<S.alertAt)return;
+        S.alertAt=g.time+9;
+        const name=h>0?'West':'East';
+        V.news(name+(urgent?' is close to collapse. Send '+name+' your next two trucks.':' is losing ground. Send '+name+' two trucks before its HQ comes under attack.'),'bad',3.8,2);
+        return;
+      }
       // A collapse warning can interrupt ordinary news, but leave alarms and
       // feedback visible. Keep the warning short so it never requeues.
       if(urgent){
@@ -811,8 +840,10 @@
     }
     // A staged battle plays behind the title. It steps aside for the painted
     // cover on slow devices, and it stops by itself to save the battery.
+    // Measured behind the painted cover, so a slow device never sees a battle that is taken away again.
+    const MEASURED = gt.has("live") ? 3 : 13;
     const backdrop = {
-      gen: null, sim: null, shown: 0, time: 0, slow: 0, off: gt.has("cover") || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches),
+      gen: null, sim: null, shown: 0, time: 0, slow: 0, off: gt.has("cover") || calm,
       steps: Octant.fixedSteps(W),
       open() {
         this.time = this.shown = this.slow = 0;
@@ -834,7 +865,7 @@
         // Ten drawn frames decide whether this device keeps the live view.
         if (this.shown > 2 && this.shown < 13 && !gt.has("live")) {
           this.slow += g;
-          if (this.shown === 12 && this.slow / 10 > 0.07) { this.off = !0; document.body.classList.remove("live"); return; }
+          if (this.shown === 12 && this.slow / 10 > 0.07) { this.off = !0; return; }
         }
         this.time += g;
         this.steps.advance(g, () => {
@@ -848,7 +879,7 @@
         Object.assign(Z.cam, ut.Intro.pass(this.time, Z.w < Z.h));
         for (const X of ["x", "z", "dist", "yaw", "low"]) Z.cam["t" + X] = Z.cam[X];
         Z.frame(this.sim, this.steps.alpha, g);
-        if (++this.shown === 3) document.body.classList.add("live");
+        if (++this.shown === MEASURED) document.body.classList.add("live");
       },
     };
     G.prepare && setTimeout(G.prepare, 300),
