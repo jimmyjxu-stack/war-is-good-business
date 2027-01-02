@@ -349,9 +349,9 @@
    hideHint()
   },
   settled(){return performance.now()-this.shownAt>230},
-  utility(){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+'</div>'},
+  utility(extra=''){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+extra+'</div>'},
   title(best){
-   this.show('<div class="cover"></div><div id="dust"></div>'+this.utility()+'<div class="titleGroup">'+
+   this.show('<div class="cover"></div><div id="dust"></div>'+this.utility('<button data-a="studio">'+icon('heart')+'<span>'+U.studio.title+'</span></button>')+'<div class="titleGroup">'+
     '<div class="brandlock"><div class="edition">'+emblem+'<span>Modern warfare</span></div>'+
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
@@ -423,12 +423,14 @@
    const broke=g.winner<0,n=g.lostControl(),rank=U.rank(g.profit),k=g.stats;
    const story=broke?'You ran out of funds and emergency credit. Leave enough cash for your next truck.':side(g.winner)+' took the '+side(1-g.winner)+' headquarters. With the fighting over, both supply contracts have ended.';
    const tip=n?'The front tipped on day '+n.day+'. After that you sent '+n.won+' loads to the winner and '+n.lost+' to its opponent.':'Best sale '+cash(k.bestSale);
-   this.show('<div class="page report">'+top(g.cause.name)+'<h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
+   this.show('<div class="page report"><div class="reportHead">'+top(g.cause.name)+button('share','Share result','','secondary')+'</div><h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
    '<div class="nums">'+small('Total profit',cash(g.profit),'amber')+small('Days',g.day)+small('Deliveries',k.sold)+small('Intercepts',k.intercepts)+'</div>'+
    (g.history.length>4?U.chart(g,n):'')+
    '<div class="badge">'+icon('star')+'<div><b>'+rank.name+'</b><span>'+(record?'New best profit':('Best '+cash(best)))+' · '+(rank.next?cash(Math.ceil(rank.more))+' to '+rank.next:'Highest rank')+'</span></div></div>'+
    '<div class="actions">'+button('start','New campaign','R')+button('home','Main menu','','secondary')+'</div></div>');
    U.bindChart(g,tip);
+   this.result=U.studio.result(g,war.dailyKey);
+   el('screen').querySelector('[data-a="share"] span').ariaLive='polite';
   }
  };
 })(WG);
