@@ -12,19 +12,19 @@
   // Rows attack, columns defend (troops, heavy, turret, sky), and each cell
   // holds tiers I to IV. scripts in test/rift-balance.cjs measure the result.
   const EDGE = {
-    troops:[[1, 1, 1, 1], [.5, .5, .5, .5], [.3, .3, .3, .3], [1.7, 1.7, 1.7, 1.7]],
-    heavy: [[.8, .8, .8, .8], [1, 1, 1, 1], [2.5, 2.5, 2.5, 2.5], [0, 0, 0, 0]],
-    turret:[[1.2, 1.2, 1.2, 1.2], [.3, .3, .3, .3], [0, 0, 0, 0], [.6, .6, .6, .6]],
-    sky:   [[.62, .62, .62, .62], [2.7, 2.7, 2.7, 2.7], [.55, .55, .55, .55], [0, 0, 0, 0]]
+    troops:[[1, 1, 1, 1], [.7, .34, .7, 1.45], [.05, .05, .05, .1], [4, .65, 3, 3]],
+    heavy: [[.55, 1.15, .58, .27], [1, 1, 1, 1], [4, 3.6, 3.4, 1.5], [0, 0, 0, 0]],
+    turret:[[4, 4, 4, 4], [.05, .2, .22, .5], [0, 0, 0, 0], [1.5, 1.5, 1.5, 1.5]],
+    sky:   [[.15, .48, .35, .1], [4, 4, 1.4, 1.25], [2, 2, .1, .1], [0, 0, 0, 0]]
   };
   const edge = (from, tier, against) => EDGE[from][against][clamp(tier, 1, 4) - 1];
   // Infantry by tier: [weapon tier, armor tier] in the classic tables.
   const KIT = [[0, 0], [1, 0], [4, 3], [11, 8], [13, 13]];
   const HEAVY = {
-    tank:    {hp:500, reach:15, speed:2.5, hit:58, every:2.1, splash:2.3, gun:'shell', lane:-1, gate:9, top:2.1, width:1.5},
-    golem:   {hp:500, reach:15, speed:2.5, hit:58, every:2.1, splash:2.3, gun:'rock', lane:-1, gate:9, top:3.1, width:1.3},
-    dogs:    {hp:430, reach:10, speed:4.6, hit:17, every:.34, gun:'bullet', gate:5, top:1.5, width:.8},
-    hounds:  {hp:430, reach:3.4, speed:5.6, hit:44, every:.72, splash:1.5, gun:'bite', gate:5, top:1.5, width:.8},
+    tank:    {hp:640, reach:15, speed:2.7, hit:74, every:2.1, splash:2.3, gun:'shell', lane:-1, gate:9, top:2.1, width:1.5},
+    golem:   {hp:640, reach:15, speed:2.7, hit:74, every:2.1, splash:2.3, gun:'rock', lane:-1, gate:9, top:3.1, width:1.3},
+    dogs:    {hp:340, reach:10, speed:4.6, hit:17, every:.34, gun:'bullet', gate:5, top:1.5, width:.8},
+    hounds:  {hp:340, reach:3.4, speed:5.6, hit:44, every:.72, splash:1.5, gun:'bite', gate:5, top:1.5, width:.8},
     siegesuit:{hp:1750, reach:18, speed:2.7, hit:118, every:1.5, splash:2.6, gun:'rocket', gate:13, top:3, width:1.2},
     thorn:   {hp:1750, reach:18, speed:2.7, hit:118, every:1.5, splash:2.6, gun:'spear', gate:13, top:3.6, width:1.2},
     colossus:{hp:4300, reach:20, speed:2.1, hit:205, every:1.25, splash:3.3, gun:'cannon', gate:18, top:6.2, width:2},
@@ -42,17 +42,17 @@
     void:   {hp:1350, charge:11, every:4.6, hit:215, reach:20, pull:4.6, kind:'void', top:3}
   };
   const SKY = {
-    mortar:{rounds:7, gap:.45, hit:96, splash:3, kind:'shell'},
-    stars: {rounds:7, gap:.45, hit:96, splash:3, kind:'star'},
-    drones:{rounds:9, gap:.24, hit:130, splash:2.9, kind:'swarm', hp:30},
-    wisps: {rounds:9, gap:.24, hit:130, splash:2.9, kind:'swarm', hp:30},
+    mortar:{rounds:7, gap:.45, hit:130, splash:3, kind:'shell'},
+    stars: {rounds:7, gap:.45, hit:130, splash:3, kind:'star'},
+    drones:{rounds:9, gap:.24, hit:155, splash:2.9, kind:'swarm', hp:30},
+    wisps: {rounds:9, gap:.24, hit:155, splash:2.9, kind:'swarm', hp:30},
     heli:  {hp:640, life:16, every:1.05, hit:150, splash:3.2, kind:'air', high:9.5, orbit:[13, 7], turn:.42},
     wyvern:{hp:640, life:16, every:1.05, hit:150, splash:3.2, kind:'air', high:9.5, orbit:[13, 7], turn:.42},
     gunship:{hp:1500, life:20, every:.72, hit:215, splash:3.8, kind:'air', high:18, orbit:[21, 15], turn:.3},
     dragon:{hp:1500, life:20, every:.72, hit:215, splash:3.8, kind:'air', high:12, orbit:[19, 12], turn:.36}
   };
   // Four foundations in front of each HQ. A new defense takes the best free one.
-  const PADS = [[12, -9.5], [12, 3.5], [23.5, -8.5], [23.5, 3.5]];
+  const PADS = [[9.5, -9.5], [9.5, 3.5], [22, -8.5], [22, 3.5]];
   // Every defense arrives with a crew one rank below it.
   const CREW = 6, CAPS = {men:126, militia:58, heavies:4, flyers:3};
   const branchOf = x => BRANCHES[x.branch ?? arms[x.arm].branch].id;
@@ -132,7 +132,7 @@
         // Volunteers keep both lines alive. The army that is being pushed
         // back finds more of them.
         const t = this.terr(side);
-        k.acc += dt * (1.05 + .012 * Math.min(40, this.day)) * (1 - .7 * t);
+        k.acc += dt * (1.7 + .012 * Math.min(40, this.day)) * (1 - .7 * t);
         if (k.queue > 0) { const n = Math.min(k.queue, dt * 4); k.queue -= n; k.acc += n; }
         if (k.acc >= W.SQUAD) {
           if (k.alive + W.SQUAD <= CAPS.militia * (1 - .4 * t)) { k.acc -= W.SQUAD; k.issue = false; this.squad(side); } else k.acc = W.SQUAD;
@@ -379,7 +379,7 @@
         for (const u of pool) if ((u.x - c.x) ** 2 + (u.z - c.z) ** 2 < radius * radius) n++;
         if (n > best) { best = n; out = c; }
       }
-      return out && {x:out.x, z:out.z, n:best};
+      return out && {x:out.x, z:out.z, n:best, unit:out};
     },
     fire_gun(t, spec, side, dir, foe, dt, power, tier) {
       if (!t.aim || t.aim.dead || Math.hypot(t.aim.x - t.x, t.aim.z - t.z) > spec.reach) t.aim = this.nearestMan(side, t.x, t.z, spec.reach);
@@ -551,13 +551,18 @@
 
     // --- Sky -----------------------------------------------------------
     // Armor first, then a turret, then the thickest crowd.
-    skyTarget(side, spread = 0) {
+    skyTarget(side, spread = false) {
       const armor = this.mechs.filter(m => !m.dead && m.s !== side);
-      if (armor.length && this.r() < .88) { const m = armor.reduce((a, b) => (arms[b.arm].tier - arms[a.arm].tier || a.hp - b.hp) > 0 ? b : a); return {o:spread && armor.length > 1 && this.r() < .35 ? this.r.pick(armor) : m, armor:true}; }
+      if (armor.length && this.r() < .88) {
+        // A swarm shares itself out. Everything else goes for the biggest hull.
+        const busy = m => this.strikes.reduce((n, p) => n + (p.o === m && !p.done), 0);
+        const score = m => spread ? -busy(m) : arms[m.arm].tier * 10 - m.hp / m.max;
+        return {o:armor.reduce((a, b) => score(b) > score(a) ? b : a), armor:true};
+      }
       const towers = this.k[1 - side].turrets.filter(Boolean);
       if (towers.length && this.r() < .18) return {o:this.r.pick(towers)};
       const c = this.thickest(side, this.front, -3, 42);
-      return c ? {o:c} : null;
+      return c ? {o:c.unit} : null;
     },
     cover(k, dt) {
       this.launchStep(k, dt);
@@ -599,7 +604,7 @@
           k.launches.splice(i, 1);
           continue;
         }
-        const aim = this.skyTarget(side, lot.n);
+        const aim = this.skyTarget(side, spec.kind === 'swarm');
         if (!aim) { lot.t = .5; continue; }
         lot.t = spec.gap;
         const base = V.CAMP[side], swarm = spec.kind === 'swarm';
@@ -623,7 +628,7 @@
         p.px = p.x; p.py = p.y; p.pz = p.z;
         p.t += dt; p.age += dt;
         if (!p.swarm || p.t < p.T * .8) { if (p.o && !p.o.dead && Number.isFinite(p.o.x) && p.o.hp !== undefined && p.t < p.T * (p.swarm ? .97 : .7)) { p.tx += (p.o.x - p.tx) * Math.min(1, dt * 4); p.tz += (p.o.z - p.tz) * Math.min(1, dt * 4); } }
-        if (p.swarm && p.o?.dead && p.t < p.T * .8) { const aim = this.skyTarget(p.s, 1); if (aim) p.o = aim.o; }
+        if (p.swarm && p.o?.dead && p.t < p.T * .8) { const aim = this.skyTarget(p.s, true); if (aim) p.o = aim.o; }
         const f = Math.min(1, p.t / p.T), ground = V.height(p.tx, p.tz);
         if (p.kind === 'shell') {
           p.x = p.x0 + (p.tx - p.x0) * f; p.z = p.z0 + (p.tz - p.z0) * f;

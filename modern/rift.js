@@ -22,17 +22,17 @@
     human:{troops:['rifle', 'exo', 'laser', 'arc'], heavy:['tank', 'dogs', 'siegesuit', 'colossus'],
       turret:['sentry', 'flame', 'grid', 'lance'], sky:['mortar', 'drones', 'heli', 'gunship']}
   };
-  const LOADS = {troops:[12, 12, 12, 12], heavy:[1, 2, 1, 1], turret:[1, 1, 1, 1], sky:[7, 9, 1, 1]};
+  const LOADS = {troops:[18, 18, 18, 18], heavy:[1, 2, 1, 1], turret:[1, 1, 1, 1], sky:[7, 9, 1, 1]};
   // Forks. The pair in one branch is a choice: the second one costs double.
   // Both sides get the same effect under a different name, so neither tree is
   // the stronger one.
   const FORKS = {troops:['mend', 'haste'], heavy:['plate', 'reach'], turret:['feed', 'ward'], sky:['crack', 'dodge']};
   const TIER = [
     null,
-    {cost:28, sell:62, node:110, need:0},
-    {cost:60, sell:132, node:620, need:3},
-    {cost:128, sell:282, node:2500, need:8},
-    {cost:270, sell:596, node:8200, need:13}
+    {cost:28, sell:62, node:150, need:0},
+    {cost:60, sell:132, node:1900, need:3},
+    {cost:128, sell:282, node:14500, need:8},
+    {cost:270, sell:596, node:52000, need:13}
   ];
   const ROMAN = ['', 'I', 'II', 'III', 'IV'];
   const inCoin = (side, credits) => side === MYSTIC ? credits / PAR : credits;
@@ -59,16 +59,16 @@
       for (const a of line(side, branch)) nodes.push({id:a.id, tree:side, kind:'arm', branch, tier:a.tier, name:a.name, text:a.detail,
         base:inCoin(side, TIER[a.tier].node), need:TIER[a.tier].need, after:a.tier > 1 ? arm(side, branch, a.tier - 1).id : null, art:a.art});
       FORKS[B.id].forEach((id, i) => nodes.push({id:S.id + '-' + id, tree:side, kind:'fork', branch, tier:2, name:TEXT.forks[id][side],
-        text:TEXT.forks[id][2], effect:id, pair:S.id + '-' + FORKS[B.id][1 - i], base:inCoin(side, 1150), need:4, after:arm(side, branch, 2).id}));
+        text:TEXT.forks[id][2], effect:id, pair:S.id + '-' + FORKS[B.id][1 - i], base:inCoin(side, 6200), need:4, after:arm(side, branch, 2).id}));
     });
   });
   // The trading house serves both trees. It takes credits and gold in turn.
   // [id, who is paid, base price, how many threes of upgrades it waits for, after, effect]
   const HOUSE = [
-    ['truck4', HUMAN, 260, 0, null, 'truck'], ['axle1', HUMAN, 420, 1, null, 'axle'], ['changer', MYSTIC, 700, 2, null, 'changer'],
-    ['truck5', MYSTIC, 1300, 3, 'truck4', 'truck'], ['bulk', HUMAN, 1900, 4, null, 'bulk'], ['herald', MYSTIC, 2600, 4, null, 'herald'],
-    ['envoy', HUMAN, 3400, 5, null, 'envoy'], ['truck6', HUMAN, 4200, 6, 'truck5', 'truck'], ['axle2', MYSTIC, 5200, 6, 'axle1', 'axle'],
-    ['truck7', MYSTIC, 9000, 8, 'truck6', 'truck']
+    ['truck4', HUMAN, 320, 0, null, 'truck'], ['axle1', HUMAN, 700, 1, null, 'axle'], ['changer', MYSTIC, 1500, 2, null, 'changer'],
+    ['truck5', MYSTIC, 4200, 3, 'truck4', 'truck'], ['bulk', HUMAN, 8200, 4, null, 'bulk'], ['herald', MYSTIC, 12000, 4, null, 'herald'],
+    ['envoy', HUMAN, 15000, 5, null, 'envoy'], ['truck6', HUMAN, 24000, 6, 'truck5', 'truck'], ['axle2', MYSTIC, 34000, 6, 'axle1', 'axle'],
+    ['truck7', MYSTIC, 64000, 8, 'truck6', 'truck']
   ];
   for (const [id, pays, base, need, after, effect] of HOUSE)
     nodes.push({id, tree:2, kind:'house', pays, tier:1, name:TEXT.house[id][0], text:TEXT.house[id][1], effect, base:inCoin(pays, base), need, after});
@@ -81,7 +81,7 @@
     SATURATE:.8, RECOVER:.05, GROW:.016, GROW_MAX:60,
     LEAD_PAY:.9, TRAIL_PAY:.3,
     COUNTER:1.6, SECOND:1.3, CALL:1.35, ORDER_TIME:26, ORDER_GAP:[5, 9],
-    STREAK:.04, STREAK_MAX:10, LAUNCH:1.5, LAUNCH_LOADS:3,
+    STREAK:.03, STREAK_MAX:15, LAUNCH:1.5, LAUNCH_LOADS:3,
     FEE:.08, FEE_LOW:.02, RATE_MIN:2.2, RATE_MAX:11, RATE_PULL:.016, RATE_NOISE:.085,
     BONUS:46, COLLAPSE:.16, REPEAT:1.24, SHELTER:3
   };
@@ -168,7 +168,7 @@
       }
       return Math.round(n.base * f);
     }
-    levelCost(tree) { return Math.round(inCoin(tree, 9000) * Math.pow(TUNING.REPEAT, this.levels[tree])); }
+    levelCost(tree) { return Math.round(inCoin(tree, 70000) * Math.pow(TUNING.REPEAT, this.levels[tree])); }
     // An empty string means the node can be bought now.
     nodeWhy(id) {
       const n = byId[id];
@@ -402,8 +402,8 @@
         const o = this.orderFor[side];
         if (!o || (o.t -= dt) > 0) continue;
         this.orderFor[side] = null;
-        // An order the player could have filled costs one step of the streak.
-        if (this.owns(o.id) && !o.soft && this.streak) this.streak--;
+        // Letting a counter order lapse breaks half the streak.
+        if (this.owns(o.id) && !o.soft) this.streak = Math.floor(this.streak / 2);
         this.emit('lapsed', {side, id:o.id});
       }
       if (this.orderFor[0] || this.orderFor[1]) return;
