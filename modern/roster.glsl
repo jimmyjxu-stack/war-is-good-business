@@ -2,7 +2,53 @@
   // pose is evaluated identically for the depth and color passes.
   if(t>=30){
     vec3 pivot=aBone.yzw;
-    if(t>=52&&t<=54){
+    if(t>=60){
+      // Rift War joints, listed in rift-art.js. iB holds walk phase, walking
+      // amount, attack kick and fall, and iD.y a free parameter.
+      vec3 q=p-pivot;
+      float side=pivot.x<0.?-1.:1.,beat=uTime+iA.x*1.7;
+      if(t==61||t==62){
+        // Legs swing in diagonal pairs. Arms swing against them and throw.
+        float a=sin(iB.x+(side*(pivot.z<-.2?-1.:1.)<0.?3.14159265:0.))*iB.y;
+        mat2 r=rot(t==61?a*.72:-a*.5-iB.z*1.35);
+        q.yz=r*q.yz;n.yz=r*n.yz;
+      }else if(t==63)q.z-=iB.z*.3;
+      else if(t==64||t==65||t==69){
+        mat2 r=rot(t==64?uTime*1.6:t==65?uTime*31.:uTime*1.1+iA.x);
+        q.xz=r*q.xz;n.xz=r*n.xz;
+        if(t==69)q.y+=.13*sin(beat*2.2+aPos.x*.9);
+      }else if(t==66||t==76){
+        mat2 r=rot(uTime*26.*(t==76?1.:step(.04,iB.z)));
+        q.xy=r*q.xy;n.xy=r*n.xy;
+      }else if(t==67){
+        // Wings beat on the walk phase. The outer part lags behind.
+        mat2 r=rot(side*(.16+.62*sin(iB.x-abs(q.x)*.35)));
+        q.xy=r*q.xy;n.xy=r*n.xy;
+      }else if(t==68)q.y+=.14*sin(beat*2.4+pivot.x*3.+pivot.z*2.);
+      else if(t==70){
+        mat2 r=rot(-iB.z*.75-.05*sin(beat*3.));
+        q.yz=r*q.yz;n.yz=r*n.yz;
+      }else if(t==71){
+        mat2 r=rot(.3*sin(beat*5.-abs(q.z)*.8));
+        q.xz=r*q.xz;n.xz=r*n.xz;
+      }else if(t==72){
+        // Cloth, drooping hats, beards and leaves trail what they hang from.
+        float h=abs(q.y);
+        q.x+=sin(beat*2.7+q.y*2.)*.07*h;
+        q.z-=(iB.y*.2+iB.z*.3)*h;
+      }else if(t==73){
+        // Flames and light columns stand as tall as the parameter says.
+        float k=iD.y*(.78+.3*sin(uTime*19.+pivot.x*7.+pivot.z*5.));
+        q*=vec3(min(1.,iD.y*3.),k,min(1.,iD.y*3.));
+        q.x+=.12*q.y*sin(uTime*11.+pivot.z*3.);
+      }else if(t==74||t==75){
+        // A turret head turns by the parameter, and 75 also recoils.
+        if(t==75)q.z-=iB.z*.35;
+        mat2 r=rot(iD.y);
+        q.xz=r*q.xz;n.xz=r*n.xz;
+      }else if(t==77)q*=vec3(1.-.035*sin(beat*4.),1.+.05*sin(beat*4.),1.-.035*sin(beat*4.));
+      p=q+pivot;
+    }else if(t>=52&&t<=54){
       // The socket offset comes from the authored launcher mesh. East and
       // west infantry are mirrored and fire from opposite shoulders.
       float hand=iD.y==-9.?-1.:1.;

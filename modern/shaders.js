@@ -78,6 +78,7 @@ void main(){
   if(t>=21&&t<=28&&vFlash<0.) vM.x=0.;
   if(t==28&&aBone.y>0.&&(aBone.y>iD.y||vFlash<0.)){vM.x=0.;vC=vec3(.056,.039,.03);}
   if((t==30||t==44)&&iD.y==-5.)vType=81;
+  if(t==78)vM.x*=.62+.38*sin(uTime*4.+iA.x+aBone.y*3.); // a slow magical pulse
   if(t==34&&iD.y>=11.&&aPos.z>.71){
     vC=iD.y>=14.?vec3(1.,.43,.047):iD.y==13.?vec3(.13,.91,1.):vec3(.033,.45,1.);
     vM=vec2(.65,.19);
