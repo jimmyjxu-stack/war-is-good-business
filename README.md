@@ -78,6 +78,14 @@ Open [docs/index.html](docs/index.html) on GitHub and select **Download raw file
 
 Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration enabled. The HTML contains the graphics, sounds and fonts. No server or network access is needed. The title screen starts audio on the first interaction. A browser with persistent local storage saves the best profit, tips and preferences. Leaving a running battle pauses it. Closing the page ends the current run.
 
+## Support and sharing
+
+War Is Good Business is free. The **Support** button on the title screen opens a panel with one optional link to the studio's Ko-fi page, a button to share the game and a link to the studio's other games. Nothing appears during a battle, and the results screen never asks for money. Tips change nothing in the game.
+
+**Share result** on the results screen copies a short summary, or opens the share sheet on a phone. It lists the scenario or the daily operation, days survived, profit and one square per day for the army that led at dusk: red for East, blue for West, white for level. Nothing is sent unless the player shares it.
+
+The panel lives in `modern/studio.js`. The Ko-fi block between the `xu-support` markers is managed by the studio support kit in the private asset library, and `npm run build:itch` removes it. Link previews use `docs/card.jpg`.
+
 ## Campaign stats
 
 The [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/) automatically sends play stats to PostHog Cloud in the US. Starting with 1.6.5, the game has no analytics switches and no return-visit tracking. Each campaign and visible page load uses a separate random ID. The new build clears the old return-visit ID when analytics initializes. It honors earlier denials and browser Do Not Track and Global Privacy Control signals. Offline copies, previews and ordinary automated tests send no stats.

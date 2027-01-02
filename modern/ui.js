@@ -109,7 +109,6 @@
   (U.stats.available?'<h3>Play stats</h3>'+
    '<p>The hosted game automatically sends play stats to PostHog in the US to help tune difficulty. It counts page loads, campaigns, deliveries, purchases, active play time, pauses and how far you get. It also reports game version, control type, graphics fallback and when you leave the page.</p>'+
    '<p>Each campaign gets a fresh random ID. The game saves no tracking ID and records no screen or keystrokes. It keeps a count of campaigns and play days on this device and sends those two numbers with each campaign, along with the scenario and whether it was the daily operation. PostHog receives connection details such as your IP address when a request arrives. Earlier opt-outs and browser privacy signals are respected.</p>':'')+
-  `<!--xu-support:start--><nav data-xu-support="1" aria-label="Support Xu Design Studio" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:8px 0;max-width:100%;flex-basis:auto;position:static;font-family:inherit;line-height:1.35;text-transform:none;letter-spacing:normal"><span style="flex-basis:100%;font-size:13px;font-weight:500;text-align:center;color:inherit">Support Xu Design Studio</span><a href="https://ko-fi.com/xudesignstudio" target="_blank" rel="noopener noreferrer" aria-label="Tip on Ko-fi (opens in a new tab)" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:6px 12px;border:1px solid currentColor;border-radius:9px;color:inherit;text-decoration:underline;text-underline-offset:3px;font-size:14px;font-weight:600;white-space:normal;text-align:center;width:auto;max-width:100%">Tip on Ko-fi ↗</a></nav><!--xu-support:end-->`+
   '<button class="secondary" id="manualDone" style="margin-top:20px">Close manual</button>';
   el('manualDone').onclick=()=>manual.close();
   el('exitHelp').onclick=()=>manual.close();manual.showModal();manual.scrollTop=0;
@@ -362,10 +361,10 @@
    hideHint()
   },
   settled(){return performance.now()-this.shownAt>230},
-  utility(){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+'</div>'},
+  utility(extra=''){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+extra+'</div>'},
   title(best,meta){
    const daily=meta.today(),career=meta.career();
-   this.show('<div class="cover"></div><div id="dust"></div>'+this.utility()+'<div class="titleGroup">'+
+   this.show('<div class="cover"></div><div id="dust"></div>'+this.utility('<button data-a="studio">'+icon('heart')+'<span>'+U.studio.title+'</span></button>')+'<div class="titleGroup">'+
     '<div class="brandlock"><div class="edition">'+emblem+'<span>Modern warfare</span></div>'+
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
@@ -444,7 +443,7 @@
    if(!m.unlocked.length&&m.next)lines.push(causeName(m.next.id)+' unlocks after '+m.next.left+' more day'+(m.next.left===1?'':'s')+' survived');
    const story=broke?'You ran out of funds and emergency credit. Leave enough cash for your next truck.':side(g.winner)+' took the '+side(1-g.winner)+' headquarters. With the fighting over, both supply contracts have ended.';
    const tip=n?'The front tipped on day '+n.day+'. After that you sent '+n.won+' loads to the winner and '+n.lost+' to its opponent.':'Best sale '+cash(k.bestSale);
-   this.show('<div class="page report">'+top(g.cause.name)+'<h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
+   this.show('<div class="page report"><div class="reportHead">'+top(g.cause.name)+button('share','Share result','','secondary')+'</div><h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
    '<div class="nums">'+small('Total profit',cash(g.profit),'amber')+small('Days',g.day)+small('Deliveries',k.sold)+small('Intercepts',k.intercepts)+'</div>'+
    (g.history.length>4?U.chart(g,n):'')+
    '<div class="badge">'+icon('star')+'<div><b>'+rank.name+'</b><span>'+(record?'New best profit':('Best '+cash(best)))+' · '+(rank.next?cash(Math.ceil(rank.more))+' to '+rank.next:'Highest rank')+'</span></div></div>'+
@@ -452,6 +451,8 @@
    '<div class="actions">'+button(war.daily?'daily':'start',war.daily?'Retry daily':'New campaign','R')+(war.daily?button('start','New campaign','','secondary'):button('daily','Daily operation','D','secondary'))+button('home','Main menu','','secondary')+'</div>'+
    '<details class="tally"><summary>Your ten best</summary>'+recordTable(meta.records(),m.place)+'</details></div>');
    U.bindChart(g,tip);
+   this.result=U.studio.result(g,war.dailyKey);
+   el('screen').querySelector('[data-a="share"] span').ariaLive='polite';
   }
  };
 })(WG);
