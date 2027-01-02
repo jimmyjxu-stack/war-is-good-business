@@ -120,6 +120,8 @@
       overview:n,
       focus(){Z.cam.tx=S.sim.front;Z.cam.tz=-2;Z.cam.tdist=48;w=false;},
       help(){V.help()},
+      studio(){ut.studio.open()},
+      share(){ut.studio.share(_t("screen").querySelector('[data-a="share"]'),V.result,'share_result')},
       home(){m.clear();E();},
       retire(){
         if (S.mode !== "play" || !S.paused || S.sim.phase !== "war") return;
@@ -179,7 +181,9 @@
       }),
       _t("screen").addEventListener("click", (g) => {
         const h = g.target.closest("button");
-        if(h){h.blur();G.init(); if(h.dataset.a)N[h.dataset.a](); if(h.dataset.buy)N.buy(h.dataset.buy);if(h.dataset.order)N.order(h.dataset.order);if(h.dataset.base)N.sellBase(+h.dataset.side,h.dataset.base);if(h.dataset.system)V.selectSystem(h.dataset.system,g.detail===0)}
+        // Share and Support leave the screen in place, so a keyboard player keeps the button. A second Enter must not start a campaign.
+        const stays=h&&g.detail===0&&(h.dataset.a==='share'||h.dataset.a==='studio');
+        if(h){if(!stays)h.blur();G.init(); if(h.dataset.a)N[h.dataset.a](); if(h.dataset.buy)N.buy(h.dataset.buy);if(h.dataset.order)N.order(h.dataset.order);if(h.dataset.base)N.sellBase(+h.dataset.side,h.dataset.base);if(h.dataset.system)V.selectSystem(h.dataset.system,g.detail===0)}
       });
     function c(g) {
       const h = S.sim,
@@ -409,6 +413,11 @@
       if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
       if(_t("manual").open){
         if(!g.repeat && (g.key==='/' || g.key==='?')) _t("manual").close();
+        return;
+      }
+      if(_t("studio").open){
+        // A held Enter would otherwise press the close button it has just focused.
+        if(g.repeat && g.key==="Enter")g.preventDefault();
         return;
       }
       const h = /^Digit\d$/.test(g.code) ? g.code[5] : g.key.toLowerCase(),

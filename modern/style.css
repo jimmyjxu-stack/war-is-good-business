@@ -787,3 +787,23 @@ article:not(.locked) .cost::before{content:"Cost "}
  .shop:has(.baseMarket) .system p{width:100%;margin:0}
  .shop:has(.baseMarket) .system small{font-size:10px;letter-spacing:.06em}
 }
+
+/* Studio panel. One optional support link, away from play and the results screen. */
+#studio{width:620px}
+#studio .x{width:44px;height:44px}
+#studio .eyebrow{margin-right:44px}
+#studio p{margin-bottom:12px}
+#studio [data-xu-support]{justify-content:flex-start!important;padding:10px 0 0!important}
+#studio [data-xu-support] span{display:none}
+#studio [data-xu-support] a{min-height:52px!important;padding:0 24px!important;border:0!important;border-radius:4px!important;color:#15130f!important;background:linear-gradient(105deg,#ffb94b,#ff9627);font-size:18px!important;font-weight:800!important;text-decoration:none!important}
+#studio [data-xu-support] a:hover{filter:brightness(1.11)}
+.studioMore{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.studioMore>*{display:inline-flex;align-items:center;justify-content:center;height:auto;min-height:44px;padding:0 20px;font-size:16px;color:inherit;text-decoration:none}
+#studio a:focus-visible,#studio button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-height:530px){#studio{padding:16px 24px}#studio h2{font-size:30px;margin:4px 0 8px}#studio p{font-size:15px;margin-bottom:6px}#studio [data-xu-support] a{min-height:44px!important}.studioMore{margin-top:12px;padding-top:12px}}
+@media(max-width:690px){.studioMore>*{flex:1 1 140px}#studio [data-xu-support] a{width:100%!important}}
+.reportHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0}
+.reportHead .eyebrow{min-width:0}.reportHead .secondary{flex:none;height:44px;padding:0 14px;font-size:15px;gap:10px;background:none;backdrop-filter:none}
+/* The title can grow under the sound row. Keep its buttons on top, and on a phone held sideways move them clear. */
+.title #screen>.utility{z-index:1}
+@media(max-height:530px){.title #screen>.utility{top:10px;bottom:auto}}

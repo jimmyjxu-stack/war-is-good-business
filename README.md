@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 1.6.6
+# War Is Good Business · Modern Warfare 1.6.7
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,10 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 1.6.7
+
+The title screen has a **Support** button with one optional Ko-fi link, a way to share the game and a link to the studio's other games. The results screen has **Share result**. Neither changes play. See [Support and sharing](#support-and-sharing).
 
 ## Changes in 1.6.6
 
@@ -41,6 +45,14 @@ The day-end shop accepts multiple defense orders from either HQ. Each system sho
 Open [docs/index.html](docs/index.html) on GitHub and select **Download raw file**. If you already cloned or downloaded the repository, the playable file is in the **docs** folder.
 
 Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration enabled. The HTML contains the graphics, sounds and fonts. No server or network access is needed. The title screen starts audio on the first interaction. A browser with persistent local storage saves the best profit, tips and preferences. Leaving a running battle pauses it. Closing the page ends the current run.
+
+## Support and sharing
+
+War Is Good Business is free. The **Support** button on the title screen opens a panel with one optional link to the studio's Ko-fi page, a button to share the game and a link to the studio's other games. Nothing appears during a battle, and the results screen never asks for money. Tips change nothing in the game.
+
+**Share result** on the results screen copies a short summary, or opens the share sheet on a phone. It lists the scenario, days survived, profit and one square per day for the army that led at dusk: red for East, blue for West, white for level. Nothing is sent unless the player shares it.
+
+The panel lives in `modern/studio.js`. The Ko-fi block between the `xu-support` markers is managed by the studio support kit in the private asset library. Building with `WGB_STORE=itch` leaves it out. Link previews use `docs/card.jpg`.
 
 ## Campaign stats
 
