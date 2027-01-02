@@ -17,13 +17,13 @@ for(const f of fs.readdirSync(__dirname+'/sfx').filter(f=>f.endsWith('.wav'))){
  const id=f.slice(0,-4),small=fs.existsSync(__dirname+'/sfx/'+id+'.mp3');
  sounds[id]=small?data('sfx/'+id+'.mp3','audio/mpeg'):data('sfx/'+f,'audio/wav');
 }
-const fonts=[['Titan',400,'titan'],['Fredoka','500 700','fredoka']].map(([name,w,f])=>'@font-face{font-family:'+name+';font-weight:'+w+';src:url('+data('fonts/'+f+'.woff2','font/woff2')+') format("woff2")}').join('\n');
+const fonts=[['Shopfront',400,'shopfront'],['Fredoka','500 700','fredoka']].map(([name,w,f])=>'@font-face{font-family:'+name+';font-weight:'+w+';src:url('+data('fonts/'+f+'.woff2','font/woff2')+') format("woff2")}').join('\n');
 // The public model pack, and an optional private one that is not in the repository. See borrowed.js.
 const pack=(name,file)=>fs.existsSync(path.join(__dirname,file))?'window.'+name+'=Uint8Array.from(atob("'+read(file).toString('base64')+'"),c=>c.charCodeAt(0));\n':'';
 const shared=pack('packBytes','pack.bin')+pack('borrowedBytes','borrowed.bin');
 const mark=str('mark.svg'),logo=str('logo.svg').trim(),plain=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;'),code=shared+'window.art='+JSON.stringify(art)+';window.emblem='+JSON.stringify(mark)+';window.logo='+JSON.stringify(logo)+';window.unitSounds='+JSON.stringify(sounds)+';window.rosterBytes=Uint8Array.from(atob("'+read('roster.bin').toString('base64')+'"),c=>c.charCodeAt(0));\n'+
 ['brand','engine','borrowed','traffic','freight','sim','tech','rift-text','rift','rift-battle','meta','company','medals','campaign','deals','intro','shaders','models','satellite','roster','theaters','renderer','audio','icons','chart','analytics','story','ui','studio','controller'].map(f=>store(str(f+'.js')).replace('/*ROSTER*/',()=>str('roster.glsl')).replace('/*PLAY_STATS*/null',()=>JSON.stringify(publicStats))).join('\n;\n');
-const credits='Based on War Is Good Business by ltogniolli, adapted from the supplied HTML and Octant engine.\nTitle picture made with models by Kay Lousberg (KayKit) and Kenney, both CC0.\n'+['titanone','fredoka'].map(f=>str('fonts/'+f+'-OFL.txt')).join('\n');
+const credits='Based on War Is Good Business by ltogniolli, adapted from the supplied HTML and Octant engine.\nTitle picture made with models by Kay Lousberg (KayKit) and Kenney, both CC0.\n'+['shopfront','fredoka'].map(f=>str('fonts/'+f+'-OFL.txt')).join('\n');
 const pictures={TITLE_WIDE:'title-wide',TITLE_TALL:'title-tall'};
 const styles=(str('style.css')+'\n'+str('skin.css')).replace(/url\((TITLE_\w+)\)/g,(_,key)=>'var(--'+key.toLowerCase().replace('_','-')+')');
 const scenes=':root{'+Object.entries(pictures).map(([key,file])=>'--'+file+':url('+data('assets/'+file+'.webp','image/webp')+')').join(';')+'}\n';
