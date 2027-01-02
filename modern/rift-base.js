@@ -4,7 +4,7 @@
 ((WG) => {
   'use strict';
   const {add, PAL:P, shape:S} = WG.RiftArt, PI = Math.PI, {sin, cos, hypot} = Math, both = [-1, 1];
-  const DUSK = 0x4a2a8c, LAVENDER = 0x9488bd, COIN = 0xffc21f, EDGE = 0xd98a10, HAT = 0x9a5cff, WOOD = 0x8f5a38, GLASS = 0xffc247;
+  const DUSK = 0x4a2a8c, LAVENDER = 0x9488bd, COIN = 0xffc21f, EDGE = 0xd98a10, HAT = 0x9a5cff, ROOF = 0x7438dd, WOOD = 0x8f5a38, GLASS = 0xffc247;
 
   // ---- shape helpers ----
   // Skins a list of rings, bottom to top. A ring with one point is a tip.
@@ -63,9 +63,10 @@
     return o.mat();
   };
   // Waving pennant from the pole at z, drawn on both sides. Bone 4 only. It
-  // streams along +Z and sideways by lean, to face the camera in the game.
+  // streams along +Z and sideways by lean, to face the camera in the game, and
+  // slides down its pole just before the tower goes.
   const pennant = (o, x, y, z, len, h, delay, color, lean, tip = 0) => {
-    o.at().bone(4, z, delay).col(color);
+    o.at().bone(4, z, Math.max(0, delay - .14)).col(color);
     for (let k = 0; k < 4; k++) {
       const s = t => h * (1 - t * (1 - tip)) / 2, a = k / 4, b = (k + 1) / 4, q = t => [x + len * lean * t, z + len * t], [u, v] = q(a), [i, j] = q(b), p = [[u, y - s(a), v], [i, y - s(b), j], [i, y + s(b), j], [u, y + s(a), v]];
       if (tip || k < 3) o.quad(p[0], p[3], p[2], p[1]).quad(p[0], p[1], p[2], p[3]);
@@ -86,12 +87,12 @@
 
   // ---- Mystic headquarters: Hollow Keep ----
   // Droopy wizard hat. k is how far the tip falls over, along local +Z.
-  const hat = (o, R, H, k, n, band = 0) => {
+  const hat = (o, R, H, k, n, band = 0, color = HAT) => {
     turn(o.col(P.plum), 0, 0, 0, [[R * .5, .12], [R, -.34]], n, 0);
     turn(o.col(P.gold).mat(.05, .25), 0, 0, 0, [[R, -.34], [R * .99, -.02]], n, 0);
     const cone = tube([[0, -.02, R * .99], [0, H * .1, R * .7], [k * .08, H * .42, R * .47], [k * .36, H * .76, R * .27], [k * .76, H * .93, R * .16], [k, H * .8, 0]], n);
     if (band) loft(o, [0, band].map(t => cone[1].map((p, i) => p.map((v, a) => (v + (cone[2][i][a] - v) * t) * (a === 1 ? 1 : 1.04)))), 0);
-    loft(o.mat().col(HAT), cone, 0);
+    loft(o.mat().col(color), cone, 0);
     gem(o.col(P.gold).mat(.35, .2), 0, H * .8 - .12, k, .3); o.mat();
   };
   add('keep', {kind:'castle', top:13, portrait:{yaw:.9, pitch:.3, tight:.8}, build(o) {
@@ -116,7 +117,7 @@
       bend(o.col(P.gold).mat(.05, .2), [[lean * .7, h * .7, r * 1.02], [lean * .78, h * .76, r * 1.3]], n); o.mat();
       bend(o.col(P.plum), [[lean * .78, h * .76, r * 1.31], [lean, h - .16, r * 1.32]], n);
       o.at(x + sin(yaw) * lean, h, z + cos(yaw) * lean, yaw);
-      hat(o, R, H, k, n);
+      hat(o, R, H, k, n, 0, ROOF);
       if (flag) {
         const px = x + sin(yaw) * lean - .3, pz = z + cos(yaw) * lean, bone = o.b;
         o.at(px, h + H * .45, pz).col(P.gold); turn(o, 0, 0, 0, [[.14, 0], [.12, 3.1]], 5);
@@ -174,7 +175,7 @@
     o.at(cx - .3, 7.3, -.15, -PI / 2 + .35, 1, .2, .22);
     hat(o, 4.9, 5.7, 4.2, 14, .5);
     o.col(P.gold).mat(.5, .2);
-    for (const [a, y, r, s] of [[2.45, 2.35, 2.3, 1], [1.1, 2.5, 2.3, .85], [-2.4, 2.2, 2.4, .9]]) nest(o, [sin(a) * r, y, .25 + cos(a) * r, a, 1, PI / 2 - .5], () => star(o, 0, 0, 0, s, .25));
+    for (const [a, y, r, s] of [[2.45, 2.4, 2.72, 1], [1.1, 2.5, 2.32, .85], [-2.4, 2.3, 2.72, .9]]) nest(o, [sin(a) * r, y, .25 + cos(a) * r, a, 1, PI / 2 - .5], () => star(o, 0, 0, 0, s, .25));
     o.mat();
     // A bubbling cauldron in the yard.
     piece(o, .9, 5.9).at(.9, 0, 5.9);
@@ -236,11 +237,14 @@
     for (const d of both) { o.at(5.1, 0, 2.5 * d).col(P.slate); block(o, 0, -.5, 0, 1.9, 4, 1.7, .34); }
     o.at(5.1, 0, 0).col(P.cream); block(o, 0, 3.45, 0, 2.2, 1.3, 6.9, .3);
     o.at(6.2, 3.68, 0, PI / 2).col(P.orange); for (let i = -2; i <= 2; i++) plate(o, i * 1.25 - .2, 0, .58, .74, .09, .4);
-    o.at(4.6, 0, 0).col(P.night).quad([0, 0, 1.7], [0, 0, -1.7], [0, 3.5, -1.7], [0, 3.5, 1.7]);
+    o.at(4.6, 0, 0).col(P.night).quad([0, 0, 1.7], [0, 0, -1.7], [0, 3.5, -1.7], [0, 3.5, 1.7]).quad([-.05, 0, -1.7], [-.05, 0, 1.7], [-.05, 3.5, 1.7], [-.05, 3.5, -1.7]);
     o.at(5.1, 4.75, 0, PI / 4).col(P.navy); lump(o, 0, 0, 0, .7, .5, .7); block(o, 0, .4, 0, 1.55, 3.9, 1.55, .3);
     for (const yaw of [PI / 4, 3 * PI / 4]) [[P.red, .5], [P.gold, .4], [0x3ddc6b, 1.4]].forEach(([c, glow], i) => {
       out(o, 5.1 + sin(yaw) * .78, 8.35 - i * 1.18, cos(yaw) * .78, yaw); turn(o.col(c).mat(glow), 0, 0, 0, [[.48, -.05], [.4, .2]], 7);
     });
+    // The recruit keeps watch on the lintel in a borrowed traffic cone.
+    o.mat().at(5.2, 4.65, -2.35, PI / 2 + .75, .62); duck(o, 6);
+    nest(o, [0, 2.72, .45, 0, 1, -.18, .12], () => { turn(o.col(P.orange), 0, 0, 0, [[.85, 0], [.8, .16], [.5, .18], [.15, 1.35]], 6); turn(o.col(P.white), 0, .5, 0, [[.43, 0], [.33, .35]], 6, 0); });
     o.bone(15).at(5.5, 0, 0, PI / 2).mat().col(P.steel).box(0, 0, 0, 3.3, 3.17, .36);
     o.at(5.68, 0, 0, PI / 2).col(P.orange); for (const y of [.25, 1.55]) for (const d of both) plate(o, d * 1.25, y, .62, 1.1, .1, -d * .95);
 
@@ -285,14 +289,14 @@
       o.col(P.slate); turn(o, 0, 2, 0, [[1.95, 0], [2.3, 0], [2.15, .6], [1.2, 1.35]], 10);
       o.col(P.orange); turn(o, 0, 3.2, 0, [[.7, 0], [.6, .6]], 8);
       o.col(P.steel); turn(o, 0, 3.8, 0, [[.13, 0], [.1, 3]], 5);
-      pennant(o, x, 6.25, z + .08, 1.5, 1.1, o.b[3], P.orange, d, .55);
+      pennant(o, x, 6.25, z + .08, 1.5, 1.1, o.b[3], P.orange, 1, .55);
       piece(o, 6, 3.3 * d).at(6.1, 0, 3.3 * d).col(P.orange); lump(o, 0, 0, 0, .95, .18, .95); turn(o, 0, .18, 0, [[.36, 0], [.12, 1]], 6);
     }
     rubble(o, rnd, [P.slate, P.cream, P.orange, P.steel, P.navy], 68);
   }});
 
   // ---- money ----
-  const prop = (id, top, build) => add(id, {kind:'prop', top, portrait:{yaw:.9, pitch:.35, tight:.8}, build(o) { build(o.bone(60)); o.at().mat().bone(60); }});
+  const prop = (id, top, build) => add(id, {kind:'prop', top, portrait:{yaw:.5, pitch:.4, tight:.8}, build(o) { build(o.bone(60)); o.at().mat().bone(60); }});
   // Chunky coin. Sits at x, y, z and leans outward along yaw. mark stamps it.
   const coin = (o, x, y, z, r, yaw = 0, lean = 0, n = 7, mark = 1) => {
     o.at(x, y, z, yaw, 1, lean).mat(.12, .3).col(EDGE); turn(o, 0, 0, 0, [[r, 0], [r * .96, .27]], n, 0);
@@ -314,40 +318,43 @@
     return o.mat();
   };
   prop('gold-1', .6, o => {
-    coin(o, -.24, 0, -.16, .62, 0, 0, 7, 0); coin(o, -.14, .27, -.24, .56, .5, .05, 7, 0); coin(o, .36, .13, .36, .52, .6, .68);
+    coin(o, -.24, 0, -.16, .62, 0, 0, 6, 0); coin(o, -.14, .27, -.24, .56, .5, .05); coin(o, .36, .13, .36, .52, .6, .68);
   });
   prop('gold-2', 1.3, o => {
     [[-.5, -.35], [-.42, -.42], [-.54, -.33], [-.45, -.4]].forEach(([x, z], i) => coin(o, x, i * .28, z, .6, i, i === 3 ? .12 : 0, 7, i === 3));
     coin(o, .6, 0, -.2, .58, 0, 0, 7, 0); coin(o, .55, .28, -.14, .56, .6, .08); coin(o, .22, .14, .72, .5, .5, .6);
   });
+  const loose = (o, x, y, z, r, yaw, lean, n = 6) => nest(o, [x, y, z, yaw, 1, lean], () => { o.mat(.12, .3); turn(o.col(EDGE), 0, 0, 0, [[r, 0], [r * .96, .24]], n, 0); turn(o.col(0xffd84a), 0, .24, 0, [[r * .96, 0]], n); o.mat(); });
   const chest = (o, place) => nest(o, place, () => {
-    lump(o.col(P.plum), 0, 0, 0, 1.6, .85, 1, 1.08); lump(o.col(COIN).mat(.3, .3), 0, .83, 0, 1.5, .34, .9, .55); o.mat();
+    loose(o, -.36, .86, -.16, .36, .25, 1.05); loose(o, .3, .88, 0, .34, -.35, .62);
+    lump(o.col(P.plum), 0, 0, 0, 1.6, .85, 1, 1.08); lump(o.col(COIN).mat(.3, .3), 0, .83, 0, 1.5, .2, .9, .6); o.mat();
     nest(o, [0, .7, -.48, 0, 1, -.36], () => {
       const arc = [[.05, .25], [.55, .32], [.9, .12], [1, -.28]], at = (x, k) => arc.map(([y, z]) => [x, y * k, z * k + .2 * (1 - k)]);
       const L = at(-.86, 1), R = at(.86, 1); o.col(P.grape);
       for (let i = 0; i < 3; i++) o.quad(R[i], L[i], L[i + 1], R[i + 1]);
-      for (let i = 0; i < 3; i++) o.col(i ? P.grape : P.gold).quad(L[i], R[i], R[i + 1], L[i + 1]);
+      for (let i = 0; i < 3; i++) o.col(i ? P.grape : P.plum).quad(L[i], R[i], R[i + 1], L[i + 1]);
       o.col(P.plum).tri(L[0], L[1], L[2]).tri(L[0], L[2], L[3]).tri(R[0], R[2], R[1]).tri(R[0], R[3], R[2]).quad(L[0], L[3], R[3], R[0]).quad(L[0], R[0], R[3], L[3]);
     });
     o.col(P.gold); for (const d of both) lump(o, d * .52, -.02, 0, .24, .88, 1.1, 1.08); lump(o, 0, .36, .42, .36, .4, .26);
   });
   prop('gold-3', 2, o => {
-    mound(o, [[1.62, 0], [1.25, .42], [.72, .72]], 9, [[0, 0], [0, 6], [0, 7]]);
-    chest(o, [-.05, .55, -.15, .65, 1, -.06]);
-    coin(o, .55, .3, 1.02, .46, .45, .6); coin(o, 1.2, .28, .1, .46, 1.5, .65); coin(o, -.95, .32, .7, .44, -.9, .6); coin(o, 1.25, 0, 1.05, .45); coin(o, -.3, .2, 1.3, .4, -.2, .9, 6, 0);
+    mound(o, [[1.62, 0], [1.25, .42], [.72, .72]], 9, [[0, 0]]);
+    chest(o, [-.05, .55, -.2, .3, 1.06, -.06]);
+    coin(o, .42, .3, 1.12, .48, .35, .6); coin(o, 1.22, .28, .28, .46, 1.3, .65); coin(o, -1, .32, .68, .46, -.95, .6); coin(o, 1.22, 0, 1.12, .46);
   });
   prop('gold-4', 2.9, o => {
-    mound(o, [[2.1, 0], [1.8, .55], [1.2, 1.1], [.6, 1.35]], 10, [[0, 9], [1, 1], [0, 3]]);
-    nest(o, [-.35, 1.26, 0, .3, 1.4, .14, -.1], () => {
-      const low = circle(0, 0, 0, .6, 10), up = circle(0, .34, 0, .62, 10).map(([x, y, z], k) => k % 2 ? [x, y, z] : [x * 1.2, .95, z * 1.2]);
-      turn(o.col(P.grape), 0, .25, 0, [[.56, 0], [.3, .32]], 6);
-      loft(o.col(P.gold).mat(.2, .35), [low, up], 0); loft(o.col(EDGE), [up, low], 0);
-      for (const a of [0, 1.257, 2.513]) { o.col(P.ember).mat(.5); gem(o, sin(a) * .66, .22, cos(a) * .66, .17); }
+    mound(o, [[2.1, 0], [1.8, .55], [1.2, 1.1], [.6, 1.35]], 10, [[0, 9], [1, 1]]);
+    // Crown: a plum band under the gold lifts it off the pile.
+    nest(o, [-.4, 1.2, -.25, .2, 1.6, .06, -.08], () => {
+      const low = circle(0, 0, 0, .62, 10), mid = circle(0, .3, 0, .64, 10), up = circle(0, .46, 0, .62, 10).map(([x, y, z], k) => k % 2 ? [x, y, z] : [x * 1.2, 1.02, z * 1.2]);
+      turn(o.col(P.grape), 0, .3, 0, [[.56, 0], [.3, .3]], 6);
+      loft(o.col(P.plum), [low, mid], 0); loft(o.col(0xffd84a).mat(.25, .35), [mid, up], 0); loft(o.col(EDGE), [up, mid], 0);
+      for (const a of [-.63, .63]) gem(o.col(P.ember).mat(.6), sin(a) * .66, .16, cos(a) * .66, .18);
       o.mat();
     });
-    nest(o, [1.3, .78, -.35, .8, 1.3, 0, -.16], () => {
-      turn(o.col(P.plum), 0, 0, 0, [[.44, 0], [.14, .22], [.14, .42], [.46, .68], [.52, 1.1]], 7, 0);
-      turn(o.col(P.gold).mat(.15, .35), 0, 1.1, 0, [[.56, -.14], [.56, .1]], 7, 0); turn(o.col(P.grape).mat(.5), 0, 1.14, 0, [[.55, 0]], 7); o.mat();
+    nest(o, [1.35, .78, -.3, .8, 1.35, .12, -.14], () => {
+      turn(o.col(P.plum), 0, 0, 0, [[.44, 0], [.14, .22], [.14, .42], [.46, .68], [.52, 1.1]], 6, 0);
+      turn(o.col(P.gold).mat(.15, .35), 0, 1.1, 0, [[.56, -.14], [.56, .1]], 6, 0); turn(o.col(P.grape).mat(.5), 0, 1.14, 0, [[.55, 0]], 6); o.mat();
     });
     coin(o, .05, .42, 1.66, .48, .05, .75); coin(o, -1.3, .5, 1, .48, -.95, .75); coin(o, 1.75, .3, -.25, .46, 1.7, .8); coin(o, 1.6, 0, 1.5, .48, 0, 0, 7, 0); coin(o, 1.55, .28, 1.55, .44, .6, .1);
   });
@@ -355,24 +362,24 @@
   const dragon = o => {
     o.col(P.grape); turn(o, -.1, 0, -.35, [[.85, 0], [1.02, .35], [.85, .85], [.42, 1.12]], 8);
     nest(o, [0, .2, -.1, 0, 1, 0, PI / 2], () => bend(o.col(P.lilac), [[-.8, -.8, .3], [.2, -1.25, .32], [1.05, -.85, .27], [1.35, .1, .2], [1.1, .7, 0]], 5));
-    o.col(P.grape); turn(o, .1, .2, .62, [[.46, 0], [.74, .32], [.68, .8], [.34, 1.08]], 8);
-    nest(o, [.1, .2, .62], () => {
+    nest(o, [.1, .12, .62, 0, 1.2, -.24], () => {
+      turn(o.col(P.grape), 0, 0, 0, [[.46, 0], [.74, .32], [.68, .8], [.34, 1.08]], 8);
       bend(o.col(P.lilac), [[.45, .3, .5], [.95, .26, .42], [1.12, .26, 0]], 6);
       // Shut eyes and one smug corner of a smile.
       o.col(P.night); const dash = (a, b, c, e, z) => o.quad([a, b, z], [c, e, z], [c, e + .12, z], [a, b + .12, z]);
       for (const d of both) { const x = d * .34; dash(x - .23, .8, x - .09, .66, .75); dash(x - .09, .66, x + .09, .66, .76); dash(x + .09, .66, x + .23, .8, .75); }
       dash(-.1, .12, .2, .12, 1.1); dash(.2, .12, .36, .24, 1.06);
-      for (const d of both) o.quad([d * .17 - .06, .58, .99], [d * .17 + .06, .58, .99], [d * .17 + .06, .68, .9], [d * .17 - .06, .68, .9]);
+      o.col(P.grape); for (const d of both) o.quad([d * .17 - .06, .58, .99], [d * .17 + .06, .58, .99], [d * .17 + .06, .68, .9], [d * .17 - .06, .68, .9]);
       // Nightcap
-      nest(o, [0, .92, -.08, -1, 1, -.1], () => { turn(o.col(P.gold), 0, 0, 0, [[.62, -.06], [.6, .18], [.4, .2]], 7, 0); bend(o.col(P.plum), [[0, .1, .5], [.2, .6, .34], [.68, .7, .2], [.95, .36, .1]], 6); gem(o.col(P.gold), 0, .26, 1, .2); });
+      nest(o, [0, .92, -.08, -1, 1, -.1], () => { turn(o.col(P.gold), 0, 0, 0, [[.62, -.06], [.6, .18], [.4, .2]], 7, 0); bend(o.col(P.bone), [[0, .1, .5], [.2, .6, .34], [.68, .7, .2], [.95, .36, .1]], 6); gem(o.col(P.gold), 0, .26, 1, .2); });
     });
     for (const d of both) {
-      const a = [d * .45 - .1, .95, -.2], b = [d * 1.3 - .1, 1.6, -.6], c = [d * 1.65 - .1, .75, -.7], e = [d * .8 - .1, .5, -.5]; o.col(P.gold).tri(a, b, c).tri(a, c, b).tri(a, c, e).tri(a, e, c);
+      const a = [d * .45 - .1, .9, -.1], b = [d * 1.5 - .1, 1.75, -.7], c = [d * 2 - .1, .6, -.75], e = [d * .8 - .1, .4, -.5]; o.col(P.plum).tri(a, b, c).tri(a, c, b).tri(a, c, e).tri(a, e, c);
     }
   };
-  prop('gold-5', 3.7, o => {
-    mound(o, [[2.5, 0], [2.15, .65], [1.65, 1.2], [1.25, 1.55]], 10, [[0, 0], [1, 1], [1, 3], [0, 3], [1, 9], [0, 8]]);
-    nest(o, [0, 1.5, -.15, .7, 1.08], () => dragon(o));
+  prop('gold-5', 3.9, o => {
+    mound(o, [[2.5, 0], [2.15, .6], [1.7, 1.05], [1.3, 1.3]], 10, [[0, 0], [1, 1], [1, 3], [0, 3], [1, 9], [0, 8]]);
+    nest(o, [.05, 1.2, -.2, .25, 1.1], () => dragon(o));
     coin(o, .2, .46, 2.06, .52, .1, .8); coin(o, -1.5, .5, 1.38, .5, -.85, .8); coin(o, 1.8, .62, .98, .5, 1.05, .8); coin(o, 1.95, 0, 1.8, .5, 0, 0, 7, 0); coin(o, 2, .28, 1.72, .46, .6, .1);
   });
 
@@ -412,27 +419,28 @@
     stack(o, -.48, -.4, 4, .56, .2); stack(o, .62, -.25, 2, .54, .4); chip(o, .05, 0, .72, .48, .1); card(o, .85, .05, .74, .9, .15);
   });
   prop('credit-3', 2, o => {
-    rack(o, -.3, 0, -.45, 1.5, 1.95, 1.15, .55, P.slate, 4);
-    o.at(-.3, 1.92, -.45, .55).col(P.orange); lump(o, 0, 0, 0, 1.1, .16, .8);
-    stack(o, 1.05, -.25, 3, .5, .3); stack(o, .45, .85, 1, .5); stack(o, -1, .85, 2, .46, .4); card(o, 1.25, .05, .95, .8, .15);
+    rack(o, -.3, 0, -.5, 1.6, 1.8, 1.2, .25, P.slate, 4);
+    o.at(-.3, 1.77, -.5, .25).col(P.orange); lump(o, 0, 0, 0, 1.15, .16, .8);
+    o.bone(78, 2).mat(1.1).col(P.orange); gem(o, 0, .3, 0, .26); o.bone(60);
+    stack(o, 1.15, -.35, 4, .52, .3); stack(o, .5, .85, 1, .52); stack(o, -.95, .85, 2, .48, .4); card(o, 1.35, .05, .85, .7, .15);
   });
   prop('credit-4', 2.9, o => {
     o.at().col(P.slate); block(o, 0, 0, -.2, 3.9, .3, 3, .5);
-    rack(o, -1.2, .3, -.3, 1.2, 1.8, 1.1, .75, P.cream, 3); rack(o, 1, .3, -1, 1.2, 1.8, 1.1, .3, P.cream, 3, 2);
-    // Big screen where the line only goes up.
-    nest(o.at(), [-.2, 1.1, -.85, .52, 1, -.06], () => {
-      lump(o.col(P.navy), 0, 0, 0, 2.4, 1.75, .34); o.col(0x1c93a6).mat(.4).quad([-1.05, .15, .2], [1.05, .15, .2], [1.05, 1.6, .2], [-1.05, 1.6, .2]);
+    rack(o, -1.35, .3, -.55, 1.15, 1.7, 1.05, .5, P.cream, 3); rack(o, 1.35, .3, -.75, 1.15, 1.7, 1.05, -.1, P.cream, 3, 2);
+    // Big screen on a fat post, where the line only goes up.
+    lump(o.at(.2, .28, -1.3, .2).col(P.slate), 0, 0, 0, .8, 1.1, .5, .8);
+    nest(o.at(), [0, .95, -1.05, .2, 1.08, -.3], () => {
+      lump(o.col(P.navy), 0, 0, 0, 2.4, 1.75, .34); o.quad([1.2, 0, -.17], [1.2, 0, .17], [-1.2, 0, .17], [-1.2, 0, -.17]); o.col(0x1c93a6).mat(.4).quad([-1.05, .15, .2], [1.05, .15, .2], [1.05, 1.6, .2], [-1.05, 1.6, .2]);
       o.bone(78, 1).col(P.orange).mat(.7); for (let i = 0; i < 4; i++) o.quad([i * .48 - .9, .25, .24], [i * .48 - .54, .25, .24], [i * .48 - .54, .6 + i * .28, .24], [i * .48 - .9, .6 + i * .28, .24]);
       o.bone(60).mat();
     });
-    stack(o, 1.65, .55, 3, .48, .2); stack(o, .75, 1.35, 2, .48); stack(o, -.45, 1.45, 1, .46, .3); card(o, -1.5, .32, .95, -.3, .1); chip(o, .3, .45, .45, .45, .5, .2);
+    stack(o, 1.65, .6, 3, .48, .2); stack(o, .75, 1.35, 2, .48); stack(o, -.4, 1.5, 1, .46, .3); card(o, -1.45, .32, 1, -.3, .1); chip(o, .15, .42, .45, .48, .3, .25);
   });
   prop('credit-5', 3.7, o => {
-    rack(o, -.2, 0, -.2, 2.9, 1.1, 2.3, .55, P.slate, 2); rack(o, -.3, 1.08, -.3, 2.1, .95, 1.6, .45, P.cream, 2, 1);
-    o.at(-.55, 2, -.2, .55).col(P.orange); lump(o, 0, 0, 0, 1.1, .5, 1, .85);
-    nest(o.at(), [-.55, 2.42, -.2, .75, .42], () => duck(o, 6));
-    o.at(.62, 2.3, -.75, .9, 1, .8); dish(o, .95, 7);
-    stack(o, 1.95, .55, 3, .52, .2); stack(o, 1.05, 1.6, 2, .5); card(o, -.75, .05, 1.85, .2, .15);
+    rack(o, -.3, 0, -.45, 2.7, 1.2, 1.9, .25, P.slate, 2); rack(o, -.35, 1.18, -.55, 2, 1.05, 1.4, .2, P.cream, 2, 1);
+    nest(o.at(), [-.65, 2.15, -.5, .45, .5], () => duck(o, 6));
+    o.at(.6, 2.5, -.85, .35, 1, .75); dish(o, 1, 7);
+    stack(o, 1.75, .15, 4, .52, .2); stack(o, 1.05, 1.3, 2, .52); stack(o, -.2, 1.35, 1, .5, .3); card(o, -1.45, .05, 1.3, -.2, .15);
   });
 
   // ---- camps ----
@@ -456,10 +464,10 @@
     // Telescope
     const tx = .1, tz = -1.05;
     o.col(P.bark); for (const a of [.3, 2.4, 4.5]) { o.at(tx, 1.45, tz, a, 1, PI - .45); lump(o, 0, -.1, 0, .28, 1.7, .28, .7); }
-    o.at(tx, 1.55, tz, -1.15, 1, .95); turn(o.col(P.gold).mat(.05, .5), 0, -1.45, 0, [[.3, 0], [.36, .9], [.54, .92], [.54, 1.85], [.72, 1.9], [.72, 2.5]], 7, 2);
-    turn(o.col(P.lilac).mat(.5), 0, 1, 0, [[.7, .06]], 7); o.mat();
+    o.at(tx, 1.6, tz, .15, 1, .9); turn(o.col(P.gold).mat(.05, .5), 0, -1.45, 0, [[.3, 0], [.36, .9], [.54, .92], [.54, 1.85], [.72, 1.9], [.72, 2.5]], 7, 2);
+    turn(o.col(P.grape).mat(.6), 0, 1, 0, [[.7, .06]], 7); o.mat();
     // Signpost that points everywhere
-    o.at(3.2, 0, 1.2, .5, 1, 0, .12).col(P.bark); lump(o, 0, 0, 0, .28, 2.45, .28);
+    o.at(2.75, 0, 2.15, -1.1, 1, 0, .12).col(P.bark); lump(o, 0, 0, 0, .28, 2.45, .28);
     [[1.75, .5, 1, P.gold], [1.2, -.5, -1, HAT]].forEach(([y, yaw, d, c]) => nest(o, [0, y, 0, yaw], () => { o.col(c); const p = [[-.55, 0], [.5, 0], [.9, .23], [.5, .46], [-.55, .46]].map(([a, b]) => [a * d, b]); if (d < 0) p.reverse(); loft(o, [-.1, .24].map(z => p.map(([a, b]) => [a, b, z])), 3); }));
   });
   // Launch pad: two fat mortars, a shelf of drones and a striped sock on a pole.
@@ -475,8 +483,8 @@
       turn(o.col(P.cream), 0, .15, 0, [[.52, 0], [.56, 1.15]], 8, 0); turn(o.col(P.orange), 0, 1.3, 0, [[.7, 0], [.7, .42], [.46, .42]], 8, 0); turn(o.col(P.black), 0, 1.66, 0, [[.48, 0]], 8);
     }
     // Drones on their shelf
-    o.at(-3.05, 0, .6, 1.25).col(P.steel); for (const d of both) lump(o, d * 1.15, 0, 0, .2, 1.75, .7); for (const y of [.5, 1.3]) lump(o, 0, y, 0, 2.3, .16, .8);
-    [[-.55, .66], [.55, .66], [0, 1.46]].forEach(([x, y]) => { lump(o.col(P.orange), x, y, .04, .44, .3, .5, .7); o.col(P.navy); for (const d of both) lump(o, x + d * .28, y + .3, .04, .36, .1, .5); o.col(P.cyan).mat(.9).quad([x - .12, y + .08, .31], [x + .12, y + .08, .31], [x + .12, y + .22, .28], [x - .12, y + .22, .28]).mat(); });
+    o.at(-3.05, 0, .6, 1.25).col(P.cream); for (const d of both) lump(o, d * 1.3, 0, 0, .22, 1.75, .8); for (const y of [.4, 1.3]) lump(o, 0, y, y > 1 ? -.12 : .1, 2.5, .16, .9);
+    [[-.62, .56, .28], [.62, .56, .28], [0, 1.46, 0]].forEach(([x, y, z]) => { lump(o.col(P.orange), x, y, z, .6, .42, .66, .75); o.col(P.navy); for (const d of both) lump(o, x + d * .34, y + .4, z, .5, .12, .62); o.col(P.cyan).mat(.9).quad([x - .2, y + .08, z + .34], [x + .2, y + .08, z + .34], [x + .2, y + .3, z + .3], [x - .2, y + .3, z + .3]).mat(); });
     // Windsock, knitted
     o.at(2.6, 0, -1.7).col(P.cream); turn(o, 0, 0, 0, [[.14, 0], [.1, 3]], 5, 0);
     o.at(2.6, 2.6, -1.7, 1.2).bone(72, 2.6, 2.95, -1.7);

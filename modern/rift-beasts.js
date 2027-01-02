@@ -3,7 +3,8 @@
 ((WG) => {
   'use strict';
   const {add, PAL:P} = WG.RiftArt;
-  const DARK = 0x1a0d33, AMBER = 0xe8a01c, PLUM2 = 0x55299a, MOSS = 0x3f7d33, BARK2 = 0x5c3420, ROCK = 0x8d7fb8, ROCK2 = 0x64549a, IDOL = 0x6a58a6, IDOL2 = 0x47377c, LID = 0x8674c4;
+  const DARK = 0x1a0d33, AMBER = 0xe8a01c, PLUM2 = 0x55299a, MOSS = 0x2f7a45, MOSS2 = 0x459a4e, BARK2 = 0x5c3420, STRAW = 0xc08f4f,
+    ROCK = 0x9486c2, ROCK2 = 0x64549a, IDOL = 0x6450a4, IDOL2 = 0x3f2f74, FACE = 0x8573c6;
   const ink = (o, color, glow = 0, metal = 0) => o.col(color).mat(glow, metal);
   const SIDES = [-1, 1];
   const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
@@ -60,12 +61,21 @@
   const go = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
   const spike = (o, p, dir, r, h, n = 4, flat = r) => tube(o, [[...p, r, flat], [...go(p, norm(dir), h), 0]], n);
   const dome = (o, p, dir, r, h, n = 7) => { const d = norm(dir); return tube(o, [[...p, r], [...go(p, d, h * .6), r * .8], [...go(p, d, h), 0]], n); };
-  // A closed round eye with a pupil that may look aside by [x, y].
-  const eye = (o, p, dir, r, white, glow, look = [0, 0], n = 7) => {
-    const d = norm(dir);
-    ink(o, white, glow); tube(o, [[...go(p, d, r * -.5), 0], [...p, r], [...go(p, d, r * .33), r * .8], [...go(p, d, r * .55), 0]], n);
-    ink(o, DARK); const q = go(p, d, r * .5);
-    spike(o, [q[0] + look[0], q[1] + look[1], q[2]], d, r * .46, r * .14, n - 1);
+  // A round eye with a nearly flat front, so the pupil can look aside by
+  // [across, up] without sinking in.
+  const eye = (o, p, dir, r, white, glow, look = [0, 0], n = 7, glint = false) => {
+    const d = norm(dir), s = norm(cross([0, 1, 0], d)), f = cross(d, s);
+    const on = (u, v, k) => p.map((c, i) => c + s[i] * u * r + f[i] * v * r + d[i] * k * r);
+    ink(o, white, glow); tube(o, [[...on(0, 0, -.5), 0], [...p, r], [...on(0, 0, .34), r * .76], [...on(0, 0, .42), 0]], n);
+    ink(o, DARK); spike(o, on(...look, .39), d, r * .46, r * .1, Math.max(5, n - 1));
+    if (glint) { ink(o, P.white, .6); spike(o, on(look[0] + .16, look[1] + .18, .46), d, r * .17, r * .06, 4); }
+  };
+  // Stubby leg standing flat on y = 0: rows of [radius, height]. It has a
+  // sole, which shows when the toy topples over.
+  const stump = (o, x, z, rows, n, sz = 1) => {
+    const at = t => { const q = t / n * Math.PI * 2, r = rows[0][0]; return [x + Math.sin(q) * r, 0, z + Math.cos(q) * r * sz]; };
+    jag(o, [x, 0, z], rows, n, 1, sz);
+    for (let t = 1; t + 1 < n; t++) o.tri(at(0), at(t + 1), at(t));
   };
   const box = (o, ...a) => o.box(...a);
   // Flat convex shape facing +Z. flip mirrors it in x.
@@ -91,150 +101,166 @@
     ink(o, P.gold); spike(o, w, [s * .2, .6, .8], r * 1.5, r * 4, 4);
   };
 
-  add('golem', {far:true, top:3.1, portrait:{yaw:.5, pitch:.12, tight:.75, pose:{phase:.5, motion:.4}}, build(o, far) {
+  add('golem', {far:true, top:3.1, portrait:{yaw:-.5, pitch:.12, tight:.75, pose:{phase:.5, motion:.4}}, build(o, far) {
     for (const s of SIDES) {
-      o.bone(61, s * .42, .62, 0); ink(o, ROCK2);
-      tube(o, ends(far, [[s * .42, .75, 0, .28], [s * .44, .22, .04, .26], [s * .46, .07, .1, .36]]), far ? 4 : 5);
+      o.bone(61, s * .44, .62, 0); ink(o, ROCK2);
+      stump(o, s * .46, .06, far ? [[.4, 0], [.3, .8]] : [[.42, 0], [.3, .26], [.3, .84]], 5, 1.15);
     }
     o.bone(60); ink(o, ROCK);
     blob(o, [0, 1.38, 0], [1.04, 1.02, .96], far ? 6 : 8, far ? 4 : 5, .1, 3);
-    ink(o, MOSS); jag(o, [0, 1.4, -.04], [[.9, .5, .1, -.24], [.5, .92]], far ? 6 : 8, 1.04, 1);
+    // Moss runs down from the crown in thick drips.
+    jag(o, [0, 1.4, -.02], [[1.14, .22, -.1, .36], [.98, .64], [.5, .98]], far ? 6 : 8, 1, .97, (t, h) => h ? MOSS2 : MOSS);
     // Round eyes rolled up at the lodger, and an underbite.
-    ink(o, ROCK2); box(o, 0, 1.72, .78, 1.2, .18, .34, .9); box(o, 0, .76, .8, .92, .2, .3, .9);
+    ink(o, ROCK2); box(o, 0, 1.8, .8, 1.3, .2, .36, .86); box(o, 0, .74, .82, .96, .22, .34, .88);
     for (const s of SIDES) {
-      const d = [s * .14, 0, 1];
-      ink(o, P.gold, 1); spike(o, [s * .29, 1.5, .82], d, .25, .14, far ? 5 : 6);
-      ink(o, DARK); spike(o, [s * .3, 1.6, .92], d, .11, .05, 5);
-      ink(o, P.bone); spike(o, [s * .28, .94, .84], [0, 1, 0], .14, .3);
+      const d = [s * .3, .05, 1];
+      ink(o, P.gold, 1); spike(o, [s * .33, 1.52, .82], d, .3, .16, far ? 5 : 6);
+      ink(o, DARK); spike(o, [s * .34, 1.66, .94], d, .14, .05, far ? 4 : 5);
+      ink(o, P.bone); spike(o, [s * .3, .92, .88], [0, 1, 0], .15, .28);
     }
     for (const s of SIDES) {
       o.bone(62, s * .9, 1.7, 0); ink(o, ROCK2);
-      tube(o, ends(far, [[s * .8, 1.8, 0, .3], [s * 1.02, 1.28, .16, .26], [s * .94, .8, .38, .28]]), 4);
-      ink(o, P.gold, 0, .5); tube(o, [[s * 1, 1.2, .2, .36], [s * .97, 1, .3, .39]], far ? 4 : 6);
-      ink(o, ROCK); blob(o, [s * .9, .58, .46], [.52, .52, .56], far ? 5 : 6, far ? 3 : 4, .14, 5 + s);
+      tube(o, ends(far, [[s * .74, 1.82, 0, .24], [s * 1.06, 1.34, .14, .29], [s * 1, .86, .34, .3]]), 4);
+      ink(o, P.gold, 0, .5); tube(o, [[s * 1.04, 1.26, .18, .37], [s * 1, 1.05, .28, .4]], far ? 4 : 5);
+      ink(o, ROCK); blob(o, [s * .96, .62, .42], [.56, .54, .6], far ? 5 : 6, far ? 3 : 4, .12, 5 + s);
     }
-    o.bone(60); ink(o, P.bark);
-    jag(o, [0, 2.12, 0], [[.4, 0], [.76, .2, -.08, .08], [.66, .42, .08, -.06], [.0, .34]], far ? 6 : 8);
+    // A woven nest with a lodger sitting deep in it.
+    o.bone(60);
+    jag(o, [0, 2.12, 0], [[.42, 0], [.72, .2, .16, -.06], [.66, .46, .06, .1], [0, .26]], far ? 6 : 8, 1, 1, (t, h) => h > 1 ? BARK2 : (t + h) % 2 ? STRAW : P.bark);
     o.bone(68, 0, 2.5, 0); ink(o, P.gold, .25);
-    blob(o, [0, 2.54, -.04], [.3, .26, .36], far ? 5 : 6, 3);
-    blob(o, [0, 2.88, .14], [.23], 5, 3);
-    spike(o, [0, 2.6, -.3], [0, .5, -1], .16, .32, 4);
-    ink(o, P.ember); spike(o, [0, 2.86, .3], [0, -.1, 1], .11, .24);
-    if (!far) { ink(o, DARK); for (const s of SIDES) spike(o, [s * .14, 2.93, .26], [s, .2, .9], .065, .06); }
+    blob(o, [0, 2.5, -.04], [.36, .28, .4], far ? 5 : 6, 3);
+    blob(o, [0, 2.86, .14], [.26, .25, .25], 5, 3);
+    spike(o, [0, 2.58, -.32], [0, .6, -1], .17, .34, 4);
+    ink(o, P.ember); spike(o, [0, 2.84, .32], [0, -.1, 1], .12, .25);
+    if (!far) { ink(o, DARK); for (const s of SIDES) spike(o, [s * .16, 2.92, .27], [s, .2, .9], .075, .06); }
   }});
 
-  add('hounds', {far:true, top:1.6, portrait:{yaw:.62, pitch:.2, tight:.74, pose:{phase:.8, motion:.6, kick:.12}}, build(o, far) {
-    for (const s of SIDES) for (const z of [.34, -.42]) {
-      o.bone(61, s * .3, .5, z); ink(o, P.plum);
-      tube(o, ends(far, [[s * .28, .6, z, .2], [s * .34, .14, z + .02, .17], [s * .34, .07, z + .08, .25]]), far ? 3 : 4, null, .5);
+  add('hounds', {far:true, top:1.7, portrait:{yaw:-.8, pitch:.2, tight:.74, pose:{phase:.8, motion:.6, kick:.2}}, build(o, far) {
+    for (const s of SIDES) for (const z of [.36, -.5]) {
+      o.bone(61, s * .3, .5, z); ink(o, PLUM2); stump(o, s * .34, z + .04, [[.3, 0], [.19, .66]], 4, 1.1);
     }
-    o.bone(60); tube(o, [[0, .74, -.78, 0], [0, .76, -.5, .36], [0, .8, .2, .46], [0, .74, .56, .34], [0, .74, .57, 0]], far ? 5 : 6);
+    o.bone(60); ink(o, P.plum);
+    tube(o, [[0, .78, -.86, 0], [0, .78, -.6, .36], [0, .8, .2, .46]], far ? 5 : 6);
     ink(o, P.grape);
-    for (const q of far ? [-1, 0, 1] : [-1.35, -.45, .45, 1.35]) spike(o, [Math.sin(q) * .4, .8 + Math.cos(q) * .38, .12], [Math.sin(q), Math.cos(q), -1.1], .26, .58);
-    ink(o, P.gold, .1, .5); tube(o, [[0, .8, .12, .42], [0, .8, .15, .66], [0, .8, .4, .66], [0, .8, .43, .42]], far ? 5 : 6, null, .5);
+    for (const q of far ? [-1.1, 0, 1.1] : [-1.5, -.75, 0, .75, 1.5]) spike(o, [Math.sin(q) * .4, .8 + Math.cos(q) * .38, .16], [Math.sin(q), Math.cos(q), -1.1], .3, .66);
+    // The collar is a solid drum, so its dark front is also the throat.
+    tube(o, [[0, .8, .1, 0], [0, .8, .12, .68], [0, .8, .42, .68], [0, .8, .46, 0]], far ? 5 : 6, (t, h) => h > 1 ? P.night : [P.gold, .1, .5], .5);
     // The lower jaw stays put while the skull tips back.
-    ink(o, P.plum); box(o, 0, .24, .86, .86, .26, .96, 1.06, 1.04);
-    ink(o, P.ember, .2); o.quad([-.32, .51, 1.24], [.32, .51, 1.24], [.3, .51, .4], [-.3, .51, .4]);
+    ink(o, P.plum); box(o, 0, .22, .88, .88, .28, .98, 1.06, 1.04);
+    ink(o, P.ember, .25);
+    if (far) o.quad([-.34, .51, 1.3], [.34, .51, 1.3], [.32, .51, .42], [-.32, .51, .42]);
+    else tube(o, [[-.04, .46, .5, .3, .1], [-.1, .56, 1.34, .24, .09], [-.16, .24, 1.52, .2, .08], [-.16, .15, 1.53, 0]], 4);
     ink(o, P.bone);
-    for (const s of SIDES) for (const z of far ? [1.2] : [1.2, .88]) spike(o, [s * .3, .48, z], [0, 1, 0], .13, .32);
+    for (const s of SIDES) { spike(o, [s * .33, .48, 1.24], [0, 1, 0], .14, .31); if (!far) spike(o, [s * .35, .48, .88], [0, 1, 0], .13, .28, 3); }
     o.bone(70, 0, .78, .4); ink(o, PLUM2);
-    box(o, 0, .78, .86, .98, .42, 1.06, .74, .84);
-    blob(o, [0, 1.06, .54], [.54, .42, .44], 6, 3);
-    ink(o, P.night); spike(o, [0, 1.08, 1.28], [0, .5, 1], .2, .2);
+    box(o, 0, .8, .9, .94, .38, 1, .74, .86);
+    blob(o, [0, 1.12, .48], [.58, .5, .5], 6, 3);
+    ink(o, P.night); blob(o, [0, 1.16, 1.36], [.24, .18, .18], 5, 2);
     for (const s of SIDES) {
-      ink(o, P.bone); spike(o, [s * .33, .82, 1.2], [0, -1, 0], .14, .36);
-      if (!far) spike(o, [s * .36, .82, .82], [0, -1, 0], .12, .27);
-      eye(o, [s * .25, 1.3, .8], [s * .25, .3, 1], .23, P.gold, .9, [-s * .04, -.03], 5);
-      ink(o, P.grape); spike(o, [s * .38, 1.26, .42], [s * .6, 1, -.3], .2, .46, 4);
+      ink(o, P.bone); spike(o, [s * .32, .84, 1.22], [0, -1, 0], .14, .32);
+      if (!far) spike(o, [s * .35, .84, .84], [0, -1, 0], .13, .27, 3);
+      eye(o, [s * .28, 1.36, .8], [s * .4, .25, 1], .25, P.gold, .9, [-s * .1, -.08], 5);
+      // Floppy ears.
+      ink(o, P.grape); tube(o, [[s * .12, 1.44, .44, .1, .16], [s * .64, 1.46, .4, .15, .32], [s * .78, .7, .44, 0]], 4);
     }
+    // A flag of a tail, nearly as big as the dog.
     o.bone(71, 0, .9, -.6);
-    tube(o, [[0, .8, -.5, .16], [0, .96, -.76, .36], [0, 1.26, -.92, .42], [0, 1.68, -.84, 0]], far ? 4 : 5, (t, h) => h > 1 ? P.lilac : P.grape);
+    tube(o, [[0, .84, -.56, .14], [0, .98, -.84, .32], [0, 1.3, -1.02, .4], [0, 1.6, -.92, .24], [0, 1.74, -.62, 0]], far ? 4 : 5, (t, h) => h > 1 ? P.lilac : P.grape);
   }});
 
-  add('thorn', {far:true, top:3.7, portrait:{yaw:-.4, pitch:.1, tight:.76, pose:{phase:.6, motion:.4}}, build(o, far) {
+  add('thorn', {far:true, top:3.8, portrait:{yaw:-.45, pitch:.1, tight:.76, pose:{phase:.6, motion:.4}}, build(o, far) {
     const n = far ? 6 : 8;
     for (const s of SIDES) {
       o.bone(61, s * .42, 1, 0); ink(o, BARK2);
-      tube(o, ends(far, [[s * .38, 1.15, 0, .4], [s * .44, .4, .02, .3], [s * .48, .05, .06, .46]]), far ? 4 : 6);
-      for (const [x, z] of far ? [] : [[.5, .6], [-.3, .9], [.7, -.5]]) spike(o, [s * .48, .16, .06], [s * x, -.1, z], .22, .7, 4, .14);
+      stump(o, s * .46, .04, far ? [[.46, 0], [.34, 1.1]] : [[.46, 0], [.3, .34], [.38, 1.15]], far ? 4 : 6);
+      for (const [x, z] of far ? [] : [[.45, .7], [-.35, .9], [.8, -.5]]) spike(o, [s * .46, .15, .04], [s * x, -.04, z], .22, .74, 4, .12);
     }
     o.bone(60);
-    jag(o, [0, .72, 0], [[0, 0], [.82, .04, .08], [.8, .5, -.06], [.68, 1.3, .05], [.76, 2]], n, 1, .9, (t, h) => (t + h) % 3 ? P.bark : BARK2);
+    jag(o, [0, .72, 0], [[0, 0], [.82, .04, .08], [.8, .5, -.06], [.7, 1.3, .05], [.76, 2]], n, 1, .9, (t, h) => (t + h) % 3 ? P.bark : BARK2);
     // Brows that meet in a scowl.
     for (const s of SIDES) {
-      ink(o, P.gold, 1.2); spike(o, [s * .28, 1.96, .62], [s * .1, -.05, 1], .22, .14, 6);
-      ink(o, BARK2); o.at(s * .3, 2.06, .7, 0, 1, 0, s * .35); box(o, 0, -.02, 0, .62, .2, .3, .9); o.at();
+      ink(o, P.gold, 1.2); spike(o, [s * .3, 1.96, .64], [s * .25, -.05, 1], .25, .14, 6);
+      ink(o, BARK2); o.at(s * .32, 2.1, .72, 0, 1, 0, s * .35); box(o, 0, -.02, 0, .68, .22, .34, .9); o.at();
     }
     // Nose: a sawn branch stub with its rings showing.
-    ink(o, P.bark); tube(o, [[0, 1.74, .5, .19], [0, 1.64, 1, .22]], 6);
-    ink(o, 0xd9a066); spike(o, [0, 1.64, 1], [0, -.2, 1], .22, .03, 6);
-    ink(o, DARK); tube(o, [[-.36, 1.08, .66, .1], [-.15, 1.28, .72, .11], [.15, 1.28, .72, .11], [.36, 1.08, .66, .1]], far ? 3 : 4);
-    // A mop of leaves that falls over the brow.
-    jag(o, [0, 2.5, 0], [[.5, .1], [1.2, -.22, -.3, .46], [1.0, .5, .12, -.1], [.74, .86, -.12, .16], [0, 1.1]], far ? 8 : 12, 1, .95, (t, h) => (t >> 1) + h & 1 ? P.grape : PLUM2);
-    ink(o, P.lilac);
-    for (const [x, y, z] of far ? [] : [[.42, 3.28, .2], [-.6, 3.2, -.1], [.1, 3.3, -.55]]) spike(o, [x, y - .1, z], [x, .8, z], .2, .5, 4, .16);
-    o.bone(62, -.66, 2, 0); ink(o, BARK2);
-    tube(o, [[-.6, 2, 0, .2], [-1.2, 1.5, .05, .18], [-.8, 1.02, .36, .22]], far ? 4 : 5);
-    o.bone(62, .68, 2, 0); ink(o, P.bark);
-    tube(o, [[.6, 2.05, 0, .24], [1.2, 1.7, .1, .2], [1.3, 1.4, .5, .24]], far ? 4 : 5);
-    blob(o, [1.36, 1.4, .58], [.4, .28, .4], far ? 5 : 6, 3);
-    ink(o, P.lilac); tube(o, [[1.36, .1, .28, 0], [1.36, .45, .3, .3], [1.36, 2.2, .86, .22], [1.36, 3.7, 1.0, 0]], far ? 4 : 5);
-    ink(o, P.gold, .1, .5); tube(o, [[1.36, 1.84, .74, .31], [1.36, 2.06, .81, .31]], 6);
+    ink(o, P.bark); tube(o, [[0, 1.74, .5, .2], [0, 1.66, 1.06, .24]], 6);
+    ink(o, 0xe0b074); spike(o, [0, 1.66, 1.06], [0, -.2, 1], .24, .03, 6);
+    // A sulk with one tooth out of line.
+    ink(o, DARK); tube(o, [[-.42, .98, .66, .11], [-.17, 1.24, .74, .13], [.17, 1.24, .74, .13], [.42, .98, .66, .11]], far ? 3 : 4);
+    if (!far) { ink(o, P.bone); spike(o, [-.15, 1.1, .84], [-.05, 1, .05], .1, .26, 4); }
+    // A mop of leaves that falls over the brow, with a tuft on top.
+    jag(o, [0, 2.46, 0], [[.5, .1], [1.24, -.24, -.32, .5], [1.04, .46, .12, -.1], [.72, .76, -.12, .14], [0, .92]], far ? 8 : 12, 1, .95, (t, h) => (t >> 1) + h & 1 ? P.grape : PLUM2);
+    (far ? [[0, 0, 1]] : [[.34, .1, 0], [-.3, .24, 1], [0, -.34, 0], [-.05, .02, 1]]).forEach(([x, z, k]) => {
+      ink(o, k ? P.lilac : P.grape); spike(o, [x * .8, 3.16, z * .8], [x * 1.5, 1, z * 1.5], .25, .6 + k * .1, 4, .14);
+    });
+    o.bone(62, .66, 2, 0); ink(o, BARK2);
+    tube(o, [[.58, 2.02, 0, .25], [1.24, 1.56, .02, .22], [.9, 1.06, .3, .24]], far ? 4 : 5);
+    if (!far) { ink(o, P.bark); blob(o, [.84, 1.02, .38], [.32, .28, .32], 5, 3); }
+    // The thorn: a root for a handle and a pale barbed point.
+    o.bone(62, -.68, 2, 0); ink(o, P.bark);
+    tube(o, [[-.56, 2.05, 0, .22], [-1.2, 1.7, .1, .23], [-1.3, 1.4, .48, .26]], far ? 4 : 5);
+    blob(o, [-1.36, 1.4, .58], [.42, .3, .42], far ? 5 : 6, 3);
+    tube(o, [[-1.36, .1, .1, 0], [-1.36, .4, .2, .2], [-1.36, 1.9, .76, .17]], 4, () => BARK2);
+    tube(o, [[-1.36, 1.86, .74, .16], [-1.36, 2.1, .84, .36], [-1.36, 3.8, 1.5, 0]], far ? 4 : 5, () => P.bone);
+    ink(o, P.gold, .1, .5); tube(o, [[-1.36, 1.72, .69, .28], [-1.36, 1.96, .79, .3]], far ? 4 : 6);
+    if (!far) { ink(o, P.bone); spike(o, [-1.36, 2.5, 1.1], [0, .2, 1], .15, .44); spike(o, [-1.36, 2.84, 1.02], [0, .9, -.9], .13, .4); }
   }});
 
-  add('titan', {far:true, top:6.4, portrait:{yaw:.4, pitch:.08, tight:.8, pose:{phase:.5, motion:.3}}, build(o, far) {
+  add('titan', {far:true, top:6.4, portrait:{yaw:-.42, pitch:.08, tight:.8, pose:{phase:.5, motion:.3}}, build(o, far) {
     const n = far ? 5 : 6;
     for (const s of SIDES) {
       o.bone(61, s * .72, 1.4, 0); ink(o, IDOL2);
       tube(o, [[s * .7, 1.6, 0, .62], [s * .74, .35, 0, .54]], n);
-      box(o, s * .76, 0, .14, 1.1, .46, 1.3, .8, .82);
+      box(o, s * .76, 0, .14, 1.16, .5, 1.36, .8, .82);
     }
     o.bone(60); ink(o, IDOL);
-    tube(o, [[0, .95, 0, 0], [0, 1, 0, 1, .7], [0, 1.8, 0, 1.4, 1.05], [0, 3.1, 0, 1.6, 1.1], [0, 3.8, 0, 1.1, .8]], far ? 6 : 8, null, .5);
+    tube(o, [[0, .95, 0, 0], [0, 1, 0, 1, .7], [0, 1.8, 0, 1.36, 1.05], [0, 3.1, 0, 1.54, 1.1], [0, 3.8, 0, 1.1, .8]], far ? 6 : 8, null, .5);
     for (const s of SIDES) {
-      o.bone(62, s * 1.5, 3.2, 0); ink(o, IDOL2);
-      blob(o, [s * 1.5, 3.15, 0], [.68, .62, .66], n, far ? 3 : 4, .1, 4 + s);
-      tube(o, [[s * 1.6, 3, 0, .42], [s * 1.64, 1.5, .25, .44]], far ? 4 : 6);
-      ink(o, P.gold, .1, .5); tube(o, [[s * 1.64, 1.94, .16, .54], [s * 1.64, 1.64, .2, .6]], n);
-      ink(o, IDOL); blob(o, [s * 1.6, 1.02, .36], [.74, .72, .8], n, far ? 3 : 4, .1, 9 + s);
-      if (!far) for (const y of [1.28, .8]) box(o, s * 1.5, y - .2, .96, .7, .4, .4, .85);
-      if (!far) crack(o, [[s * 1.85, 1.7, .95, 0], [s * 1.95, 1.25, 1.05], [s * 1.7, 1.5, 1.05, 0]]);
+      o.bone(62, s * 1.46, 3.2, 0); ink(o, IDOL2);
+      blob(o, [s * 1.46, 3.15, 0], [.68, .62, .66], n, far ? 3 : 4, .1, 4 + s);
+      tube(o, [[s * 1.56, 3, 0, .42], [s * 1.6, 1.6, .22, .46]], far ? 4 : 6);
+      ink(o, P.gold, .1, .5); tube(o, [[s * 1.6, 2.1, .14, .56], [s * 1.6, 1.78, .18, .64]], n);
+      ink(o, FACE); blob(o, [s * 1.6, 1.06, .36], [.88, .84, .94], n, far ? 3 : 4, .1, 9 + s);
+      if (!far) for (const y of [1.3, .76]) box(o, s * 1.48, y - .22, 1.06, .86, .46, .46, .85);
+      // A rune down the arm, for the camera that watches from the side.
+      crack(o, [[s * 1.94, 3, .08, 0], [s * 2.02, 2.72, .3], [s * 2.02, 2.56, -.1], [s * 2, 2.24, .16, 0]], .11);
     }
-    o.bone(60); ink(o, IDOL);
+    o.bone(60); ink(o, FACE);
     tube(o, [[0, 3.3, .2, .9, .7], [0, 3.9, .22, 1.34, 1], [0, 5, .16, 1.3, .98], [0, 5.7, .1, .9, .7], [0, 5.85, .1, 0]], far ? 6 : 8, null, .5);
-    ink(o, IDOL2); blob(o, [0, 4.3, 1.28], [.34, .3, .34], n, 3);
-    if (!far) for (const s of SIDES) { ink(o, IDOL2); box(o, s * 1.34, 3.95, .1, .3, .95, .62, .85); }
+    ink(o, IDOL2); blob(o, [0, 4.3, 1.3], [.36, .32, .36], n, 3);
+    if (!far) for (const s of SIDES) { ink(o, IDOL); box(o, s * 1.36, 3.95, .1, .36, 1, .66, .85); }
     // Sleepy lamps: heavy rolled lids, and one is nearly shut.
     for (const s of SIDES) {
-      const y = s < 0 ? 4.9 : 4.74;
-      ink(o, P.gold, 1.2); spike(o, [s * .56, 4.6, 1.08], [s * .1, 0, 1], .42, .1, 6);
-      ink(o, LID); tube(o, [[s * .1, y + .06, 1.08, .06], [s * .26, y + .04, 1.12, .25], [s * .86, y - .06, 1.06, .25], [s * 1.06, y - .09, .94, .06]], far ? 4 : 6);
+      const y = s < 0 ? 4.94 : 4.74;
+      ink(o, P.gold, 1.2); spike(o, [s * .58, 4.6, 1.08], [s * .2, 0, 1], .46, .14, 6);
+      ink(o, IDOL); tube(o, [[s * .1, y + .06, 1.1, .06], [s * .28, y + .04, 1.16, .26], [s * .9, y - .06, 1.06, .28], [s * 1.12, y - .09, .9, .06]], far ? 4 : 6);
     }
-    // Beard and shoulder moss.
+    // Moss for a beard and on one shoulder.
+    const moss = (t, h) => (t >> 1) + h & 1 ? MOSS : MOSS2;
     o.bone(72, 0, 4, 1);
-    jag(o, [0, 4.02, .98], [[0, -.9], [.52, -.72, .12, -.6], [1.06, -.12, .04, -.2], [.6, .1]], far ? 8 : 10, 1, .5, (t, h) => (t >> 1) + h & 1 ? MOSS : 0x55993f);
-    ink(o, MOSS);
+    jag(o, [0, 4.04, .98], [[0, -1], [.56, -.76, .12, -.64], [1.14, -.12, .04, -.2], [.62, .1]], far ? 8 : 10, 1, .5, moss);
     o.bone(60);
-    if (!far) jag(o, [-1.5, 3.5, 0], [[.74, .06, .12, -.24], [0, .5]], 6, 1, .95);
-    ink(o, P.bark); tube(o, [[1.4, 3.5, -.05, .22], [1.56, 4.1, -.1, .15], [1.74, 4.6, -.1, .14]], 5);
-    ink(o, P.lilac); blob(o, [1.76, 4.9, -.1], [.76, .5, .74], n, far ? 3 : 4, .16, 21); blob(o, [1.64, 5.36, -.14], [.46, .38, .46], 5, 3, .1, 22);
+    if (!far) jag(o, [1.4, 3.5, 0], [[.8, -.12, .1, -.26], [.62, .2], [0, .42]], 6, 1, 1, (t, h) => h ? MOSS2 : MOSS);
+    ink(o, P.bark); tube(o, [[-1.36, 3.4, -.05, .3], [-1.54, 4.1, -.08, .17], [-1.72, 4.7, -.08, .18]], 5);
+    blob(o, [-1.76, 4.96, -.08], [.86, .5, .84], n, far ? 3 : 4, .14, 21, (t, h) => h ? P.lilac : P.grape);
+    ink(o, P.lilac); blob(o, [-1.62, 5.5, -.12], [.54, .42, .54], 5, 3, .1, 22);
     // The crown is far too small and sits askew.
-    o.at(-.3, 5.66, .15, 0, 1, .05, .2); ink(o, P.gold, .15, .5);
-    jag(o, [0, 0, 0], [[.42, 0], [.4, .24, .08, .34], [.28, .2]], far ? 8 : 10); o.at();
+    o.at(.3, 5.66, .15, 0, 1, .05, -.2); ink(o, P.gold, .15, .5);
+    jag(o, [0, 0, 0], [[.46, 0], [.44, .26, .08, .36], [.3, .22]], far ? 8 : 10); o.at();
     o.bone(78);
-    crack(o, [[-.9, 3.3, .92, 0], [-.55, 2.7, 1.12], [-.75, 2.3, 1.1], [-.2, 1.9, 1.06], [-.3, 1.4, .9, 0]], .1);
-    if (!far) crack(o, [[.3, 5.75, .6, 0], [.62, 5.5, .76], [.45, 5.3, .92], [.8, 5.1, .96, 0]], .09);
-    crack(o, [[.5, 3.5, -.95, 0], [.1, 2.9, -1.1], [.45, 2.5, -1.1], [-.1, 1.9, -1.05, 0]], .1);
+    crack(o, [[-.84, 3.3, .96, 0], [-.48, 2.7, 1.14], [-.7, 2.3, 1.12], [-.12, 1.9, 1.08], [-.24, 1.4, .92, 0]], .12);
+    if (!far) crack(o, [[-.3, 5.75, .6, 0], [-.62, 5.5, .78], [-.45, 5.3, .94], [-.8, 5.12, .98, 0]], .11);
+    crack(o, [[.5, 3.5, -.95, 0], [.1, 2.9, -1.12], [.45, 2.5, -1.12], [-.1, 1.9, -1.07, 0]], .12);
   }});
 
   // These two fly nose first along +Z, so their rows turn about Z.
   const along = (o, roll = 0) => o.at(0, 0, 0, 0, 1, Math.PI / 2, roll);
-  add('wisps', {top:.6, portrait:{yaw:.45, pitch:.1, tight:.7}, build(o) {
+  add('wisps', {top:.6, portrait:{yaw:-.5, pitch:.1, tight:.7}, build(o) {
     o.bone(60); along(o);
-    jag(o, [0, 0, 0], [[0, -.5], [.52, -.12, .12, -.34], [.5, .2], [.4, .42], [0, .46]], 8, 1, 1, (t, h) => h > 2 ? [P.lilac, .5] : h > 1 ? [0xa772ff, .7] : [P.grape, .7]);
-    o.at(); ink(o, P.grape, .7);
-    tube(o, [[0, .34, .12, .24], [0, .62, -.06, .16], [0, .72, -.46, 0]], 4);
-    o.bone(71, 0, 0, -.25); tube(o, [[0, 0, -.2, .36], [0, .08, -.7, .2], [0, 0, -1.2, 0]], 4);
+    jag(o, [0, 0, 0], [[0, -.5], [.52, -.12, .14, -.42], [.52, .2], [.4, .42], [0, .46]], 8, 1, 1, (t, h) => h > 2 ? [P.lilac, .45] : h > 1 ? [0xa772ff, .5] : [h ? P.grape : 0x6a2fd0, .45]);
+    o.at(); ink(o, P.grape, .55);
+    tube(o, [[0, .34, .14, .26], [0, .66, -.06, .2], [0, .78, -.56, 0]], 4);
+    o.bone(71, 0, 0, -.25); ink(o, P.grape, .5); tube(o, [[0, 0, -.2, .38], [0, .1, -.78, .24], [0, -.02, -1.45, 0]], 4, (t, h) => h ? [P.lilac, .5] : [P.grape, .5]);
     // A scowl and a pout.
     o.bone(60);
     for (const s of SIDES) {
@@ -245,7 +271,7 @@
     for (const s of SIDES) poly(o, .47, [[0, -.16], [0, -.24], [.13, -.33], [.16, -.25]], s);
   }});
 
-  add('stars', {top:.6, portrait:{yaw:.45, pitch:.1, tight:.7}, build(o) {
+  add('stars', {top:.6, portrait:{yaw:-.5, pitch:.1, tight:.7}, build(o) {
     o.bone(60); along(o, Math.PI);
     jag(o, [0, 0, 0], [[0, -.38], [.64, 0, -.22], [.46, .3, -.11], [0, .38]], 10, 1, 1, (t, h) => h > 1 ? [0xffe07a, .6] : [P.gold, .6]);
     o.at();
@@ -261,7 +287,7 @@
     for (const [x, y, l, c] of [[0, .12, 1, P.ember], [.24, -.14, .7, AMBER], [-.24, -.14, .7, AMBER]]) { o.bone(71, x, y, -.2); ink(o, c, .9); spike(o, [x, y, -.16], [x * .5, y * .5, -1], .26, l, 4); }
   }});
 
-  add('wyvern', {far:true, top:1.9, portrait:{yaw:.72, pitch:.4, tight:.6, pose:{phase:1}}, build(o, far) {
+  add('wyvern', {far:true, top:1.9, portrait:{yaw:-.62, pitch:.16, tight:.52, pose:{phase:2.2}}, build(o, far) {
     const n = far ? 6 : 8, belly = (t, h) => t < 2 || t >= n - 2 ? h % 2 ? AMBER : P.gold : P.grape;
     const stripe = (a, b) => (t, h) => t === a || t === b ? h % 2 ? AMBER : P.gold : P.grape;
     o.bone(60);
@@ -284,7 +310,7 @@
     for (const s of SIDES) {
       const p = [s * .34, 1.46, 1.86], d = norm([s * .3, .3, 1]);
       ink(o, P.gold, .1, .5); tube(o, [[...go(p, d, -.24), 0], [...go(p, d, -.16), .36], [...go(p, d, .14), .42], [...go(p, d, .14), .3]], far ? 6 : 8);
-      eye(o, go(p, d, .1), d, .33, P.white, .35, s > 0 ? [.07, .06] : [.05, -.08], far ? 5 : 7);
+      eye(o, go(p, d, .1), d, .33, P.white, .35, s > 0 ? [.22, .2] : [.2, -.24], far ? 5 : 7);
       if (far) continue;
       ink(o, P.plum); spike(o, [s * .22, 1.4, 1.42], [s * .5, .7, -1], .15, .5, 4);
       ink(o, P.night); spike(o, [s * .13, 1.16, 2.66], [s * .2, .6, 1], .07, .08, 4);
@@ -294,13 +320,13 @@
     for (const [y, z, r] of [[.46, .55, .2], [.48, .1, .24], [.4, -.4, .22]]) spike(o, [0, y - .06, z], [0, 1, -.6], r * .6, r * 1.8, 4, r);
   }});
 
-  add('dragon', {far:true, top:3, portrait:{yaw:.6, pitch:.1, tight:.62, pose:{phase:1.4}}, build(o, far) {
+  add('dragon', {far:true, top:3, portrait:{yaw:-.62, pitch:.12, tight:.6, pose:{phase:1.7}}, build(o, far) {
     const n = far ? 8 : 12, low = n / 4;
-    const hide = (t, h) => t < low || t >= n - low ? h % 2 ? AMBER : P.gold : (t * 5 + h * 3) % 7 ? P.plum : PLUM2;
+    const hide = (t, h) => t < low || t >= n - low ? h % 2 ? AMBER : P.gold : t === n / 2 || t === n / 2 - 1 || (t * 5 + h * 3) % 7 < 1 ? PLUM2 : P.plum;
     o.bone(60);
     tube(o, [[0, 0, -2, 0], [0, 0, -1.8, .9], [0, 0, -1, 1.68], [0, 0, 0, 1.98], [0, 0, 1, 1.72], [0, 0, 1.8, .95], [0, 0, 2, 0]], n, hide);
     ink(o, P.grape);
-    for (const [y, z, r] of [[1.55, 1.05, .32], [1.92, .3, .42], [1.85, -.6, .42], [1.3, -1.45, .34]]) spike(o, [0, y - .1, z], [0, 1, -.5], r * .6, r * 1.7, 4, r);
+    for (const [y, z, r] of [[1.55, 1.05, .36], [1.92, .3, .48], [1.85, -.6, .48], [1.3, -1.45, .4]]) spike(o, [0, y - .1, z], [0, 1, -.5], r * .6, r * 1.7, 4, r);
     for (const s of SIDES) {
       for (const z of [.85, -.8]) {
         o.bone(61, s * 1.2, -1.2, z); ink(o, P.plum);
@@ -319,9 +345,9 @@
     for (const s of SIDES) {
       ink(o, P.ember, .35); blob(o, [s * .78, .6, 3], [.56, .52, .56], far ? 5 : 7);
       ink(o, P.ember, 1.4); dome(o, [s * .3, 1.16, 3.66], [s * .2, .6, 1], .17, .14, 5);
-      eye(o, [s * .48, 1.62, 3], [s * .2, .4, 1], .38, P.white, .35, [-s * .08, 0], far ? 5 : 7);
+      eye(o, [s * .5, 1.66, 2.98], [s * .34, .4, 1], .5, P.white, .35, [-s * .2, .1], far ? 5 : 8, !far);
     }
-    if (!far) { ink(o, DARK); tube(o, [[-.36, .66, 3.76, .05], [-.14, .76, 3.88, .07], [.1, .62, 3.86, .07], [.36, .72, 3.76, .05]], 4); }
+    if (!far) { ink(o, DARK); tube(o, [[-.4, .64, 3.72, .05], [-.15, .78, 3.87, .09], [.13, .6, 3.85, .09], [.4, .74, 3.72, .05]], 4); }
     ink(o, P.gold, .1, .5);
     for (let i = 0; i < 5; i++) { const q = i * 1.2566; spike(o, [Math.sin(q) * .42, 1.78, 2.35 + Math.cos(q) * .42], [Math.sin(q) * .4, 1, Math.cos(q) * .4], .2, i ? .55 : .75, far ? 3 : 4); }
   }});

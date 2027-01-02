@@ -3,7 +3,7 @@
 ((WG) => {
   'use strict';
   const {add, PAL:P} = WG.RiftArt, TAU = Math.PI * 2;
-  const PINK = 0xe2407c, SUN = 0xffd23f, FIRE = 0xff5418, SCALE = 0x9c93b8, LID = 0x6a5f8f, VIOLET = 0xa873ff, HOT = 0xff3c14, MIRROR = 0x8fd4ee;
+  const PINK = 0xe2407c, SUN = 0xffd23f, FIRE = 0xff5418, SCALE = 0xb0a5d4, LID = 0x7465a8, VIOLET = 0xa873ff, HOT = 0xff3c14, MIRROR = 0x8fd4ee;
 
   // Color and glow together, so a glow never leaks into the next part.
   const ink = (o, color, glow = 0, metal = 0) => o.col(color).mat(glow, metal);
@@ -57,16 +57,22 @@
   const lid = (x, y, rx, ry, cut = 0) => { const a = Math.asin(cut); return Array.from({length:6}, (_, i) => a + i / 5 * (Math.PI - 2 * a)).map(t => [x + Math.cos(t) * rx, y + Math.sin(t) * ry]); };
   const flip = pts => pts.map(p => [-p[0], ...p.slice(1)]).reverse();
 
-  // One tall curling lick of fire with a hot foot, and two small ones beside
-  // it. h is the full height.
+  // One tall curling lick of fire and two small ones. The hot color climbs
+  // from the foot in points. h is the full height.
   const flame = (o, y, h, main, hot, joint) => {
     o.bone(joint, 0, y, 0);
-    const foot = [.5, h * .17];
-    turn(ink(o, hot, .7), 0, y, 0, [[.3, 0], foot], 4, .4);
-    turn(ink(o, main, .6), 0, y, 0, [foot, [.27, h * .5, -.16, .05], [0, h, .14]], 4, .4);
-    ink(o, hot, .7);
-    turn(o, .3, y, .2, [[.18, 0], [.24, h * .2, .12, .03], [0, h * .6, .04]], 3, .9);
-    turn(o, -.3, y, -.16, [[.18, 0], [.22, h * .15, -.1], [0, h * .44, -.2]], 3, .1);
+    const at = (r, k, dx, dz) => loop(4, .4, t => [dx + Math.sin(t) * r, y + h * k, dz + Math.cos(t) * r]);
+    const foot = at(.32, 0, 0, 0), belly = at(.5, .16, .02, 0), neck = at(.28, .5, -.15, .05), tip = [.16, y + h, 0];
+    skin(ink(o, hot, .7), [foot, belly]);
+    for (let j = 0; j < 4; j++) {
+      const k = (j + 1) % 4;
+      ink(o, hot, .7).tri(belly[j], belly[k], neck[k]);
+      ink(o, main, .6).tri(belly[j], neck[k], neck[j]).tri(neck[j], neck[k], tip);
+    }
+    for (const [x, z, q, out, phase] of [[.3, .2, .62, .1, .9], [-.3, -.16, .46, -.1, .1]]) {
+      turn(ink(o, hot, .7), x, y, z, [[.16, 0], [.24, h * .13, out]], 3, phase);
+      turn(ink(o, main, .6), x, y, z, [[.24, h * .13, out], [0, h * q, out * .5]], 3, phase);
+    }
     return o.bone(60);
   };
   // Whirlpool seen from above. bands are [share, color, glow, reach] for each
@@ -155,17 +161,17 @@
     tube(ink(o, SCALE), body.map((t, i) => [Math.sin(t) * R, lift[i], Math.cos(t) * R]), [0, .17, .24, .28, .28, .27, .2], 5, .3);
     ink(o, FIRE, .5);
     for (const i of [2, 3, 4, 5]) turn(o, Math.sin(body[i]) * 1.06, lift[i] + .2, Math.cos(body[i]) * 1.06, [[.15, 0], [0, .27]], 3, body[i]);
-    block(ink(o, SCALE), 0, .92, [[1.14, .7, .55], [1.36, 1.14, .8], [1.62, .76, .46]], .18);
+    block(ink(o, SCALE), 0, .92, [[1.12, .84, .62], [1.38, 1.16, .8], [1.62, .84, .6]], .14);
     for (const s of [1, -1]) {
-      block(ink(o, SCALE), s * .27, .92, [[1.5, .36, .36], [1.88, .3, .28]]);
+      block(ink(o, SCALE), s * .3, .9, [[1.5, .44, .42], [2.04, .36, .34]]);
       // Lids half down, pupils sideways: terribly pleased with itself.
-      face(ink(o, SUN, .5), rect(s * .27, 1.66, .3, .22), 1.12);
-      face(ink(o, P.night), rect(s * .27 + .06, 1.64, .11, .18), 1.14);
-      const lids = [[.1, 1.68], [.44, 1.64], [.43, 1.86], [.1, 1.86]];
-      slab(ink(o, LID), s > 0 ? lids : flip(lids), 1.0, 1.17);
-      block(ink(o, SCALE), s * .68, .74, [[1.12, .3, .32], [1.43, .24, .24]]);
+      face(ink(o, SUN, .5), rect(s * .3, 1.79, .33, .32), 1.11);
+      face(ink(o, P.night), rect(s * .3 + .07, 1.75, .13, .24), 1.125);
+      const lids = [[.08, 1.82], [.53, 1.76], [.49, 2.04], [.11, 2.04]];
+      face(ink(o, LID), s > 0 ? lids : flip(lids), 1.14);
+      block(ink(o, SCALE), s * .76, .62, [[1.1, .32, .34], [1.45, .24, .26]]);
     }
-    fan(ink(o, P.night), [[-.4, 1.4], [0, 1.25], [.44, 1.52], [.02, 1.35]].map(([x, y]) => [x, y, 1.335 - Math.max(0, y - 1.36) * .6]));
+    fan(ink(o, P.night), [[0, 1.22, 1.3], [.4, 1.53, 1.29], [.02, 1.36, 1.35], [-.4, 1.41, 1.335]]);
   };
   add('ember', {top:2, portrait:{yaw:.45, pitch:.35, tight:.84}, build(o) { shrine(o.at().bone(60)); }});
 
@@ -240,7 +246,7 @@
     for (const [x, yaw, pitch] of [[.46, .3, -.5], [-.46, -.85, .1]]) {
       turn(ink(o, P.bone), x, 2.82, Z - .98, [[.26, -.26], [.38, .05], [.24, .32], [0, .38]], 6);
       o.at(x, 2.87, Z - .98, yaw, 1, pitch);
-      spin(ink(o, P.night), 0, 0, 0, [[.19, .3], [0, .42]], 6);
+      spin(ink(o, P.night), 0, 0, 0, [[.2, .3], [0, .47]], 6);
       o.at();
     }
     o.bone(64, 0, 0, Z);
@@ -281,11 +287,11 @@
     turn(ink(o, P.slate), 0, 0, 0, [[.3, .62], [.44, .8], [.4, .98]], 8);
     o.bone(74, 0, 0, 0);
     turn(ink(o, P.cream), 0, 0, 0, [[.36, .92], [.64, 1.12], [.74, 1.5], [.7, 1.95]], 10, TAU / 20);
-    spin(ink(o, P.slate), 0, 1.68, .5, [[.43, 0], [.43, .24], [.3, .24]], 10);
-    spin(ink(o, P.cyan, .8), 0, 1.68, .5, [[.32, .2], [.22, .32], [0, .36]], 10);
-    face(ink(o, P.white, .6), oval(.13, 1.82, .08, .08, 4), .86);
+    spin(ink(o, P.slate), 0, 1.64, .5, [[.43, 0], [.43, .24], [.3, .24]], 10);
+    spin(ink(o, P.cyan, .8), 0, 1.64, .5, [[.32, .2], [.22, .32], [0, .36]], 10);
+    face(ink(o, P.white, .6), oval(.13, 1.77, .08, .08, 4), .86);
     // Cap, with the peak flipped up so the eye can see.
-    turn(ink(o, P.orange), 0, 0, 0, [[.78, 1.9], [.72, 2.1], [.45, 2.34], [0, 2.42]], 10, TAU / 20);
+    turn(ink(o, P.orange), 0, 0, 0, [[.78, 1.95], [.72, 2.12], [.45, 2.35], [0, 2.42]], 10, TAU / 20);
     const peak = y => [[-.58, y, .45], [-.5, y + .09, .9], [-.22, y + .13, 1.08], [.22, y + .13, 1.08], [.5, y + .09, .9], [.58, y, .45]];
     skin(o, [peak(2.0), peak(2.13)]); fan(o, peak(2.13)); fan(o, peak(2.0).reverse());
     for (const s of [1, -1]) { o.at(0, 0, 0, s * Math.PI / 2); spin(ink(o, P.orange), 0, 1.45, .6, [[.26, 0], [.22, .22], [0, .22]], 6); }
@@ -311,8 +317,12 @@
     for (const g of [lens, flip(lens)]) face(o, g.map(p => [x + p[0] * r, y + p[1] * r]), z);
     face(o, [[-.34, -.5], [0, -.72], [.5, -.42], [0, -.56]].map(p => [x + p[0] * r, y + p[1] * r]), z);
   };
-  // Flat flame drawing for signs, 6 triangles.
-  const badge = (o, x, y, s, z) => face(o, [[0, -.42], [.24, -.4], [.37, -.05], [.1, .58], [.02, .14], [-.22, .28], [-.35, -.08], [-.22, -.4]].map(p => [x + p[0] * s, y + p[1] * s]), z);
+  // Flat flame drawing for signs, 7 triangles.
+  const badge = (o, x, y, s, z) => {
+    const put = p => [x + p[0] * s, y + p[1] * s];
+    face(ink(o, P.navy), [[0, -.44], [.29, -.34], [.37, -.04], [.22, .2], [.12, .66], [-.14, .24], [-.35, -.02], [-.29, -.34]].map(put), z);
+    return face(ink(o, SUN), [[-.16, -.32], [.16, -.32], [.03, .14]].map(put), z + .02);
+  };
   const tanks = (o, k = 1) => {
     o.at(0, 0, 0, 0, k);
     block(ink(o, P.slate), 0, -.1, [[0, 2.36, 1.5], [.16, 2.24, 1.38]]);
@@ -324,11 +334,10 @@
       tube(ink(o, P.slate), [[x * .8, .45, .3], [x * .8, .4, .8], [x * .65, .14, 1.15]], .12);
       face(ink(o, FIRE, .6), rect(x * .65, .15, .2, .2), 1.18);
     }
-    tube(ink(o, P.slate), [[-.57, 1.3, -.15], [0, 1.52, -.15], [.57, 1.3, -.15]], .15);
+    tube(ink(o, P.slate), [[-.57, 1.25, -.2], [0, 1.36, -.2], [.57, 1.25, -.2]], .15);
     // Valve wheel between the tanks.
     tube(ink(o, P.slate), [[0, .72, .1], [0, .72, .6]], .1);
-    const wheel = (r, z) => loop(6, 0, t => [Math.cos(t) * r, .72 + Math.sin(t) * r, z]);
-    skin(ink(o, P.red), [wheel(.24, .48), wheel(.4, .48), wheel(.4, .64), wheel(.24, .64), wheel(.24, .48)].slice(1));
+    spin(ink(o, P.red), 0, .72, 0, [[.4, .48], [.4, .64], [.24, .64], [.24, .48]], 6);
     face(o, rect(0, .72, .56, .13), .62); face(o, rect(0, .72, .13, .5), .62);
     // The gauge looks toward the camera, and its needle has left the friendly part.
     o.at(0, 1.62 * k, -.1 * k, .75, k, -.2);
@@ -338,9 +347,9 @@
     face(ink(o, P.red, .2), [[0, 0], [.38, -.06], [.34, .2], [.14, .37]], .2);
     face(ink(o, P.navy), [[-.13, -.12], [-.03, -.16], [.3, .2], [-.15, -.02]], .23);
     o.at(.95 * k, 0, .84 * k, .7, k, -.12);
-    tube(ink(o, P.slate), [[0, 0, -.08], [0, .5, -.08]], .09);
+    tube(ink(o, P.slate), [[0, .03, -.08], [0, .5, -.08]], .09);
     slab(ink(o, SUN), [[-.5, .28], [.5, .28], [0, 1.18]], -.07, .07, true);
-    badge(ink(o, P.navy), 0, .57, .58, .1);
+    badge(o, 0, .58, .6, .1);
     o.at();
   };
   add('flame', {top:2, portrait:{yaw:.45, pitch:.25, tight:.84}, build(o) { tanks(o.at().bone(60)); }});
