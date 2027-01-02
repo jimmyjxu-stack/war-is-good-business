@@ -88,7 +88,7 @@ const game=pathToFileURL(path.resolve(process.argv[2]||'docs/index.html')).href;
    await snap('primary');
    await dispatch(0,16,false);
    await dispatch(1,16,false);
-   await p.waitForFunction(()=>document.querySelectorAll('#goods .sell.off').length===8);
+   await p.waitForFunction(()=>document.querySelectorAll('#goods .sell.off,#goods .sell.busy').length===8);
    const cash=await p.evaluate(()=>WG.game.sim.purse);
    await click('#sell03');
    assert.equal(await p.evaluate(()=>WG.game.sim.purse),cash,'A full fleet must block another charge');

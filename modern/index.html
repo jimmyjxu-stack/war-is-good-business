@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#101418">
-<title>War Is Good Business • Modern Warfare</title>
-<meta name="description" content="Supply both armies. If either side wins, you’re out of business. A free 3D strategy game for your browser.">
+<meta name="theme-color" content="#3b1a6e">
+<title>GAME_NAME</title>
+<meta name="description" content="GAME_ABOUT">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jimmyjxu-stack.github.io/war-is-good-business/">
-<meta property="og:title" content="War Is Good Business">
-<meta property="og:description" content="Supply both armies. If either side wins, you’re out of business. Free in your browser, no account.">
+<meta property="og:title" content="GAME_NAME">
+<meta property="og:description" content="GAME_ABOUT">
 <meta property="og:image" content="https://jimmyjxu-stack.github.io/war-is-good-business/card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -34,7 +34,7 @@
  <div id="line"><div id="terr"></div><i id="pivot"></i><div id="cursor"></div><span class="ram" id="ram0"></span><span class="ram" id="ram1"></span></div>
  <div id="time"><b id="dayn"></b><span id="clock"></span><i id="dayp"></i></div>
 </button>
-<div id="notices"><div id="failure" role="status" hidden></div><div id="hazard" hidden></div><div id="cond" hidden></div><div id="pact" hidden></div></div>
+<div id="notices"><div id="task" role="status" hidden></div><div id="failure" role="status" hidden></div><div id="hazard" hidden></div><div id="cond" hidden></div><div id="pact" hidden></div></div>
 <div id="viewTools"><button title="Toggle depot (V)" id="depotToggle" data-icon="box"></button><button title="Full map (H)" id="homeView" data-icon="full"></button><button title="Focus on front (Space)" id="frontView" data-icon="target"></button><button title="Zoom in" id="closer" data-icon="plus"></button><button title="Zoom out" id="farther" data-icon="minus"></button></div>
 <section id="letter" hidden aria-live="polite">
  <div class="signal"><i data-icon="radio"></i><b id="lfrom"></b><span id="countdown"></span></div>
@@ -42,6 +42,8 @@
  <div class="answers"><button id="la"><kbd>5</kbd><span></span></button><button id="lb"><kbd>6</kbd><span></span></button></div>
  <div class="bar"><i id="lt"></i></div>
 </section>
+<div id="talk" role="status" hidden></div>
+<div id="toasts" aria-live="polite"></div>
 <div id="newsArea" aria-live="polite"><i data-icon="radio"></i><span id="news"></span></div>
 </div>
 <section id="market" aria-label="Supply depot">
@@ -61,8 +63,10 @@
 </section>
 </div>
 <div id="hint" hidden></div>
-<div id="screen" tabindex="-1"><div class="loading">Initializing battlefield…</div></div>
+<!-- The title is painted from the page itself while the game code is still on its way. -->
+<div id="screen" tabindex="-1"><div class="cover"></div><div class="titleGroup still"><div class="brandlock"><h1 class="logo">GAME_LOGO</h1></div><p>GAME_TAGLINE</p><div class="actions first"><span class="primary wait">Unpacking…</span></div></div></div>
 <dialog id="manual"></dialog>
+<dialog id="office" aria-label="Head office"></dialog>
 <dialog id="studio" aria-labelledby="studioTitle"></dialog>
 <noscript>Enable JavaScript to play.</noscript>
 <script>/*BUNDLE*/</script>

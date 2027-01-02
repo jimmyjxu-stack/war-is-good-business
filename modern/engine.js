@@ -1105,22 +1105,26 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
           { passive: !1 },
         );
     }
+    // Without working storage, progress lasts until the page closes.
+    var kept = new Map();
     var Yt = (b) => ({
       get(P, o) {
         try {
-          return JSON.parse(localStorage.getItem(b + P)) ?? o;
+          return JSON.parse(kept.get(b + P) ?? localStorage.getItem(b + P)) ?? o;
         } catch {
           return o;
         }
       },
       set(P, o) {
+        const X = JSON.stringify(o);
         try {
-          return localStorage.setItem(b + P, JSON.stringify(o)), !0;
+          return localStorage.setItem(b + P, X), kept.delete(b + P), !0;
         } catch {
-          return !1;
+          return X === void 0 || kept.set(b + P, X), !1;
         }
       },
       remove(P) {
+        kept.delete(b + P);
         try {
           localStorage.removeItem(b + P);
         } catch {}
@@ -1334,7 +1338,7 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
           t = this.now;
         if (t && t.age < t.read && p < 2 && (p || t.rank)) return void (this.q.length < 4 && this.q.push(r));
         t &&
-          t.age < t.read &&
+          t.age < 1 &&
           t.rank &&
           t.hold >= 4 &&
           t.text !== j &&

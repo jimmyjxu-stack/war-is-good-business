@@ -1,7 +1,16 @@
-<svg viewBox="0 0 128 88" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true">
-  <title>Orbital delta</title>
-  <path d="M7 81 88 5 46 70Z"/>
-  <path fill="#e79126" d="m88 5-9 75-22-18Z"/>
-  <path fill="#fff1cf" d="M3 76Q73 65 104 25 84 65 3 84Z"/>
-  <path fill="#ffd27b" d="m106 2 4 12 13 3-13 4-5 13-3-13-13-3 13-4Z"/>
+<svg viewBox="0 0 96 92" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <title>Till, the shop's money box</title>
+  <g stroke="#2a1250" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#17b89a" d="M12 46V36q0-14 14-14h44q14 0 14 14v10Z"/>
+    <path fill="#4a1030" d="M12 46h72v16H12Z"/>
+    <path fill="#17b89a" d="M9 62h78v19q0 6-6 6H15q-6 0-6-6Z"/>
+    <path fill="#ffc933" d="M22 23h12v21H22Zm40 0h12v21H62ZM22 64h12v22H22Zm40 0h12v22H62Z" stroke-width="4"/>
+    <path fill="#ffc933" d="M8 40h80v8H8Zm-2 20h84v8H6Z" stroke-width="4"/>
+    <circle cx="32" cy="17" r="13.500" fill="#fff"/><circle cx="64" cy="17" r="13.500" fill="#fff"/>
+  </g>
+  <path fill="#fffaf0" d="m17 50 5 8 5-8Zm13 0 5 8 5-8Zm13 0 5 8 5-8Zm13 0 5 8 5-8Zm13 0 5 8 5-8Z"/>
+  <path fill="#ff5c8a" stroke="#2a1250" stroke-width="4" d="M40 57h17v17q0 8-8.500 8T40 74Z"/>
+  <circle cx="48.500" cy="75" r="9" fill="#ffc933" stroke="#2a1250" stroke-width="4"/>
+  <circle cx="34" cy="19" r="6.500" fill="#1c1030"/><circle cx="62" cy="19" r="6.500" fill="#1c1030"/>
+  <circle cx="32" cy="16.500" r="2.300" fill="#fff"/><circle cx="60" cy="16.500" r="2.300" fill="#fff"/>
 </svg>

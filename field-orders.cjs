@@ -20,7 +20,7 @@ const file=process.argv[2]||'docs/index.html';
    await p.waitForFunction(()=>WG.UI.settled());
    await p.waitForTimeout(480);
    await snap('title');
-   await act('[data-a=start]','Enter');
+   await act('[data-a=start]','c');
    await p.waitForFunction(()=>WG.game.mode==='play');
    await p.evaluate(()=>{
     const {sim:s,process:handle}=WG.game;

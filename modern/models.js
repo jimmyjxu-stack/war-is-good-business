@@ -905,6 +905,7 @@
       const p=G.road(1,t);
       return Math.hypot(x-p.x,z-p.z);
     }
+    S.laneDist=laneDist;
     S.colAt=(x,z)=>{
       const broad=V(x*.111+31,z*.135,3),fine=St(x*.84,z*.91),dust=St(x*2.6,z*2.6);
       let c=et.mix(gt(0xae7955),gt(0xe8c899),at(.2,.76,broad));
@@ -1000,6 +1001,7 @@
         }
         return [X,floor,Z];
       }
+      S.bed=bed;
       function rim(X,Z,X1,Z1,step){
         for(let xx=X;xx<X1;xx+=step)for(let zz=Z;zz<Z1;zz+=step){
           const r=Math.min(X1,xx+step),b=Math.min(Z1,zz+step);
@@ -1085,9 +1087,12 @@
         }
         o.bone().at();
       }
+      // Vertex ranges of the date palms, for a look that leaves them out.
+      const grove=S.groves=[o.v.length/16];
       for(const [a,b,n] of [[-51,-21,5],[-28,-21,4],[7,-23,3],[32,-21,4],[52,-23,3],[-48,17,3],[47,16,2],[-31,29,2],[37,28,3],[-31,42,2],[55,24,1]]){
         for(let k=0;k<n;k++)palm(a+(k-n*.5)*2.52,b+rnd.range(-1.3,1.51),rnd.range(.65,1.25));
       }
+      grove.push(o.v.length/16);
       function clear(X,Z){
         return G.roadDist(X,Z)<4.11 || Math.hypot(Math.abs(X)-30.7,Z-20.8)<5.96 || Math.hypot(Math.abs(X)-52,Z+15)<5.61 || Math.abs(Z-G.riverZ(X))<3 || (Math.abs(X)>40&&Math.abs(X)<57&&Math.abs(Z)<10) ||
           (Math.abs(X)<25&&Z>15&&Z<37.94) || (Math.abs(X)<34&&Math.abs(X)>25&&Z>28&&Z<38) || Math.hypot(Math.abs(X)-39,Z-17)<6.4;
@@ -1336,9 +1341,11 @@
       serviceRoad(o);
       o.at().bone();
       for(const [X,Z,r,h] of [[-36,49,10,7],[-30,47,6,4],[21,49,8,5],[14,53,4,3],[37,51,13,9],[6,66,10,9],[-28,58,9,11],[-41,66,17,12],[31,64,12,12]])mesa(X,Z,r,h);
+      grove.push(o.v.length/16);
       for(const d of both){
         palm(d<0?-28:20,40,.9);palm(d<0?-29.6:21.6,41,1.23);
       }
+      grove.push(o.v.length/16);
       return o.done();
     };
 
@@ -1913,16 +1920,20 @@
    return o.done();
  };
  S.Builder=Z;
+ // Cloth team pennants on the poles of the public tower models: [x, y, z].
+ const pennants={barracks:[[2.3,4.88,2.1],[-2.3,4.88,2.1]]};
  // Production towers sold to either side. Local +Z faces the front.
  S.tower=kind=>{
-   // Prefer the studio's Rookford building when its pack is bundled. A team
-   // pad and pennant mark the owner, since the shared model has no team paint.
-   const shared=ut.Borrowed?.mesh('tower-'+kind);
+   // Prefer the building from a model pack. The public ones carry team paint.
+   // A private one does not, so a pad and a pennant mark its owner.
+   const shared=ut.Borrowed?.mesh(kind);
    if(shared){
-     const mark=new Z().bone();
-     mark.col(0xd6d6d6,1).mat(.1,.2).box(0,.02,0,5.6,.08,5.6);
-     mark.col(0x59636a).mat(.014,.42).cyl(2.3,0,-2.3,.05,5.4,6);
-     mark.col(0xd6d6d6,1).mat(.1,.2).bone(4,-2.3).box(2.3,4.6,-1.78,.04,.72,1.04).bone();
+     const mark=new Z().bone(),paint=()=>mark.col(0xd6d6d6,1).mat(.1,.2);
+     if(ut.Borrowed.from(kind)==='private'){
+       paint().box(0,.02,0,5.6,.08,5.6);
+       mark.col(0x59636a).mat(.014,.42).cyl(2.3,0,-2.3,.05,5.4,6);
+       paint().bone(4,-2.3).box(2.3,4.6,-1.78,.04,.72,1.04).bone();
+     }else for(const [x,y,z] of pennants[kind]||[])paint().bone(4,z).box(x,y,z+.55,.04,.72,1.1).bone();
      const flag=mark.done(),all=new Float32Array(shared.length+flag.length);
      all.set(shared);all.set(flag,shared.length);
      return all;
@@ -1968,6 +1979,34 @@
      metal(steel).cyl(-1.9,3.68,-1.6,.32,1.1,8,.26);
    }
    return o.done();
+ };
+ // Stores around each base: [model, x, z, yaw]. These are the West positions. The East mirrors x. They
+ // keep clear of the road, the tower plots, the battery stands, the helipad and the fight lane.
+ // Long or soft pieces marked true follow the ground.
+ S.DRESSING=[
+   ['sandbags',45.5,12.2,-1.57,true],['fuel-truck',51,12,-1.5],['floodlight',45.9,16.4,-.7],
+   ['watertower',46.9,21.3,-.3],['container',43.9,24.8,1.63],['crates',39.5,25.1,.35],['sandbags',35.6,25.4,-.45,true],
+   ['generator',59.7,-14.4,-1.57],['crates',59.4,-10.6,-1.2],['floodlight',46.4,-20.6,.8],['wire',45.6,-14.3,1.5,true],
+ ];
+ // One static mesh for both sides, in world space with the faction paint already in its colors.
+ S.dressing=()=>{
+   const pack=ut.Borrowed,list=S.DRESSING.filter(d=>pack?.has(d[0]));
+   if(!list.length)return null;
+   const parts=[],height=G.height,base=gt(0xd6d6d6)[0];
+   for(const side of [0,1])for(const [key,X,z,turn,follow] of list){
+     const v=pack.mesh(key),d=side?1:-1,x=X*d,c=Math.cos(turn*d),s=Math.sin(turn*d),team=gt([0xbc402b,0x286591][side]),y=height(x,z);
+     for(let i=0;i<v.length;i+=16){
+       const [a,b,e,n,m,q]=v.subarray(i,i+6);
+       v[i]=x+a*c+e*s;v[i+2]=z-a*s+e*c;v[i+1]=b+(follow?height(v[i],v[i+2]):y)-.03;
+       v[i+3]=n*c+q*s;v[i+5]=q*c-n*s;
+       if(v[i+9]){for(let j=0;j<3;j++)v[i+6+j]*=team[j]/base;v[i+9]=0}
+     }
+     parts.push(v);
+   }
+   const all=new Float32Array(parts.reduce((n,v)=>n+v.length,0));
+   let at=0;
+   for(const v of parts){all.set(v,at);at+=v.length}
+   return all;
  };
  S.tracer=(color=0xffcf77)=>new Z().bone(17).col(color,1).mat(3).box(0,-.5,0,1,1,1).done();
  (ut.Models = S),

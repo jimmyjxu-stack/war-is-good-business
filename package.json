@@ -1,7 +1,7 @@
 {
   "name": "modern-warfare-game",
   "private": true,
-  "version": "2.0.0-alpha.5",
+  "version": "2.0.0-alpha.8",
   "scripts": {
     "build": "node modern/build.cjs",
     "test": "node --test modern/test/*.cjs && node roster-test.cjs && node wreck-test.cjs",
@@ -9,6 +9,7 @@
     "browser": "node test-campaign.cjs",
     "build:docs": "node modern/build.cjs docs/index.html",
     "build:itch": "WGB_STORE=itch node modern/build.cjs dist/itch/index.html",
+    "pack": "node modern/pack-build.mjs",
     "build:library": "node modern/gallery-build.cjs"
   },
   "devDependencies": {

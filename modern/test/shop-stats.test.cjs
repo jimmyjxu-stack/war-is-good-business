@@ -3,15 +3,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-for (const file of ['engine','sim','tech','meta','traffic','roster']) require('../'+file+'.js');
+for (const file of ['engine','sim','tech','meta','company','medals','campaign','deals','intro','traffic','roster']) require('../'+file+'.js');
 
 test('shop receipts retain the correct day even if Continue is pressed before the next frame', () => {
   const records = [];
   const noop = () => {};
-  const ui = {init:noop,settings:noop,title:noop,hide:noop,news:noop,dawn:noop,ticker:{clear:noop}};
+  const ui = {init:noop,settings:noop,title:noop,hide:noop,news:noop,dawn:noop,talk:noop,task:noop,medal:noop,ticker:{clear:noop}};
   const world = {
     ...WG, UI:ui, Audio:{event:noop,play:noop,setMuted:noop},
     Renderer:class {q = {}; setTier(){} reset(){} event(){}},
+    RiftGame:class {saved(){return null}},
     stats:{event:(type,day,info)=>records.push([type,day,info.id || info.kind,info.restock])}
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../controller.js'),'utf8'), {

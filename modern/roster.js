@@ -4,7 +4,9 @@
   'use strict';
   const {sin,cos,atan2,PI,abs,max,min}=Math;
   const halfPi=PI/2, height=WG.World.height, mix=(a,b,t)=>a+(b-a)*t;
-  const colors=[[1,.0331,.0252],[.0081,.198,1],[1,1,1],[.21,.205,.18],[1,.41,.033]];
+  // The last entry is the company's own truck paint. See setPaint.
+  const colors=[[1,.0331,.0252],[.0081,.198,1],[1,1,1],[.21,.205,.18],[1,.41,.033],[1,1,1]],PAINT=5;
+  WG.setPaint=tint=>{colors[PAINT]=tint||colors[2]};
   const trucks=['truck-logistics','truck-weapons','truck-protection','truck-firepower'];
   const prefixes=['east-','west-'];
   const airSize={ac130:.657,carrier:.59,quad:.419,jet:.52,gunship:.55,medevac:.53,airlift:.39,rover:.66,medic:.89};
@@ -53,7 +55,9 @@
         verts[j++]=(bytes[cursor+9]/255)**2;
         verts[j++]=(bytes[cursor+10]/255)**2;
         const flags=bytes[cursor+11];
-        verts[j++]=flags&1;
+        // Painted cab panels take the company color. Wheels, glass and cargo don't.
+        const r=bytes[cursor+8],b=bytes[cursor+10]/(r||1);
+        verts[j++]=flags&1||+(bone===30&&r>=84&&b>.5&&b<.74&&trucks.includes(id));
         verts[j++]=bone;verts[j++]=px;verts[j++]=py;verts[j++]=pz;
         verts[j++]=(flags&1) ? .15 : (flags&2) ? .56 : .024;
         verts[j++]=(flags&4) ? .24 : .055;
@@ -722,7 +726,9 @@
       let closeCount=0,midCount=0;
       const lag=WG.TUNE.STEP*(1-alpha);
       const strategic=(cam?.dist||104)>69;
-      let soldiers=sim.men;
+      // Rift War has its own soldiers and no burnt-out tanks on the lane.
+      if(sim.duel)for(const w of this.wrecks)w.visible=false;
+      let soldiers=sim.duel?[]:sim.men;
       // Spend the close-up budget on the camera's focal area. Preserve the
       // simulation order, which would otherwise favor the first faction.
       if(!strategic&&soldiers.length>28){
@@ -776,7 +782,7 @@
         const scale=WG.TRAFFIC?.scale??.61;
         const slot=w.good>=0?w.good:0,press=w.good<0&&w.state==='out';
         const loaded=Number(w.state!=='back'&&!press);
-        ground(models[trucks[slot]],2,x,z,yaw,scale,1.54,distance/(scale*.65),loaded);
+        ground(models[trucks[slot]],PAINT,x,z,yaw,scale,1.54,distance/(scale*.65),loaded);
         if(w.held||press){
           const s=sin(yaw),c=cos(yaw),guard=this.infantry[0][0][strategic?0:1];
           if(w.held)for(let i=0;i<4;i++){

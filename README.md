@@ -1,14 +1,46 @@
-# War Is Good Business · Modern Warfare 2.0.0-alpha.5
+# Arms & Charms · 2.0.0-alpha.8
 
-A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
+Two worlds at war. One shop. Sell to both. A 3D game for the browser, formerly War Is Good Business. Humans pay in credits, Mystics pay in gold, and if either headquarters falls you pay to put it back up.
 
 [Play in your browser](https://jimmyjxu-stack.github.io/war-is-good-business/) · [Watch the 41-second preview](https://jimmyjxu-stack.github.io/war-is-good-business/preview.mp4?v=1.6.0) · [Get the playable HTML](docs/index.html) · [Controls](#controls) · [Build and test](#build-and-test) · [Game audit](Game-Audit.md)
 
-![A satellite sends a shutdown command to Eastern HQ over the factory and battlefield](media/gameplay.jpg)
+![The shop between two worlds: the Mystics' stall on the left, the Humans' stall on the right and the battle above](media/arms-and-charms.jpg)
 
-Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
+The links above open the published game, which is still 1.6. This branch holds 2.0.
 
-Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+## Changes in 2.0.0-alpha.8
+
+**A shorter name.** The game is now Arms & Charms. The name, tagline and description live in `modern/brand.js`, and the wordmark is `modern/logo.svg`.
+
+**A story for two customers.** A crack opened between two worlds, both sides want the same meadow, and you own the only shop. Till, a cash box that is half treasure chest and half card machine, runs the counter. Archmage Mumble buys for the Mystics at Wonky Tower. General Bluster buys for the Humans at Fort Overkill. They tell the story in speech bubbles on the title screen, so nothing holds up the first tap. During the war the same three announce orders, thank you for deliveries, sulk when an order goes stale and comment when a headquarters falls. An order is spelled out in plain words twice before the jokes take over. All 32 things you can sell have a new name and description, from Rookies and Big Kevin to Wandlings and Grumpy Trees.
+
+**A toy-box look.** Every screen has thick cream and plum panels, chunky buttons, gold coins for the Mystics, blue credit chips for the Humans and two new typefaces. The title is a rendered picture with the wordmark over it. The war is fought on a bright meadow between a crooked tower and an overbuilt fort, and each buyer has a stall with an awning.
+
+**One button for a new player.** The title says Open the shop and starts the two-world war. Classic campaign sits below it with C on the keyboard. After the first campaign the title becomes a counter with Classic campaign, Head office, Daily operation and Field manual.
+
+**The field manual opens with the story.** It introduces the three characters and the two-world war, then covers the classic campaign.
+
+**Steadier sheets.** The exchange redraws ten times a second to follow the rate. It now changes in place, so a button no longer disappears under a finger.
+
+## Changes in 2.0.0-alpha.6
+
+**A first contract instead of a tutorial.** A new player lands in a running battle with one button, Start selling. The two generals ask for a truck each, and three short tasks pay $50M, $100M and $150M. The clock waits for the first truck. Deepfake orders and hardware shutdowns stay hidden until they matter. On days 1 to 3 the priority orders point at the army that is losing, and the alarm says when the next truck is free and where to send it.
+
+**The company outlives the campaign.** Every campaign earns favors: one per completed day and one more after the first, up to 40. They are paid at once, so closing the page never loses any. Head office spends them on seven lasting upgrades, and lifetime favors unlock truck paint and battlefields. Fourteen medals with three grades each pay more favors. The first campaign always pays for a first upgrade. Everything stays on the device. Scenario unlocks moved to 4, 12, 30 and 60 total days.
+
+**Boardroom offers.** From day 2, or day 3 for a new player, one optional deal waits between days: a loan, a sponsor, rented trucks, a bet with Col. Banks and nine more. Each shows its full price next to two equal buttons.
+
+**Three battlefields.** River Valley is the original. Night Shift opens at company level 1: moonlight, road lamps and headlights, trucks 10% slower, deepfakes that hold half again as long and bids 8% higher. Winter Line opens at level 2: snow, pines and ploughed roads, 12% fewer recruits, trucks 8% slower and bids 15% higher. The daily operation rotates through all three.
+
+**An easier start.** In the first four campaigns an HQ takes twice as long to breach through day 4, and the one reprieve brings an airlift that drives the attackers back. The help ends for good once a player reaches day 6.
+
+**New equipment around the bases.** The three production towers, the stores at both bases and the winter trees come from a new public model pack, which includes eight models from the studio's own library. Ten rendered pictures cover the towers, reactive armor, active protection, the battlefields and the two generals.
+
+**Smaller download.** The sound effects ship as MP3 copies, and the title appears before the game code has loaded.
+
+**Daily operation.** Company upgrades stay out of it, so everyone plays the same war.
+
+**Checked.** All 245 unit tests pass, and plain campaigns on six seeds replay exactly as in alpha.5. Scripted beginners played 60 first campaigns each: players who click at random reach day 5 in 77% of them, up from 20%, and nobody loses on days 1 or 2. Strong scripted play was similar on all three battlefields. A real phone and a real graphics card were not available for these checks.
 
 ## Changes in 2.0.0-alpha.5
 
@@ -113,9 +145,9 @@ From 1.6.5 on, count distinct campaigns. Unique browsers and repeat starts canno
 
 Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For silent checks on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL. To verify ingestion intentionally, load the game in a fresh tab with the exact fragment `#stats-test`. This allows automated verification on the published host and tags every event with `is_test = true`. It never links test campaigns to returning players. Opt-outs and browser privacy signals still apply.
 
-## Run your first convoy
+## Classic campaign: your first convoy
 
-Choose **Start campaign**. Send rations to both armies, then equip whichever side is struggling. Tap or click a buyer’s profit under an item to send a truck. The dispatch spends your cargo cost immediately and locks in that bid through delivery. Gold borders mark time-limited premium orders. Rapid repeat sales lower demand. A truck can take another order after it parks.
+Choose **Classic campaign** on the title. You start with $1.3B and 45 seconds per day. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit. Send rations to both armies, then equip whichever side is struggling. Tap or click a buyer’s profit under an item to send a truck. The dispatch spends your cargo cost immediately and locks in that bid through delivery. Gold borders mark time-limited premium orders. Rapid repeat sales lower demand. A truck can take another order after it parks.
 
 Check each HQ and the front line before taking the highest bid. Answer incoming calls before their countdown expires. On a phone, tap cargo art for details. Keyboard shortcuts appear on desktop.
 
@@ -163,7 +195,11 @@ Open **Inventory** to check each HQ’s remaining ammunition, including reserves
 | M, G | Mute or cycle graphics quality |
 | ? | Field manual and sixteen-day supply table |
 | 1, 2, 3 between days | Buy the corresponding upgrade |
-| Enter | Start a campaign or advance a day |
+| Y, X between days | Accept or decline the boardroom offer |
+| S between days | Swap the three perks, with Second opinion |
+| D, O | Daily operation or head office, from the title and the report |
+| Enter | Open the shop from the title, or advance a day |
+| C | Start a classic campaign from the title |
 | R | Restart from the results screen |
 
 Drag to pan, scroll or pinch to zoom, and right-drag or twist with two fingers to rotate. Hover over cargo for the current tier’s benefits. Tap the cargo art on touch screens. Pause to open the manual at any time during a battle.
@@ -235,16 +271,27 @@ node roster-test.cjs
 
 Run `node visual-check.cjs docs/index.html` to check all 51 cargo illustrations, four base defenses and 11 perk pictures across five desktop and touch layouts. For a browser integration test with Chrome installed, run `node test-campaign.cjs War-Is-Good-Business.html` after installing the development tools. Run `node field-orders.cjs docs/index.html` and `node support-depot.cjs docs/index.html` for field orders, four-slot dispatch and automatic upgrades. Run `node day-shop.cjs docs/index.html` for perk purchases and `node base-shop.cjs docs/index.html` for defense sales and phone layouts. Compare a prior build with `node frame-audit.cjs previous.html docs/index.html 0 180`. Set `HQ_MODE=geometry` to show all attachments in the new build while preserving the same combat sequence. Each test uses a fresh browser profile and stages situations including calls, shutdowns and defeat. It saves screenshots in verify. The scenario setup lives outside the game.
 
+### Model pack
+
+**modern/pack.bin** holds the towers, the stores around the bases, and the snowy pines and rocks. It is in the repository, so a normal build needs no extra step. **modern/pack-build.mjs** draws the towers, the light mast and the fuel truck, and reads the rest from **modern/pack-src**: eight models from the studio's own library and four CC0 parts by KayKit and Kenney. [PACK-CREDITS.md](modern/PACK-CREDITS.md) lists them all. To build the pack again, run `npm run pack`.
+
+### Beginner test
+
+`node beginners.cjs --count 16 --jobs 4` plays first campaigns with scripted beginners and prints how many reach each day. Add `--rookie` for the help in a player's first campaigns, or `--field night` for another battlefield.
+
 ### Source guide
 
 * **modern/sim.js** and **modern/tech.js** handle combat, economics, events, the supply schedule, shutdowns, field orders and base defenses.
 * **modern/freight.js** animates factory freight and **modern/satellite.js** handles the overhead relay. **modern/traffic.js** handles lane geometry, following distances, checkpoint stops, turn reservations and reverse parking. It uses the bounds of the truck bodies and mirrors.
 * **modern/engine.js**, **models.js**, **roster.js**, **roster.glsl**, **shaders.js** and **renderer.js** draw the landscape, equipment, effects and camera.
-* **modern/audio.js** mixes 27 sound cues in **modern/sfx** with positional effects, ambient weather and interface sounds.
+* **modern/intro.js** holds the title battle and the first contract. **modern/company.js** and **modern/medals.js** keep favors, upgrades, paint and medals on the device. **modern/deals.js** holds the boardroom offers. **modern/campaign.js** applies all of them to one campaign. A plain `new WG.Sim(seed, cause)` has none of it and replays exactly as before.
+* **modern/theaters.js** holds the light, ground, scenery and rules of each battlefield. **modern/borrowed.js** reads the model pack.
+* **modern/audio.js** mixes 27 sound cues in **modern/sfx** with positional effects, ambient weather and interface sounds. The WAV files are the source. `node modern/sound-build.cjs` writes the MP3 copies that the build embeds, and needs ffmpeg.
+* **modern/brand.js**, **logo.svg** and **mark.svg** hold the name, tagline, wordmark and mascot, so a name change touches two files. `modern/brand-src/logo.py` draws the wordmark. **modern/skin.css** holds the toy-box look and loads after **style.css**. **modern/story.js** lets the characters talk on the title screen with lines from **modern/rift-text.js**.
 * **modern/ui.js**, **chart.js**, **controller.js**, **icons.js**, **mark.svg**, **style.css** and **index.html** contain input, layout, the field manual, upgrade shop, results and logo.
 
 ## Credits
 
-This unofficial adaptation builds on [War Is Good Business by ltogniolli](https://github.com/ltogniolli/prototypes/tree/eba32096df3eefcf1737c71cccb35414dbf29796/war-good-business), including the Octant engine, map layout and gameplay systems. This edition adds modern unit models, a new sound bank, a depot emblem, illustrations and a custom interface. The built-in ImageGen tool produced the illustrations. The [prompt set](modern/assets/Artwork-Prompts.txt) covers equipment, defense and perk art. The [convoy cover prompt](modern/assets/Cover-Prompt.txt) describes the factory scene in [convoy.webp](modern/assets/convoy.webp). The game embeds the WebP images locally and uses original SVG flags and icons. No music is included.
+This unofficial adaptation builds on [War Is Good Business by ltogniolli](https://github.com/ltogniolli/prototypes/tree/eba32096df3eefcf1737c71cccb35414dbf29796/war-good-business), including the Octant engine, map layout and gameplay systems. This edition adds modern unit models, a new sound bank, a depot emblem, illustrations and a custom interface. The built-in ImageGen tool produced most of the illustrations. The [prompt set](modern/assets/Artwork-Prompts.txt) covers equipment, defense and perk art. Ten newer cards, for the towers, reactive armor, active protection, the battlefields and the two generals, are 3D renders of the game's own models and of scenes built in code. The [convoy cover prompt](modern/assets/Cover-Prompt.txt) describes the factory scene in [convoy.webp](modern/assets/convoy.webp). The game embeds the WebP images locally and uses original SVG flags and icons. No music is included.
 
-Anton, Barlow Condensed and IBM Plex Mono are bundled with their SIL Open Font License notices in modern/fonts and the standalone HTML. Optional mesh tools use Three.js and meshoptimizer. The browser test uses Playwright.
+The title picture and the three portraits are 3D renders made for this game from CC0 models by Kay Lousberg (KayKit) and Kenney, recolored and combined with original shapes. The interface uses Fredoka and Shopfront, a reduced copy of Titan One renamed as its license asks. Both carry their SIL Open Font License notices in modern/fonts and the standalone HTML. The model gallery still uses Anton, Barlow Condensed and IBM Plex Mono, with their notices. Optional mesh tools use Three.js and meshoptimizer. The browser test uses Playwright.

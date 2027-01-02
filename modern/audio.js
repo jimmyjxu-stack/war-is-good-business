@@ -643,6 +643,7 @@
 
   function event(e,sim=WG.game?.sim) {
     if(!canPlay()||!e||!sim||WG.game?.mode==='title')return;
+    if(sim.duel&&WG.riftSound(e,sim,kit))return;
     const {side,type}=e, good=e.load?.slot??e.good, faction=factions[side];
     const tier=e.load?.day??e.tier??sim.day;
     const disabled=level=>sim.disabled?.(side,level);
@@ -784,6 +785,9 @@
       case 'ciwsUpgrade': case 'unlock':play('unlock',{gain:.79});break;
     }
   }
+
+  // The mixer, for sounds kept in another file. See rift-audio.js.
+  const kit={sample,locate,ready,running,fx:(field,pan,weight)=>fx(field?world:ui,pan,weight)};
 
   WG.Audio={init,prepare,setMuted,play,update,event};
 })(globalThis.WG=globalThis.WG||{});
