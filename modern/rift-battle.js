@@ -10,10 +10,11 @@
 
   // Damage one line of business does to another, on top of its base numbers.
   // Rows attack, columns defend (troops, heavy, turret, sky), and each cell
-  // holds tiers I to IV. scripts in test/rift-balance.cjs measure the result.
+  // holds tiers I to IV. test/rift-balance.cjs measures the result. Defenses hold
+  // the line against troops. The other three counters push the front.
   const EDGE = {
-    troops:[[1, 1, 1, 1], [.7, .34, .7, 1.45], [.05, .05, .05, .1], [4, .65, 3, 3]],
-    heavy: [[.55, 1.15, .58, .27], [1, 1, 1, 1], [4, 3.6, 3.4, 1.5], [0, 0, 0, 0]],
+    troops:[[1, 1, 1, 1], [.7, .34, .7, 1.45], [.05, .05, .05, .1], [1, .65, 3, 3]],
+    heavy: [[.55, 1, .58, .27], [1, 1, 1, 1], [4, 3.6, 3.4, 1.5], [0, 0, 0, 0]],
     turret:[[4, 4, 4, 4], [.05, .2, .22, .5], [0, 0, 0, 0], [1.5, 1.5, 1.5, 1.5]],
     sky:   [[.15, .48, .35, .1], [4, 4, 1.4, 1.25], [2, 2, .1, .1], [0, 0, 0, 0]]
   };
@@ -552,10 +553,11 @@
     // --- Sky -----------------------------------------------------------
     // Armor first, then a turret, then the thickest crowd.
     skyTarget(side, spread = false) {
-      const armor = this.mechs.filter(m => !m.dead && m.s !== side);
+      // A swarm shares itself out, three to a hull, and the rest dive on the
+      // crowd. Everything else goes for the biggest hull.
+      const busy = m => this.strikes.reduce((n, p) => n + (p.o === m && !p.done), 0);
+      const armor = this.mechs.filter(m => !m.dead && m.s !== side && (!spread || busy(m) < 3));
       if (armor.length && this.r() < .88) {
-        // A swarm shares itself out. Everything else goes for the biggest hull.
-        const busy = m => this.strikes.reduce((n, p) => n + (p.o === m && !p.done), 0);
         const score = m => spread ? -busy(m) : arms[m.arm].tier * 10 - m.hp / m.max;
         return {o:armor.reduce((a, b) => score(b) > score(a) ? b : a), armor:true};
       }
