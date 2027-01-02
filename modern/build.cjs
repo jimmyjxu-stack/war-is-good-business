@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),read=f=>fs.readFileSync(path.join(__dirname,f)),str=f=>read(f).toString(),data=(f,t)=>'data:'+t+';base64,'+read(f).toString('base64');
 const art={},sounds={};
-// A store build (WGB_STORE=itch) leaves out the studio's outside support links. The store page takes payments.
-const store=code=>process.env.WGB_STORE?code.replace(/<!--xu-support:start-->[\s\S]*?<!--xu-support:end-->/g,''):code;
+// A store build (WGB_STORE=itch) leaves out the studio's support link and the words that ask for a tip. The store page takes payments.
+const store=code=>process.env.WGB_STORE?code.replace(/<!--(xu-support|tip-copy):start-->[\s\S]*?<!--\1:end-->/g,''):code;
 const stats=JSON.parse(str('stats-config.json'));
 if(stats && (!['us','eu'].includes(stats.region) || typeof stats.token !== 'string' ||
     !/^phc_[a-zA-Z0-9_-]{16,150}$/.test(stats.token)))
@@ -22,8 +22,10 @@ const fonts=[['Anton',400,'anton'],['Plex',500,'mono500'],...([600,700,800].map(
 const pack=(name,file)=>fs.existsSync(path.join(__dirname,file))?'window.'+name+'=Uint8Array.from(atob("'+read(file).toString('base64')+'"),c=>c.charCodeAt(0));\n':'';
 const shared=pack('packBytes','pack.bin')+pack('borrowedBytes','borrowed.bin');
 const logo=str('mark.svg'),code=shared+'window.art='+JSON.stringify(art)+';window.emblem='+JSON.stringify(logo)+';window.unitSounds='+JSON.stringify(sounds)+';window.rosterBytes=Uint8Array.from(atob("'+read('roster.bin').toString('base64')+'"),c=>c.charCodeAt(0));\n'+
-['engine','borrowed','traffic','freight','sim','tech','meta','company','medals','campaign','deals','intro','shaders','models','satellite','roster','theaters','renderer','audio','icons','chart','analytics','ui','controller'].map(f=>store(str(f+'.js')).replace('/*ROSTER*/',()=>str('roster.glsl')).replace('/*PLAY_STATS*/null',()=>JSON.stringify(publicStats))).join('\n;\n');
+['engine','borrowed','traffic','freight','sim','tech','meta','company','medals','campaign','deals','intro','shaders','models','satellite','roster','theaters','renderer','audio','icons','chart','analytics','ui','studio','controller'].map(f=>store(str(f+'.js')).replace('/*ROSTER*/',()=>str('roster.glsl')).replace('/*PLAY_STATS*/null',()=>JSON.stringify(publicStats))).join('\n;\n');
 const credits='Based on War Is Good Business by ltogniolli, adapted from the supplied HTML and Octant engine.\n'+['anton','barlowcondensed','ibmplexmono'].map(f=>str('fonts/'+f+'-OFL.txt')).join('\n');
 const html=str('index.html').replace('EMBLEM',()=>logo).replace('</body>',()=>'<script type="text/plain" id="credits">'+credits+'</script>\n</body>').replace('FAVICON',Buffer.from(logo.replace('currentColor','#ffab37')).toString('base64')).replace('/*STYLES*/',()=>fonts+str('style.css').replace('url(ART)',()=> 'url('+data('assets/convoy.webp','image/webp')+')')).replace('/*BUNDLE*/',()=>code.replaceAll('</script','<\\/script'));
-fs.writeFileSync(process.argv[2]||'War-Is-Good-Business.html',html);
+const out=path.resolve(process.argv[2]||'War-Is-Good-Business.html');
+fs.mkdirSync(path.dirname(out),{recursive:true});
+fs.writeFileSync(out,html);
 console.log('Built',html.length,'bytes,',Object.keys(sounds).length,'sounds');

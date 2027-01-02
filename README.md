@@ -28,7 +28,7 @@ Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep en
 
 **Daily operation.** Company upgrades stay out of it, so everyone plays the same war.
 
-**Checked.** All 239 unit tests pass, and plain campaigns on six seeds replay exactly as in alpha.5. Scripted beginners played 60 first campaigns each: players who click at random reach day 5 in 77% of them, up from 20%, and nobody loses on days 1 or 2. Strong scripted play was similar on all three battlefields. A real phone and a real graphics card were not available for these checks.
+**Checked.** All 245 unit tests pass, and plain campaigns on six seeds replay exactly as in alpha.5. Scripted beginners played 60 first campaigns each: players who click at random reach day 5 in 77% of them, up from 20%, and nobody loses on days 1 or 2. Strong scripted play was similar on all three battlefields. A real phone and a real graphics card were not available for these checks.
 
 ## Changes in 2.0.0-alpha.5
 
@@ -97,6 +97,14 @@ The day-end shop accepts multiple defense orders from either HQ. Each system sho
 Open [docs/index.html](docs/index.html) on GitHub and select **Download raw file**. If you already cloned or downloaded the repository, the playable file is in the **docs** folder.
 
 Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration enabled. The HTML contains the graphics, sounds and fonts. No server or network access is needed. The title screen starts audio on the first interaction. A browser with persistent local storage saves the best profit, tips and preferences. Leaving a running battle pauses it. Closing the page ends the current run.
+
+## Support and sharing
+
+War Is Good Business is free. The **Support** button on the title screen opens a panel with one optional link to the studio's Ko-fi page, a button to share the game and a link to the studio's other games. Nothing appears during a battle, and the results screen never asks for money. Tips change nothing in the game.
+
+**Share result** on the results screen copies a short summary, or opens the share sheet on a phone. It lists the scenario or the daily operation, days survived, profit and one square per day for the army that led at dusk: red for East, blue for West, white for level. Nothing is sent unless the player shares it.
+
+The panel lives in `modern/studio.js`. The Ko-fi block between the `xu-support` markers is managed by the studio support kit in the private asset library, and `npm run build:itch` removes it. Link previews use `docs/card.jpg`.
 
 ## Campaign stats
 
