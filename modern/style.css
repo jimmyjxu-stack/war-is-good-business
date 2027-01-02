@@ -810,5 +810,7 @@ article:not(.locked) .cost::before{content:"Cost "}
 #studio a:focus-visible,#studio button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-height:530px){#studio{padding:16px 24px}#studio h2{font-size:30px;margin:4px 0 8px}#studio p{font-size:15px;margin-bottom:6px}#studio [data-xu-support] a{min-height:44px!important}.studioMore{margin-top:12px;padding-top:12px}}
 @media(max-width:690px){.studioMore>*{flex:1 1 140px}#studio [data-xu-support] a{width:100%!important}}
+.reportHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0}
+.reportHead .eyebrow{min-width:0}.reportHead .secondary{flex:none;height:44px;padding:0 14px;font-size:15px;gap:10px;background:none;backdrop-filter:none}
 /* Small phones held sideways wrap the title buttons, so the sound row moves clear of them. */
 @media(max-width:690px) and (max-height:530px){.title #screen>.utility{top:10px;bottom:auto;z-index:1}}

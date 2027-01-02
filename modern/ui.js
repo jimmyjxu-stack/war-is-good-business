@@ -443,12 +443,12 @@
    if(!m.unlocked.length&&m.next)lines.push(causeName(m.next.id)+' unlocks after '+m.next.left+' more day'+(m.next.left===1?'':'s')+' survived');
    const story=broke?'You ran out of funds and emergency credit. Leave enough cash for your next truck.':side(g.winner)+' took the '+side(1-g.winner)+' headquarters. With the fighting over, both supply contracts have ended.';
    const tip=n?'The front tipped on day '+n.day+'. After that you sent '+n.won+' loads to the winner and '+n.lost+' to its opponent.':'Best sale '+cash(k.bestSale);
-   this.show('<div class="page report">'+top(g.cause.name)+'<h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
+   this.show('<div class="page report"><div class="reportHead">'+top(g.cause.name)+button('share','Share result','','secondary')+'</div><h2>'+(broke?'Bankrupt':'Peace broke out')+'</h2><p>'+story+'</p>'+
    '<div class="nums">'+small('Total profit',cash(g.profit),'amber')+small('Days',g.day)+small('Deliveries',k.sold)+small('Intercepts',k.intercepts)+'</div>'+
    (g.history.length>4?U.chart(g,n):'')+
    '<div class="badge">'+icon('star')+'<div><b>'+rank.name+'</b><span>'+(record?'New best profit':('Best '+cash(best)))+' · '+(rank.next?cash(Math.ceil(rank.more))+' to '+rank.next:'Highest rank')+'</span></div></div>'+
    '<ul class="standing">'+lines.map(l=>'<li>'+l+'</li>').join('')+'</ul>'+
-   '<div class="actions">'+button(war.daily?'daily':'start',war.daily?'Retry daily':'New campaign','R')+button('share','Share result','','secondary')+(war.daily?button('start','New campaign','','secondary'):button('daily','Daily operation','D','secondary'))+button('home','Main menu','','secondary')+'</div>'+
+   '<div class="actions">'+button(war.daily?'daily':'start',war.daily?'Retry daily':'New campaign','R')+(war.daily?button('start','New campaign','','secondary'):button('daily','Daily operation','D','secondary'))+button('home','Main menu','','secondary')+'</div>'+
    '<details class="tally"><summary>Your ten best</summary>'+recordTable(meta.records(),m.place)+'</details></div>');
    U.bindChart(g,tip);
    this.result=U.studio.result(g,war.dailyKey);
