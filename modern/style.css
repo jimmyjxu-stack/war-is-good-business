@@ -812,5 +812,6 @@ article:not(.locked) .cost::before{content:"Cost "}
 @media(max-width:690px){.studioMore>*{flex:1 1 140px}#studio [data-xu-support] a{width:100%!important}}
 .reportHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0}
 .reportHead .eyebrow{min-width:0}.reportHead .secondary{flex:none;height:44px;padding:0 14px;font-size:15px;gap:10px;background:none;backdrop-filter:none}
-/* Small phones held sideways wrap the title buttons, so the sound row moves clear of them. */
-@media(max-width:690px) and (max-height:530px){.title #screen>.utility{top:10px;bottom:auto;z-index:1}}
+/* The title can grow under the sound row. Keep its buttons on top, and on a phone held sideways move them clear. */
+.title #screen>.utility{z-index:1}
+@media(max-height:530px){.title #screen>.utility{top:10px;bottom:auto}}
