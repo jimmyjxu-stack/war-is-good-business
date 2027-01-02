@@ -22,7 +22,7 @@ Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep en
 
 **An easier start.** In the first four campaigns an HQ takes twice as long to breach through day 4, and the one reprieve brings an airlift that drives the attackers back. The help ends for good once a player reaches day 6.
 
-**New equipment around the bases.** The three production towers, the stores at both bases and the winter trees come from a new public model pack. Ten rendered pictures cover the towers, reactive armor, active protection, the battlefields and the two generals.
+**New equipment around the bases.** The three production towers, the stores at both bases and the winter trees come from a new public model pack, which includes eight models from the studio's own library. Ten rendered pictures cover the towers, reactive armor, active protection, the battlefields and the two generals.
 
 **Smaller download.** The sound effects ship as MP3 copies, and the title appears before the game code has loaded.
 
@@ -252,7 +252,7 @@ Run `node visual-check.cjs docs/index.html` to check all 51 cargo illustrations,
 
 ### Model pack
 
-**modern/pack.bin** holds the towers, the stores around the bases, and the snowy pines and rocks. It is in the repository, so a normal build needs no extra step. Most of it is drawn by **modern/pack-build.mjs**. Four parts come from CC0 packs by KayKit and Kenney, and [PACK-CREDITS.md](modern/PACK-CREDITS.md) lists them. The parts are in **modern/pack-src**. To build the pack again, run `npm run pack`.
+**modern/pack.bin** holds the towers, the stores around the bases, and the snowy pines and rocks. It is in the repository, so a normal build needs no extra step. **modern/pack-build.mjs** draws the towers, the light mast and the fuel truck, and reads the rest from **modern/pack-src**: eight models from the studio's own library and four CC0 parts by KayKit and Kenney. [PACK-CREDITS.md](modern/PACK-CREDITS.md) lists them all. To build the pack again, run `npm run pack`.
 
 ### Beginner test
 
