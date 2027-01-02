@@ -30,5 +30,8 @@
     };
     timer = setTimeout(show, 700);
   }
+  // The faces are embedded once, in window.art. The stylesheet borrows them here.
+  const style = typeof document === 'undefined' ? null : document.documentElement?.style;
+  for (const who of Object.keys(T.cast)) style?.setProperty?.('--cast-' + who, 'url(' + (globalThis.art || {})[T.cast[who].art] + ')');
   WG.Story = {banter, SCENES};
 })((globalThis.WG = globalThis.WG || {}));

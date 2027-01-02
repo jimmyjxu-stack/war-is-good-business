@@ -263,6 +263,7 @@
       },
       pause: D,
       start: () => R(),
+      rift: () => rift.start(),
       daily: () => R(!0),
       next: v,
       taught() {
@@ -270,6 +271,7 @@
       },
       mute() {
         (j = !j), G.init(), G.setMuted(j), pt.set("muted", j), t();
+        rift.ui.sound(j);
       },
       gfx() {
         Z.setTier((Z.tier + 1) % 3), pt.set("gfx", Z.tier), r.rest(), t();
@@ -654,7 +656,8 @@
       if(missing)V.news(T+' needs '+hint[missing]+'.','',4);
       else if(S.tip++<3)V.news(ct[1-side].name+' pays more while ahead. Keep both armies in the fight.','',5)
     }
-    const canMoveCamera = () => S.mode === "play" && _t("screen").hidden;
+    const rift = (S.rift = new ut.RiftGame({ game: S, R: Z, audio: G, store: pt, home: () => N.home(), muted: () => j, mute: () => N.mute(), camera: (g) => drive(g) }));
+    const canMoveCamera = () => (S.mode === "play" && _t("screen").hidden) || (S.mode === "rift" && rift.awake);
     const cameraKeys = new Set(["w","a","s","d","q","e","arrowup","arrowdown","arrowleft","arrowright"]);
     addEventListener("keydown", (g) => {
       if (g.ctrlKey || g.metaKey || g.altKey || S.lost) return;
@@ -678,9 +681,10 @@
         (h === "enter" || h === " ") && g.preventDefault();
         return;
       }
-      if (h === "?" || h==="/")return N.help();
+      if ((h === "?" || h==="/") && S.mode !== "rift")return N.help();
       if (h === "m") return N.mute();
       if (h === "g") return N.gfx();
+      if (S.mode === "rift") return rift.key(h, g, k);
       if (h === "enter" && document.activeElement?.tagName==="SUMMARY") return;
       if (S.sim?.phase === "dawn" && V.inventoryKey(h)) {
         g.preventDefault();
@@ -692,7 +696,7 @@
         return;
       }
       if (S.mode === "title") {
-        h === "enter" ? R() : h === "d" && meta.career().campaigns ? R(!0) : h === "o" && meta.career().campaigns && N.office();
+        h === "enter" ? rift.start() : h === "c" ? R() : h === "d" && meta.career().campaigns ? R(!0) : h === "o" && meta.career().campaigns && N.office();
         return;
       }
       if ((S.mode === "over" || S.sim.phase === "dawn") && !V.settled()) {
@@ -768,11 +772,13 @@
     }),
       addEventListener("resize", () => Z.resize()),
       document.addEventListener("visibilitychange", () => {
+        if (document.hidden && S.mode === "rift") return rift.hide();
         if (!document.hidden || S.mode !== "play") return;
         if (!S.paused && S.sim.phase === "war") D("hidden");
         else ut.stats.hidden();
       }),
       addEventListener("pagehide", (event) => {
+        if (S.mode === "rift") return rift.save(), ut.stats.pagehide(event.persisted);
         if (S.mode !== "play") return;
         if (!S.paused && S.sim.phase === "war") D("pagehide");
         medals.save();
@@ -786,11 +792,10 @@
             '<div class="page"><h2>The graphics card dropped the battlefield</h2><p>Another program may have needed it. Reload the page to carry on.</p></div>',
           );
       });
-    function M(g) {
-      const h = S.sim,
-        k = Z.cam;
-      if(S.mode==="title"||S.paused){ G.update(g,{paused:true,intensity:0,tension:0,rain:0,day:0});return;
-      } else if (canMoveCamera()) {
+    // Keyboard camera, shared by both modes.
+    function drive(g) {
+      const k = Z.cam;
+      if (canMoveCamera()) {
         const H = k.dist * 0.75 * g,
           T = (m.has("d") || m.has("arrowright") ? 1 : 0) - (m.has("a") || m.has("arrowleft") ? 1 : 0),
           X = (m.has("s") || m.has("arrowdown") ? 1 : 0) - (m.has("w") || m.has("arrowup") ? 1 : 0);
@@ -798,6 +803,12 @@
           (k.tz += (X * Math.cos(k.yaw) - T * Math.sin(k.yaw)) * H),
           (k.tyaw += ((m.has("q") ? 1 : 0) - (m.has("e") ? 1 : 0)) * g * 1.3);
       }
+    }
+    function M(g) {
+      const h = S.sim,
+        k = Z.cam;
+      if(S.mode==="title"||S.paused){ G.update(g,{paused:true,intensity:0,tension:0,rain:0,day:0});return;}
+      drive(g);
       if (
         !(
           !S.paused &&
@@ -835,6 +846,7 @@
     }
     function $(g, h, k) {
       if(S.mode==="title")return backdrop.frame(g);
+      if(S.mode==="rift"){rift.frame(g);S.frames.push(h);S.frames.length>600&&S.frames.shift();rift.awake&&r.frame(h,k);return;}
       if(S.paused)return;
       w &&
         S.mode === "play" &&

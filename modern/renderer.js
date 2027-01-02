@@ -188,8 +188,10 @@
         this.sm && this.sm.free(), (this.sm = m.target(this.q.shadow, this.q.shadow, "shadow")), this.resize();
       }
       resize() {
-        const field=document.getElementById('fieldBounds')?.getBoundingClientRect();
-        this.framing=field?.width ? [1-field.width/innerWidth,1-field.height/innerHeight] : [0,0];
+        const field=document.getElementById(this.duel?'riftBounds':'fieldBounds')?.getBoundingClientRect();
+        const side=field?.width?1-field.width/innerWidth:0;
+        // Panels on both sides keep the battle in the middle.
+        this.framing=field?.width ? [side,1-field.height/innerHeight,side-2*field.left/innerWidth] : [0,0,0];
         const u = this.canvas,
           m = this.G,
           [p, r] = Octant.drawSize(u, { dpr: this.q.dpr, scale: this.q.scale, limit: 32e5 });
@@ -239,7 +241,7 @@
           E = Math.cos(p) * m.dist;
         m.eye = [R[0] + Math.sin(w) * E, R[1] + Math.sin(p) * m.dist, R[2] + Math.cos(w) * E];
         // Shift the projection to keep both bases inside the interactive area.
-        const D=this.w/this.h,[side,bottom]=this.framing||[0,0],
+        const D=this.w/this.h,[side,bottom,shift]=this.framing||[0,0,0],
           v=2*Math.atan(Math.max(.346/(1-bottom),.526/D/(1-side)));
         (m.near = Math.max(1, m.dist * 0.12)), (m.far = m.dist + 260), (m.fov = v);
         const N = (this.view = Octant.lookView({
@@ -250,7 +252,7 @@
           near: m.near,
           far: m.far,
         }));
-        N.proj[8]=side;
+        N.proj[8]=shift;
         N.proj[9]=-bottom+.014;
         N.vp=Octant.mat.mul(N.proj,N.view);
         N.inv=Octant.mat.inv(N.vp);N.invP=Octant.mat.inv(N.proj);
@@ -658,7 +660,7 @@
         }
         for(const mesh of Object.values(towers))if(mesh.count)mesh.upload();
         for(const mesh of Object.values(walkers))mesh.clear();
-        for(const m of sim.mechs||[]){
+        if(!sim.duel)for(const m of sim.mechs||[]){
           if(m.dead)continue;
           const mesh=walkers[m.tier]||(walkers[m.tier]=this.mesh(ut.Models.mech(m.tier),32));
           mesh.push(...ut.mechPose(m,alpha,sim.offline(m.s)));
@@ -810,7 +812,13 @@
         const end=divert?decoy(1,2,e.flight??.46):{x,y,z};
         this.launchInterceptor(e,{x:tx,y:ty,z:tz},end);
       }
+      // Rift War draws its own armies, defenses and headquarters. See rift-view.js.
+      duelView(on) {
+        this.duel = on;
+        if (on) this.rift ||= new ut.RiftView(this);
+      }
       event(u) {
+        if (this.duel && this.rift.event(u)) return;
         const m = (r, t) => at.height(r, t),
           p = Math.random;
         switch (u.type) {
@@ -1298,6 +1306,7 @@
       }
       reset() {
         this.satellite?.reset();
+        this.rift?.reset();
         this.interceptors=[];this.bursts=[];this.beams=[];this.flashes=[];this.rays=[];this.pulse=null;
         (this.crumble = [0, 0]),
           (this.coins = []),
@@ -1621,6 +1630,7 @@
         if(moved)mesh.upload();
       }
       fill(u, m, p) {
+        !!u.duel !== !!this.duel && this.duelView(!!u.duel);
         const {castle:D,tracers:b}=this.m,N=Math.random,I=this.parts;
         this.invest(u,p);this.today(u,p);b.clear();this.men=u.men;
         this.yardTime=u.time-(1-m)*ut.TUNE.STEP;
@@ -1629,6 +1639,7 @@
         this.drawInterceptors(u,m);
         this.roster.fill(u,this.time,p,m,this.cam);
         this.lateTech(u,m,p);
+        this.duel&&this.rift.fill(u,m,p);
         this.drawBursts(u);
         this.beams=this.beams.filter(l=>this.time-l.delay<l.duration);
         for(const l of this.beams){
@@ -1740,8 +1751,9 @@
             M = W[s],
             $ = (s ? 1 : -1) * at.CASTLE_X,
             g = 1 - x.gate / x.gateMax;
-          this.fitBase(s,x.base);
+          this.duel||this.fitBase(s,x.base);
           (this.recoil[s] += p), this.crumble[s] > 0 && (this.crumble[s] += p);
+          this.duel&&this.rift.base(s,x,this.crumble[s]);
           for (const [Q, ot] of [
             [this.fort, 0],
             ...this.fresh.filter((Pt) => Pt.id === "mason").map((Pt) => [Pt.mesh, Pt.y]),
@@ -1889,6 +1901,7 @@
         u.set({ uCastle: 0 }),
           this.G.gl.disable(this.G.gl.CULL_FACE),
           this.roster.draw(),
+          this.duel && this.rift.draw(m),
           this.G.gl.enable(this.G.gl.CULL_FACE),
           p.rounds.forEach(mesh=>{if(mesh.count)mesh.draw()}),
           Object.values(p.walkers).forEach(mesh=>{if(mesh.count)mesh.draw()}),
@@ -1897,15 +1910,14 @@
           !m && p.energy.count && p.energy.draw(),
           !m && this.satellite?.draw(),
           u.set({ uCastle: 1 }),
-          p.castle[0].draw(),
-          p.castle[1].draw(),
+          (this.duel ? this.rift.castles : p.castle).forEach((mesh) => mesh.draw()),
           this.fort && this.fort.draw();
         for (const r of this.fresh) r.on && r.id === "mason" && r.mesh.draw();
         u.set({ uCastle: 2 }),
 
           this.stage?.groves && u.set({ uGroves: this.stage.groves }),
           p.scenery.draw(),
-          this.dressing && this.dressing.draw(),
+          this.dressing && !this.duel && this.dressing.draw(),
           this.stage && this.edges(u, m),
           this.works && this.works.draw(),
           this.stall && this.stall.mesh.draw();
@@ -1938,7 +1950,8 @@
           for (const $ of this.queue) ($.t -= p) <= 0 && $.f();
           this.queue = this.queue.filter(($) => $.t > 0);
         }
-        const n = u.phase === "dawn" ? 1 : (u.clock / ut.TUNE.DAY) * 0.97 + 0.03;
+        // The endless war drifts between morning and afternoon. It never gets dark.
+        const n = u.duel ? .33 + .18 * Math.sin(u.time / 38) : u.phase === "dawn" ? 1 : (u.clock / ut.TUNE.DAY) * 0.97 + 0.03;
         u.phase !== "dawn" && this.dayU > 0.9 && n < 0.3 && (this.dayU -= 1),
           (this.dayU = F(this.dayU, u.phase === "over" ? 0.7 : n, 2.2, p));
         const w = this.sky(this.dayU),

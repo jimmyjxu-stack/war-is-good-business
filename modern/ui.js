@@ -465,11 +465,13 @@
   utility(extra=''){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+extra+'</div>'},
   title(best,meta,company,medals){
    const daily=meta.today(),career=meta.career(),fresh=!career.campaigns,ready=fresh?0:company.affordable().length;
+   // The endless war comes first. A saved one picks up where it stopped.
+   const war=U.game.rift?.saved(),lead=button('rift',war?'Continue round '+war.day:'Open the shop','Enter');
    this.show('<div class="cover"></div><div id="dust"></div>'+this.utility('<button data-a="studio">'+icon('heart')+'<span>'+U.studio.title+'</span></button>')+'<div class="titleGroup'+(fresh?'':' returning')+'">'+
     '<div class="brandlock"><h1 class="logo">'+window.logo+'</h1></div><div class="banter" aria-hidden="true"></div><p class="tagline">'+U.BRAND.tagline+'</p>'+
     // A new player gets one decision. The rest opens after the first campaign.
-    (fresh?'<div class="actions first">'+button('start','Open the shop','Enter')+'</div>':
-    '<div class="deck"><div class="actions">'+button('start','Start campaign','Enter')+
+    (fresh?'<div class="actions first">'+lead+'</div><button class="quiet classic" data-a="start">Classic campaign</button>':
+    '<div class="deck"><div class="actions">'+lead+button('start','Classic campaign','C','secondary')+
      '<button class="secondary" data-a="office"><span>Head office</span>'+(ready?'<i class="count" aria-label="'+ready+' upgrades ready">'+ready+'</i>':kbd('O'))+'</button>'+
      button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+(company.theaters().filter(t=>t.open).length>1?fieldTiles(company):'')+
     '<div class="dailyNote">'+icon('sun')+'<span>Today · <b>'+causeName(daily.cause)+'</b>'+(daily.best!==null?' · Your best '+cash(daily.best):' · Not played yet')+(daily.streak>1?' · '+daily.streak+'-day streak':'')+'</span></div>')+

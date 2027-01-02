@@ -102,17 +102,18 @@
     campaign.activeMs = elapsed(performance.now());
     campaign.since = null;
   }
-  const repeating = new Set(['purchase','progress','pause','resume','hidden','pagehide']);
+  const repeating = new Set(['research','goal','collapse','purchase','progress','pause','resume','hidden','pagehide']);
   function write(kind, day, extra = {}) {
     if (!repeating.has(kind)) {
-      const key = kind === 'day' || kind === 'dawn' ? kind + day : kind;
+      const key = kind === 'day' || kind === 'dawn' || kind === 'round' ? kind + day : kind;
       if (campaign.sent.has(key)) return;
       campaign.sent.add(key);
     }
-    const {run_id,device} = campaign;
-    const properties = {run_id,day,device,linked:false,
+    const {run_id,device,mode} = campaign;
+    // In Rift War a day is one round. Every event of such a run carries its mode.
+    const properties = {run_id,day,device,linked:false,...(mode ? {mode} : {}),
       active_seconds:kind === 'start' ? 0 : Math.round(elapsed(performance.now())) / 1000,
-      game_seconds:Math.round(((day - 1) * game.TUNE.DAY + campaign.clock) * 1000) / 1000,
+      game_seconds:Math.round(((day - 1) * (mode ? game.RIFT.TUNING.ROUND : game.TUNE.DAY) + campaign.clock) * 1000) / 1000,
       ...extra};
     if (kind === 'dawn') properties.days_survived = day;
     if (endings.has(kind)) {
@@ -121,6 +122,14 @@
       campaign = null;
     }
     void send(kind, run_id, properties).catch(() => {});
+  }
+  // Rift War reports rounds, research, goals, collapses and the first trade.
+  function duel(type, day, info) {
+    if (type === 'round') write('round', day);
+    else if (type === 'research' && game.RIFT.byId[info.id]) write('research', day, {item:info.id});
+    else if (type === 'goal' && game.RIFT.GOALS.some(g => g.id === info.id)) write('goal', day, {item:info.id});
+    else if (type === 'fall') write('collapse', day, {side:game.RIFT.SIDES[info.side]?.id});
+    else if (type === 'trade') write('trade', day);
   }
   const sideName = side => side === 0 ? 'east' : side === 1 ? 'west' : undefined;
   game.stats = {
@@ -135,10 +144,12 @@
         const count = n => Number.isInteger(n) && n > 0 ? Math.min(n, 999) : undefined;
         const extra = {run_n:count(info.run_n), play_days:count(info.play_days), daily:info.daily === true ? true : undefined,
           scenario:game.CAUSES?.some(c => c.id === info.scenario) ? info.scenario : undefined};
-        campaign = {sent:new Set(), run_id,
-          day:1, clock:0, next:15, activeMs:0, since:performance.now(),
+        const duel = info.mode === 'duel', day = duel && count(info.round) || 1;
+        if (duel) extra.resumed = info.resumed === true;
+        campaign = {sent:new Set(), run_id, mode:duel ? 'duel' : undefined,
+          day, clock:0, next:15, activeMs:0, since:performance.now(),
           device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
-        write('start', 1, extra);
+        write('start', day, extra);
       } catch { campaign = null; }
     },
     progress(day, clock) {
@@ -186,6 +197,7 @@
         campaign.inShop = false;
         campaign.since = performance.now();
       }
+      if (campaign.mode) return duel(type, day, info);
       if (type === 'dawn' && !campaign.inShop) {
         freeze();
         campaign.inShop = true;
