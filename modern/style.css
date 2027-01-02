@@ -891,8 +891,13 @@ html:not(.touch) #goods .sell small{font:600 clamp(11.5px,.88vw,16px)/1.2 Barlow
  .shop .outlook button{position:sticky;bottom:calc(8px - var(--below,0px));z-index:3;width:100%;box-shadow:0 0 0 9px #121a1a,0 -18px 14px -2px #121a1a}
  .report .actions{flex-wrap:nowrap;gap:6px;padding-block:9px}.report .actions button{flex:1 1 auto;min-width:0;padding-inline:8px;font-size:14px;letter-spacing:.02em;white-space:nowrap}
 }
+@media(max-width:350px){.report .actions{gap:4px}.report .actions .secondary svg{display:none}.report .actions button{padding-inline:4px;font-size:13px;letter-spacing:0}}
+/* Moving through the shop or the report with the Tab key stops above the pinned row, not behind it. */
+#screen:has(.shop),#screen:has(.report){scroll-padding-bottom:116px}
 /* The returning player's title has more on it. Keep all of it on a laptop or a small phone. */
 .title #screen{align-items:safe center}
+/* The sound row sits at the top of a phone held upright. Keep the title below it, and let it scroll when it is too tall. */
+@media(max-width:700px) and (orientation:portrait){.title #screen{padding-top:calc(2.5vh + 54px)}.titleGroup{margin-top:0}}
 @media(max-width:700px){.title #screen{align-items:safe flex-end}.titleGroup:has(.fields){margin-bottom:2.5vh}.favorHead{align-items:center}.favorHead>span{order:3;width:100%}}
 @media(max-height:820px) and (min-width:700px){.titleGroup:has(.dailyNote){margin-block:2vh}.titleGroup:has(.dailyNote) h1{font-size:min(7.4vw,13vh)}.titleGroup:has(.dailyNote) p{margin:1.6vh 0 2.2vh}.titleGroup:has(.fields) .fields button{height:70px}}
 /* New players meet the special tools when they first matter. */
