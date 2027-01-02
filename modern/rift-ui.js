@@ -33,6 +33,21 @@
   const set = (e, v) => { if (e && e.textContent !== String(v)) e.textContent = v; };
   const cls = (e, name, on) => { if (e && e.classList.contains(name) !== !!on) e.classList.toggle(name, !!on); };
 
+  // Make the children of `a` match those of `b`, and keep every node that can stay.
+  const morph = (a, b) => {
+    const want = [...b.childNodes];
+    while (a.childNodes.length > want.length) a.lastChild.remove();
+    want.forEach((n, i) => {
+      const old = a.childNodes[i];
+      if (!old) return a.append(n);
+      if (old.nodeName !== n.nodeName) return old.replaceWith(n);
+      if (n.nodeType !== 1) { if (old.nodeValue !== n.nodeValue) old.nodeValue = n.nodeValue; return; }
+      for (const {name} of [...old.attributes]) if (!n.hasAttribute(name)) old.removeAttribute(name);
+      for (const {name, value} of n.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      morph(old, n);
+    });
+  };
+
   // A heap of coins or credit chips that grows with the balance. Each piece
   // falls to its own place in the heap, and the canvas rests when they settle.
   class Heap {
@@ -364,7 +379,9 @@
       this.sheet = name;
       e.className = 'rift-sheet ' + name + (same ? '' : ' in');
       e.hidden = false;
-      e.innerHTML = '<div class="rift-page" role="dialog" aria-label="' + label + '">' + html + '</div>';
+      const page = '<div class="rift-page" role="dialog" aria-label="' + label + '">' + html + '</div>';
+      // An open sheet changes in place, so a button never vanishes under a finger or loses focus.
+      if (same) { const next = document.createElement('div'); next.innerHTML = page; morph(e, next); } else e.innerHTML = page;
       const s = e.querySelector('.rift-scroll');
       if (s) s.scrollTop = top;
       for (const c of [...this.root.children]) if (c !== e && c !== this.el.fly) c.inert = name !== 'exchange';

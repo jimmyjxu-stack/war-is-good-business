@@ -52,7 +52,7 @@
       this.audio.init();
       this.audio.play('horn');
       if (old) this.ui.news('Round ' + sim.day + '. The war kept your seat warm.', 'big', 3.6);
-      else this.ui.news(WG.touch ? 'Two armies, one supplier. Tap a tile to sell.' : 'Two armies, one supplier. Click a tile to sell.', 'big', 7);
+      else this.ui.news('Psst. ' + (WG.touch ? 'Tap' : 'Click') + ' the glowing tile to make your first sale.', 'big', 7);
       this.save();
       WG.stats.start({mode:'duel', resumed:!!old, round:sim.day});
     }
@@ -148,8 +148,10 @@
         case 'gold': ui.fly(MYSTIC, this.spot(-3, 2, 31), min(12, 3 + round(Math.log2(1 + e.n / 12)))); break;
         case 'filled': if (e.streak % 5 || !e.streak) this.chat('filled', e.side); else ui.news(e.streak + ' orders in a row. Every sale pays ' + round(RIFT.TUNING.STREAK * min(RIFT.TUNING.STREAK_MAX, e.streak) * 100) + '% more.', 'big', 2.4); break;
         case 'order':
-          if (!e.soft && (s.stats.filled < 4 || e.wish)) ui.news(SIDES[e.side].name + (e.wish && !s.owns(e.wish) ? ' need ' + arms[e.wish].label + ' to stop ' + arms[e.against].label + '. Research it.' : ' want ' + arms[e.id].label + ' to stop ' + arms[e.against].label + '.'), SIDES[e.side].id, 3.2);
-          else this.chat(e.soft ? 'call' : 'order', e.side, {item:arms[e.id].label, enemy:arms[e.against]?.label});
+          // Plain words until the player has read them twice, then in character.
+          this.asked ||= {};
+          if (!e.soft && (s.stats.filled < 4 || e.wish) && (this.asked[e.wish || e.id] = (this.asked[e.wish || e.id] || 0) + 1) <= 2) ui.news(SIDES[e.side].name + (e.wish && !s.owns(e.wish) ? ' need ' + arms[e.wish].label + ' to stop ' + arms[e.against].label + '. Research it.' : ' want ' + arms[e.id].label + ' to stop ' + arms[e.against].label + '.'), SIDES[e.side].id, 3.2);
+          else this.chat(e.soft ? 'call' : 'order', e.side, {item:arms[e.wish && !s.owns(e.wish) ? e.wish : e.id].label, enemy:arms[e.against]?.label});
           break;
         case 'lapsed': this.chat('lapsed', e.side, {item:arms[e.id].label}); break;
         case 'research': if (e.node.kind === 'arm') ui.news(e.node.name + ' is on sale. The first loads pay 50% more.', 'big', 4, 1); break;
