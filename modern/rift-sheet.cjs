@@ -48,7 +48,7 @@ function painter() {
     return {lo, hi, c, r:Math.hypot(...hi.map((h, a) => h - c[a])) || 1};
   };
   // Returns a data URL. `pose` is {phase, motion, kick, param}.
-  globalThis.paint = ({id, far = false, w = 300, h = 300, yaw = .6, pitch = .25, pose = {}, tight = 1, type = 'image/png', time = .4, span = 0, quality = .9}) => {
+  globalThis.paint = ({id, far = false, w = 300, h = 300, yaw = .6, pitch = .25, pose = {}, tight = 1, type = 'image/png', time = .4, span = 0, quality = .9, squad = [[0, 0, 0, pose.phase || 0]]}) => {
     const verts = A.verts(id, far), b = boundsOf(verts), spec = A.models[id];
     canvas.width = w; canvas.height = h;
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -57,9 +57,12 @@ function painter() {
     gl.uniform1f(U.uTime, time); gl.uniform1f(U.uCastle, spec.kind === 'castle' ? 1 : 0); gl.uniform1f(U.uWind, 1);
     const buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
     for (const [at, size, offset] of [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 4, 40], [4, 2, 56]]) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 64, offset); }
-    const inst = [0, 0, 0, 0, pose.phase || 0, pose.motion || 0, pose.kick || 0, pose.fall || 0, 1, 1, 1, 0, 1, pose.param ?? spec.param ?? 0, pose.pitch || 0, pose.bank || 0];
-    for (let i = 0; i < 4; i++) gl.vertexAttrib4f(5 + i, ...inst.slice(i * 4, i * 4 + 4));
-    gl.drawArrays(gl.TRIANGLES, 0, verts.length / 16); gl.deleteBuffer(buffer);
+    for (const [x, z, turn, phase] of squad) {
+      const inst = [x, 0, z, turn, phase, pose.motion || 0, pose.kick || 0, pose.fall || 0, 1, 1, 1, 0, 1, pose.param ?? spec.param ?? 0, pose.pitch || 0, pose.bank || 0];
+      for (let i = 0; i < 4; i++) gl.vertexAttrib4f(5 + i, ...inst.slice(i * 4, i * 4 + 4));
+      gl.drawArrays(gl.TRIANGLES, 0, verts.length / 16);
+    }
+    gl.deleteBuffer(buffer);
     return canvas.toDataURL(type, quality);
   };
 }
@@ -82,6 +85,9 @@ async function open() {
       const ids = args.slice(1).length ? args.slice(1) : await page.evaluate(() => Object.keys(WG.RIFT.arms));
       for (const id of ids) {
         const url = await page.evaluate(id => {
+          // Troops are sold by the squad, so their picture shows three.
+          const arm = WG.RIFT.arms[id], rank = arm.branch === 0 && WG.RiftArt.models[WG.RIFT.SIDES[arm.side].id + '-' + arm.tier];
+          if (rank) return paint({id:rank.id, w:288, h:288, yaw:.5, pitch:.2, tight:1.24, pose:{...rank.portrait?.pose}, squad:[[-1, .06, .12, 1], [.66, -.85, -.1, 2.4], [.2, .4, 0, 0]], type:'image/webp', quality:.84});
           const spec = WG.RiftArt.models['icon-' + id] || WG.RiftArt.models[id] || WG.RiftArt.models[WG.RiftArt.portrait?.[id]];
           if (!spec) return null;
           const p = spec.portrait || {};

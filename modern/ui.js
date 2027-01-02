@@ -466,13 +466,15 @@
   utility(){return '<div class="utility"><button data-a="mute" title="Sound (M)"></button><button data-a="gfx" title="Graphics (G)"></button>'+(document.fullscreenEnabled?'<button data-a="fullscreen" title="Fullscreen">'+icon('full')+'</button>':'')+'</div>'},
   title(best,meta,company,medals){
    const daily=meta.today(),career=meta.career(),fresh=!career.campaigns,ready=fresh?0:company.affordable().length;
+   // The endless war comes first. A saved one picks up where it stopped.
+   const war=U.game.rift?.saved(),lead=button('rift',war?'Continue round '+war.day:U.RIFT_TEXT.mode.name,'Enter');
    this.show('<div class="cover"></div><div id="dust"></div>'+this.utility()+'<div class="titleGroup">'+
     '<div class="brandlock"><div class="edition">'+emblem+'<span>Modern warfare</span></div>'+
     '<h1><span>War is good</span><b>Business</b></h1></div>'+
     '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
     // A new player gets one decision. The rest opens after the first campaign.
-    (fresh?'<div class="actions first">'+button('start','Start selling','Enter')+'</div>':
-    '<div class="actions">'+button('start','Start campaign','Enter')+
+    (fresh?'<div class="actions first">'+lead+button('start','Classic campaign','C','secondary')+'</div>':
+    '<div class="actions">'+lead+button('start','Classic campaign','C','secondary')+
      '<button class="secondary" data-a="office"><span>Head office</span>'+(ready?'<i class="count" aria-label="'+ready+' upgrades ready">'+ready+'</i>':kbd('O'))+'</button>'+
      button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+(company.theaters().filter(t=>t.open).length>1?fieldTiles(company):'')+
     '<div class="dailyNote">'+icon('sun')+'<span>Today · <b>'+causeName(daily.cause)+'</b>'+(daily.best!==null?' · Your best '+cash(daily.best):' · Not played yet')+(daily.streak>1?' · '+daily.streak+'-day streak':'')+'</span></div>')+

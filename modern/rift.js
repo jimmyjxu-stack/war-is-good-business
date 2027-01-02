@@ -525,7 +525,10 @@
 
     // --- Saving ---------------------------------------------------------
     save() {
-      return {v:1, day:this.day, gold:Math.round(this.gold), purse:Math.round(this.purse), exchange:+this.exchange.toFixed(3),
+      // Loads on the road count as paid, so leaving never costs a sale.
+      let gold = this.gold, purse = this.purse;
+      for (const w of this.wagons) if (w.state !== 'idle') { if (w.side === MYSTIC) gold += w.gold || w.price; else if (w.state === 'out') purse += w.price; }
+      return {v:1, day:this.day, gold:Math.round(gold), purse:Math.round(purse), exchange:+this.exchange.toFixed(3),
         owned:[...this.owned], bought:this.bought, levels:this.levels, sold:this.sold, fresh:this.fresh, goalAt:this.goalAt, goalsDone:this.goalsDone,
         streak:this.streak, standing:this.standing, time:Math.round(this.time), profit:Math.round(this.profit), choice:this.choice,
         stats:{sold:this.stats.sold, crates:this.stats.crates, filled:this.stats.filled, bestStreak:this.stats.bestStreak, trades:this.stats.trades,

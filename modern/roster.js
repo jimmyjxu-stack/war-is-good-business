@@ -726,7 +726,9 @@
       let closeCount=0,midCount=0;
       const lag=WG.TUNE.STEP*(1-alpha);
       const strategic=(cam?.dist||104)>69;
-      let soldiers=sim.men;
+      // Rift War has its own soldiers and no burnt-out tanks on the lane.
+      if(sim.duel)for(const w of this.wrecks)w.visible=false;
+      let soldiers=sim.duel?[]:sim.men;
       // Spend the close-up budget on the camera's focal area. Preserve the
       // simulation order, which would otherwise favor the first faction.
       if(!strategic&&soldiers.length>28){
