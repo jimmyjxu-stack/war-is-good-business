@@ -17,8 +17,14 @@
     swap:'<path d="M4 8h15l-4-5M20 16H5l4 5"/>', lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     check:'<path d="m4 12 5 5L20 6" stroke-width="3"/>', close:'<path d="m5 5 14 14M19 5 5 19"/>', truce:'<path d="M5 22V3m0 1c5-3 8 3 14 0v9c-6 3-9-3-14 0"/>',
     pause:'<path d="M5 4h5v16H5zm9 0h5v16h-5z" stroke="none" fill="currentColor"/>', sound:'<path d="M2 9h4l5-4v14l-5-4H2zM15 8a5.9 5.9 0 0 1 0 8m3-11a9.9 9.9 0 0 1 0 14"/>', mute:'<path d="M2 9h4l5-4v14l-5-4H2zM16 9l6 6m0-6-6 6"/>',
-    goal:'<path d="m12 2 3 6.5 7 .8-5 5 1.3 7L12 18l-6.3 3.3 1.3-7-5-5 7-.8z"/>'
+    goal:'<path d="m12 2 3 6.5 7 .8-5 5 1.3 7L12 18l-6.3 3.3 1.3-7-5-5 7-.8z"/>',
+    truck:'<path d="M2 16V6h11v10M13 9h5l4 4v3h-2M2 16h2m5 0h6"/><circle cx="6.5" cy="17" r="2.3"/><circle cx="17.5" cy="17" r="2.3"/>',
+    axle:'<path d="M3.5 18a9.5 9.5 0 1 1 17 0M12 14l4.5-5"/><circle cx="12" cy="14" r="1.8"/>',
+    bulk:'<path d="M8.5 11V4h7v7M3 20v-7h9v7zM12 20v-7h9v7zM11 4v3h2V4M6.5 13v3h2v-3m7 0v3h2v-3"/>',
+    herald:'<path d="M6 16v-6a6 6 0 0 1 12 0v6l2 2.5H4zM10 21h4M12 4V2"/>'
   };
+  // Depot upgrades come in families, so truck 4 to 7 share one picture.
+  const house = id => id.startsWith('truck') ? 'truck' : id.startsWith('axle') ? 'axle' : ({changer:'swap', envoy:'truce'})[id] || id;
   const svg = (id, cls = '') => '<svg class="rift-ico ' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[id] || '') + '</svg>';
   const COIN = ['<i class="rift-coin gold" aria-hidden="true"></i>', '<i class="rift-coin credit" aria-hidden="true"></i>'];
   const KIND = ['gold', 'credit'];
@@ -33,6 +39,17 @@
   const set = (e, v) => { if (e && e.textContent !== String(v)) e.textContent = v; };
   const cls = (e, name, on) => { if (e && e.classList.contains(name) !== !!on) e.classList.toggle(name, !!on); };
 
+  // Change only what differs. A button under a finger survives a new price, and
+  // the keyboard and the scroll position keep their place.
+  const patch = (now, next) => {
+    if (now.nodeType !== next.nodeType || now.nodeName !== next.nodeName) return now.replaceWith(next);
+    if (now.nodeType === 3) { if (now.data !== next.data) now.data = next.data; return; }
+    for (const {name} of [...now.attributes]) if (!next.hasAttribute(name)) now.removeAttribute(name);
+    for (const {name, value} of next.attributes) if (now.getAttribute(name) !== value) now.setAttribute(name, value);
+    const a = [...now.childNodes], b = [...next.childNodes];
+    b.forEach((n, i) => a[i] ? patch(a[i], n) : now.append(n));
+    for (const n of a.slice(b.length)) n.remove();
+  };
   // A heap of coins or credit chips that grows with the balance. Each piece
   // falls to its own place in the heap, and the canvas rests when they settle.
   class Heap {
@@ -250,7 +267,7 @@
       }
       set(el.round, 'Round ' + s.day + ' · ' + max(0, Math.ceil(RIFT.TUNING.ROUND - s.roundT)) + 's');
       el.front.style.transform = 'translateX(' + clamp(s.lead * 46, -46, 46).toFixed(1) + 'cqw)';
-      const g = s.goal(), text = g ? '<span>' + svg('goal') + esc(g.title) + (g.of > 1 ? ' <b>' + min(g.of, g.get(s)) + '/' + g.of + '</b>' : '') + '</span><small>' + COIN[0] + '+' + num(g.pay[0]) + ' ' + COIN[1] + '+' + num(g.pay[1]) + '</small>' : '';
+      const g = s.goal(), text = g ? '<span>' + svg('goal') + esc(g.title) + (g.of > 1 ? ' <b>' + min(g.of, g.get(s)) + '/' + g.of + '</b>' : '') + '</span><small>' + [0, 1].filter(i => g.pay[i]).map(i => COIN[i] + '+' + num(g.pay[i])).join(' ') + '</small>' : '';
       if (this.goalText !== text) { this.goalText = text; el.goal.innerHTML = text; el.goal.hidden = !text; }
       const nx = s.nextNode(), ready = s.ready().length;
       if (nx) {
@@ -359,15 +376,22 @@
     // the rate has to keep moving while you watch it.
     get stops() { return !!this.sheet && this.sheet !== 'exchange'; }
     show(name, html, label) {
-      const e = this.el.sheet, same = this.sheet === name, top = same ? e.querySelector('.rift-scroll')?.scrollTop || 0 : 0;
-      if (!same) this.back = document.activeElement;
+      const e = this.el.sheet, same = this.sheet === name;
+      const page = '<div class="rift-page" role="dialog" tabindex="-1" aria-label="' + label + '">' + html + '</div>';
+      if (same) {
+        const next = document.createElement('template');
+        next.innerHTML = page;
+        return patch(e.firstChild, next.content.firstChild);
+      }
+      const from = document.activeElement;
+      // Someone who came by keyboard gets the focus back afterwards.
+      if (!this.sheet) this.back = from?.matches?.(':focus-visible') ? from : null;
       this.sheet = name;
-      e.className = 'rift-sheet ' + name + (same ? '' : ' in');
+      e.className = 'rift-sheet ' + name + ' in';
       e.hidden = false;
-      e.innerHTML = '<div class="rift-page" role="dialog" aria-label="' + label + '">' + html + '</div>';
-      const s = e.querySelector('.rift-scroll');
-      if (s) s.scrollTop = top;
+      e.innerHTML = page;
       for (const c of [...this.root.children]) if (c !== e && c !== this.el.fly) c.inert = name !== 'exchange';
+      if (name !== 'exchange' || this.back) e.firstChild.focus({preventScroll:true});
       this.act.sheet?.(name);
     }
     close(sound) {
@@ -379,6 +403,8 @@
       this.el.sheet.textContent = '';
       for (const c of this.root.children) c.inert = false;
       this.t = 0;
+      if (this.back?.isConnected) this.back.focus({preventScroll:true});
+      this.back = null;
       this.act.sheet?.(null);
     }
     lab(id) {
@@ -402,7 +428,7 @@
       const pickArm = this.pick && arms[this.pick], a = arms[id];
       const tie = pickArm && a ? RIFT.counter(pickArm).id === id ? ' foe' : RIFT.victim(pickArm).id === id ? ' prey' : '' : '';
       return '<button class="rift-node ' + n.kind + (own ? ' own' : ready ? ' ready' : open ? ' open' : ' locked') + (this.pick === id ? ' on' : '') + tie + (s.wished.has(id) && !own ? ' wished' : '') + '" data-r="node" data-id="' + id + '" aria-label="' + esc(n.name) + '">' +
-        (a ? '<span class="rift-pic">' + pic(a) + '</span>' : svg(n.kind === 'fork' ? 'check' : 'goal')) + '<b>' + esc(a ? a.label : n.name) + '</b>' +
+        (a ? '<span class="rift-pic">' + pic(a) + '</span>' : (n.kind === 'fork' ? '' : svg(house(id)))) + '<b>' + esc(a ? a.label : n.name) + '</b>' +
         (own ? '<small class="done">' + svg('check') + '</small>' : '<small>' + (open ? '' : svg('lock')) + COIN[n.pays] + num(s.nodeCost(id), 999) + '</small>') + '</button>';
     }
     tree(side) {
@@ -441,7 +467,7 @@
       const s = this.sim, log = s.rateLog, lo = min(...log, 4.4), hi = max(...log, 5.6), X = i => (i / max(1, log.length - 1) * 300).toFixed(1), Y = v => (62 - (v - lo) / (hi - lo) * 56).toFixed(1);
       const line = log.map((v, i) => X(i) + ',' + Y(v)).join(' '), good = s.exchange / RIFT.PAR;
       const row = from => { const q = s.tradeQuote(from, this.share); return '<button class="rift-trade ' + KIND[from] + '" data-r="trade" data-from="' + from + '"' + (q.why ? ' disabled' : '') + '><span>' + COIN[from] + num(q.give) + '</span>' + svg('swap') + '<strong>' + COIN[1 - from] + num(q.get) + '</strong></button>'; };
-      const body = '<div class="rift-head"><h3>Exchange</h3><p>' + (good > 1.12 ? 'Gold is dear. A good time to sell it.' : good < .9 ? 'Gold is cheap. A good time to buy it.' : 'The rate is close to normal.') + '</p><button class="rift-key" data-r="close" aria-label="Close">' + svg('close') + '</button></div>' +
+      const body = '<div class="rift-head"><h3>Exchange</h3><p>' + (good > 1.12 ? 'Gold is dear. A good time to sell it.' : good < .9 ? 'Gold is cheap. A good time to buy it.' : 'The rate is close to normal.') + '</p><div class="rift-funds"><span>' + COIN[0] + num(s.gold) + '</span><span>' + COIN[1] + num(s.purse) + '</span></div><button class="rift-key" data-r="close" aria-label="Close">' + svg('close') + '</button></div>' +
         '<div class="rift-chart"><svg viewBox="0 0 300 66" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="300" y1="' + Y(RIFT.PAR) + '" y2="' + Y(RIFT.PAR) + '"/><polyline points="' + line + '"/></svg><b>1 ' + COIN[0] + ' = ' + s.exchange.toFixed(2) + ' ' + COIN[1] + '</b></div>' +
         '<div class="rift-shares">' + [.1, .25, .5].map(f => '<button data-r="share" data-share="' + f + '" aria-pressed="' + (this.share === f) + '">' + f * 100 + '%</button>').join('') + '</div><div class="rift-rows">' + row(0) + row(1) + '</div><small>The exchange keeps ' + round(s.fee() * 100) + '%. Big trades move the rate.</small>';
       // Redrawn ten times a second, so leave a pressed button alone.
