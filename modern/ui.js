@@ -113,9 +113,9 @@
   (touch?'<div><h3>Touch controls</h3><p>Tap an East or West profit to send a truck. Tap cargo for details. Pinch to zoom, drag to pan or twist with two fingers to rotate. Tap the box to hide the depot.</p></div>':'<div class="shortcuts"><h3>Controls</h3>'+[
   ['1 2 3 4','Sell to Eastern Coalition'],['7 8 9 0','Sell to Western Alliance'],['5 6','Answer radio calls'],['F','Deepfake order'],['Z X','Brick East / West'],['H','Map overview'],['V','Hide or show the depot'],['Space','Focus on front'],['WASD / ↑↓←→','Pan map'],['Q E','Rotate view'],['P / Esc','Pause or resume'],['G / M','Graphics / sound'],['1 2 3','Buy daily upgrades'],['← →','Change defense between waves'],['Q W','Sell defense to East / West'],['A','Refill all defenses between waves'],['N / E','Nuclear reset / EMP between days'],['Enter','Start or advance day'],['R','Restart after loss'],['?','Field manual']].map(r=>shortcut(...r)).join('')+
   '<p>Drag to pan. Zoom with the wheel or pinch. Right-drag or twist with two fingers to rotate.</p></div>')+'</div>'+
-  '<h3>Company</h3><p>Every campaign earns favors: one for each day you complete, plus favors for medals. Spend them at Head office on upgrades that last. Favors you have earned also raise your company level, which opens battlefields and truck paint. Medals count in every campaign. The daily operation ignores upgrades, so everyone starts it equal.</p>'+
-  '<h3>Boardroom</h3><p>From day 2 someone may make you an offer between days. Each states its full price. You can always say no, and an offer you ignore counts as no. Only a demand has a price for refusing, and it says so.</p>'+
-  '<h3>First days</h3><p>On your first campaign the clock waits for your first truck. During days 1 to 3, the first HQ to collapse holds for 8 seconds on emergency reserves, once per campaign. Use the time to send it rations.</p>'+
+  '<h3>Company</h3><p>Every campaign earns favors: one for each day you complete and one more once you complete a day, up to 40, plus favors for medals. They are yours the moment you earn them. Spend them at Head office on upgrades that last. Favors you have earned also raise your company level, which opens battlefields and truck paint. Medals count in every campaign. The daily operation ignores upgrades, so everyone starts it equal.</p>'+
+  '<h3>Boardroom</h3><p>From day 2 someone may make you an offer between days. Each states its full price before you answer. You can always say no, and an offer you ignore counts as no. Only a demand has a price for refusing, and it says so.</p>'+
+  '<h3>First days</h3><p>On your first campaign the clock waits for your first truck. During days 1 to 3, the first HQ to collapse holds for 8 seconds on emergency reserves, once per campaign. Use the time to send it rations. Your first four campaigns are easier through day 4: an HQ takes twice as long to breach, and the one reprieve brings an airlift that drives the attackers back. Reaching day 6 ends this early.</p>'+
   '<h3>Daily operation</h3><p>One scenario and one battlefield per calendar day (UTC), the same for everyone. Play it as often as you like. Your best profit and your streak of consecutive days stay on this device.</p>'+
   '<h3>Forecasts</h3><p>A forecast can change the next day. After day 16 there is one every day. Arms Fair raises defense profits, Hazard Pay raises priority orders, Mobilization speeds up recruiting and Sanctions raise weapon and firepower costs.</p>'+
   '<h3>Service record</h3><p>'+unlockLine(U.game.meta)+'. Longest war '+U.game.meta.career().longest+' days across '+U.game.meta.career().campaigns+' campaigns.</p>'+recordTable(U.game.meta.records())+
@@ -137,6 +137,7 @@
   recallBlock(g){
    if(!g.orders)return 'No deepfake orders left.';
    if(g.is('inspection'))return 'Comms check blocks recalls today.';
+   if(g.mods.press)return 'No deepfake orders while the cameras roll.';
    if(g.k[g.lead>=0?0:1].rout)return 'The leading army is already falling back.';
    return '';
   },
@@ -344,7 +345,7 @@
     for(let d=0;d<2;d++){
      const b=this.btn[d][i],bid=g.price(d,i),margin=bid-cost,bonus=g.want?.side===d&&g.want.good===i,why=g.why(d,i);
      // A depot with every truck out is busy, not broken. Keep its prices lit.
-     const busy=why==='All trucks deployed',tag=g.rookie&&Math.abs(g.lead)>.33?(g.lead>0?0:1)===d?'leads':'help':'';
+     const busy=why==='All trucks deployed',tag=g.rookie&&g.day<6&&Math.abs(g.lead)>.33?(g.lead>0?0:1)===d?'leads':'help':'';
      b.classList.toggle('off',!!why&&!busy);b.classList.toggle('busy',busy);b.classList.toggle('risky',tag==='leads');b.classList.toggle('loss',margin<0);b.classList.toggle('wanted',bonus);
      const aid=this.aid;
      b.classList.toggle('teach',aid?(aid.side===d||aid.side===2)&&(aid.good<0||aid.good===i)&&!why:!!(this.teach&&i===0&&g.time<14&&g.stats.sold===0&&ready===g.wagons.length));
@@ -356,7 +357,7 @@
    }
    if(this.teach&&g.stats.sold>0){this.act.taught();this.teach=null}
    text('guide',g.want?(g.want.side?'West':'East')+' requests '+(g.want.good===3?'firepower':g.item(g.want.good).label)+' · '+Math.ceil(g.want.t)+'s':!ready?'Deployed':'');
-   const r=g.letter;el('letter').hidden=!r;
+   const r=g.letter;el('letter').hidden=!r;this.showMedals();
    if(r){text('lfrom',r.from);text('ltext',r.text);text('lhint',r.hint||'');text(el('la').lastElementChild,r.a);text(el('lb').lastElementChild,r.b);text('countdown',Math.ceil(r.t)+'s');el('lt').style.transform='scaleX('+r.t/r.max+')'}
    const deals=g.deals().join('  ·  ');el('pact').hidden=!deals||!!r;if(deals)text('pact',deals);
    if(hover)this.showHint()
@@ -377,14 +378,18 @@
    node.innerHTML=(window.art[key]?'<img alt="" src="'+window.art[key]+'">':'')+'<span><small>'+U.SIDES[side].king+'</small>'+line+'</span>';
   },
   placeTalk(d,x,y){
-   const node=el('talk'),w=node.offsetWidth,h=node.offsetHeight,bound=el('fieldBounds').getBoundingClientRect();
+   const node=el('talk'),w=node.offsetWidth,h=node.offsetHeight,bound=el('fieldBounds').getBoundingClientRect(),notices=el('notices').getBoundingClientRect();
    if(!Number.isFinite(x+y))return;
    // Keep the whole bubble inside the visible field, on the speaker's half.
-   const left=U.clamp(x-(d?w-34:34),8,bound.width-w-8),top=U.clamp(y-h-12,el('track').getBoundingClientRect().bottom+(el('notices').offsetHeight||0)+12,bound.height-h-60);
+   const left=U.clamp(x-(d?w-34:34),8,bound.width-w-8),top=U.clamp(y-h-12,Math.max(el('track').getBoundingClientRect().bottom,notices.height?notices.bottom:0)+12,bound.height-h-60);
    node.style.transform='translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)';
   },
-  medal(m){
-   const e=document.createElement('div');
+  // Medals wait for a closed shop, an answered call and a quiet general, then arrive one or two at a time.
+  held:[],
+  medal(m){this.held.push(m)},
+  showMedals(){
+   if(!this.held.length||!el('screen').hidden||!el('letter').hidden||!el('talk').hidden||el('toasts').children.length>1)return;
+   const m=this.held.shift(),e=document.createElement('div');
    e.className='medalToast';
    e.innerHTML=pips(m.grade+1)+'<div><small>'+m.label+' medal</small><b>'+m.name+'</b></div><em>+'+favors(m.reward)+'</em>';
    el('toasts').append(e);
@@ -409,14 +414,24 @@
    box.onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
-    if(b.dataset.upgrade&&this.act.upgrade(b.dataset.upgrade)||b.dataset.field&&company.deploy(b.dataset.field)||b.dataset.paint&&company.paint(b.dataset.paint))draw();
+    if(b.dataset.upgrade&&this.act.upgrade(b.dataset.upgrade)||b.dataset.field&&company.deploy(b.dataset.field)||b.dataset.paint&&company.paint(b.dataset.paint)){
+     const {upgrade,field,paint}=b.dataset;
+     draw();
+     // Keep the keyboard where it was, or on the next upgrade when this one is sold out.
+     (box.querySelector(upgrade?'[data-upgrade="'+upgrade+'"]:not(:disabled)':field?'[data-field="'+field+'"]':'[data-paint="'+paint+'"]')||box.querySelector('[data-upgrade]:not(:disabled)')||el('officeDone')).focus({preventScroll:true});
+    }
    };
    box.onclose=()=>{if(U.game.mode==='title')this.title(U.game.best,U.game.meta,company,medals);else if(U.game.mode==='over')this.rewards(company)};
    draw();
    box.showModal();
    box.scrollTop=0;
   },
-  fields(company){const old=el('screen').querySelector('.fields');if(old)old.outerHTML=fieldTiles(company)},
+  fields(company,id){
+   const old=el('screen').querySelector('.fields'),keys=document.activeElement===document.body;
+   if(!old)return;
+   old.outerHTML=fieldTiles(company);
+   if(keys&&!touch)el('screen').querySelector('[data-field="'+id+'"]')?.focus({preventScroll:true});
+  },
   // The next upgrade to buy, or how far away it is. Shown after a campaign.
   rewards(company){
    const node=el('screen').querySelector('.spend');
@@ -433,6 +448,8 @@
    screen.hidden=false;
    screen.innerHTML=content;
    screen.scrollTop=0;
+   // Pinned rows reach the edge of the screen, past its padding.
+   screen.style.setProperty('--below',getComputedStyle(screen).paddingBottom);
    // Keep Enter available for the default action until the player tabs to a button.
    screen.focus({preventScroll:true});
    this.shownAt=performance.now();
@@ -457,7 +474,7 @@
     (fresh?'<div class="actions first">'+button('start','Start selling','Enter')+'</div>':
     '<div class="actions">'+button('start','Start campaign','Enter')+
      '<button class="secondary" data-a="office"><span>Head office</span>'+(ready?'<i class="count" aria-label="'+ready+' upgrades ready">'+ready+'</i>':kbd('O'))+'</button>'+
-     button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+fieldTiles(company)+
+     button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+(company.theaters().filter(t=>t.open).length>1?fieldTiles(company):'')+
     '<div class="dailyNote">'+icon('sun')+'<span>Today · <b>'+causeName(daily.cause)+'</b>'+(daily.best!==null?' · Your best '+cash(daily.best):' · Not played yet')+(daily.streak>1?' · '+daily.streak+'-day streak':'')+'</span></div>')+
     (U.stats.allowed?'<small class="statsNote">Campaign stats go to PostHog. Each run gets a new ID.</small>':'')+
     (best>0?'<div class="record">'+icon('star')+'<span>Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+(career.longest?' · Longest war '+career.longest+' days':'')+'</span></div>':'')+'</div>');
