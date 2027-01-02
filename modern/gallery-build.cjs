@@ -5,7 +5,8 @@ const data=(f,t)=>'data:'+t+';base64,'+read(f).toString('base64');
 const fonts=[['Anton',400,'anton'],['Plex',500,'mono500'],['Barlow',600,'barlow600'],['Barlow',700,'barlow700']]
   .map(([name,w,f])=>'@font-face{font-family:'+name+';font-weight:'+w+';src:url('+data('fonts/'+f+'.woff2','font/woff2')+') format("woff2")}').join('\n');
 // The same modules, in the same order, that the game loads before its renderer.
-const shared=fs.existsSync(path.join(__dirname,'borrowed.bin'))?'window.borrowedBytes=Uint8Array.from(atob("'+read('borrowed.bin').toString('base64')+'"),c=>c.charCodeAt(0));\n':'';
+const pack=(name,file)=>fs.existsSync(path.join(__dirname,file))?'window.'+name+'=Uint8Array.from(atob("'+read(file).toString('base64')+'"),c=>c.charCodeAt(0));\n':'';
+const shared=pack('packBytes','pack.bin')+pack('borrowedBytes','borrowed.bin');
 const code=shared+'window.rosterBytes=Uint8Array.from(atob("'+read('roster.bin').toString('base64')+'"),c=>c.charCodeAt(0));\n'+
   ['engine','borrowed','traffic','freight','sim','tech','shaders','models','satellite','roster','gallery']
     .map(f=>str(f+'.js').replace('/*ROSTER*/',()=>str('roster.glsl'))).join('\n;\n');

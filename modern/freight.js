@@ -103,7 +103,7 @@
     if(!Number.isFinite(time))return;
     for(const p of poses(time)){
       if(visibleDepth(cam,p.x,p.y+1,p.z,4)<0)continue;
-      unit(models['truck-weapons'],2,p.x,p.y,p.z,p.yaw,scale,p.distance/wheel,
+      unit(models['truck-weapons'],5,p.x,p.y,p.z,p.yaw,scale,p.distance/wheel,
         p.transfer*4.35/scale,0,+p.loaded,p.pitch);
     }
   }

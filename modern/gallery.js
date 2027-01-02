@@ -132,7 +132,13 @@ void main(){
   built('retrofit', 'Buildings', 'HQ Retrofit', () => ({ verts: M.fort(1, upgrades.mason.max) }), { mode: 1, inst: fixed, note: 'Armor added by the HQ Retrofit upgrade, at level ' + upgrades.mason.max + '.' });
   for (const d of WG.DEFENSES.filter(d => d.tower)) {
     built('tower-' + d.id, 'Buildings', d.name, () => ({ verts: M.tower(d.id) }), { team: 0, note: 'Sold to either side after day ' + d.day + '. ' + d.text,
-      source: WG.Borrowed?.has('tower-' + d.id) ? 'From Rookford' : 'Built in code' });
+      source: { public: 'Public model pack', private: 'From Rookford' }[WG.Borrowed?.from(d.id)] || 'Built in code' });
+  }
+  // The rest of the public model pack.
+  for (const [key, name, team, note] of [['floodlight', 'Light mast', 0], ['sandbags', 'Sandbag wall'], ['wire', 'Coiled wire'], ['container', 'Shipping container', 0],
+    ['crates', 'Crates and drum', 0], ['generator', 'Field generator', 0], ['watertower', 'Water tower', 0], ['fuel-truck', 'Fuel truck', 0],
+    ['pine-a', 'Snowy pine A'], ['pine-b', 'Snowy pine B'], ['pine-c', 'Snowy pine C'], ['rock-snow', 'Snow-capped rock']]) {
+    if (WG.Borrowed?.has(key)) built('pack-' + key, 'Base dressing', name, () => ({ verts: WG.Borrowed.mesh(key) }), { team: team ?? 2, source: 'Public model pack', note: 'Sources and rights are in PACK-CREDITS.md.' });
   }
   // Shared from the Rookford model library and waiting for the coastal map.
   for (const [key, name] of [['hovercraft', 'Hovercraft'], ['landing-craft', 'Landing craft']]) {

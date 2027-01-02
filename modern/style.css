@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 :root{--black:#0d1216;--ink:#171e24;--line:#ffffff23;--fg:#f7f5ee;--quiet:#adb7bb;--gold:#ffab37;--orange:#ff8724;--red:#ff6457;--blue:#55acff;--head:clamp(74px,9.6vh,100px);--dock:clamp(184px,23vh,244px);--pad:clamp(14px,1.9vw,40px);--mono:500 12px/1.2 Plex,monospace;--label:700 14px/1.15 Barlow,sans-serif;color-scheme:dark}
-body{margin:0;background:#0a0f13;color:var(--fg);font:600 18px/1.2 Barlow,sans-serif;user-select:none;overflow:hidden;height:100dvh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{touch-action:pan-x pan-y;margin:0;background:#0a0f13;color:var(--fg);font:600 18px/1.2 Barlow,sans-serif;user-select:none;overflow:hidden;height:100dvh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;outline:none;border:0;background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation;transition:background .17s,color .17s,border-color .17s,filter .17s}
 button:focus-visible,.intel :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 button:active,.hit{transform:scale(.977)}
@@ -796,6 +796,135 @@ article:not(.locked) .cost::before{content:"Cost "}
 .tally{margin-top:18px;clear:both}.tally summary{cursor:pointer;font:600 16px Barlow,sans-serif;color:#d8e1dc;padding:6px 4px;min-height:44px;display:flex;align-items:center}
 .records{width:100%;min-width:430px;font-variant-numeric:tabular-nums}.records td,.records th{white-space:nowrap}
 @media(max-width:690px){.dailyNote{font-size:14px}.standing{font-size:14px;margin-bottom:12px}.titleGroup .actions button{flex:1 1 40%}}
+
+/* First contract, generals, medals, company and boardroom */
+.live #screen{background:linear-gradient(90deg,#060b0fd9 0%,#070d12a6 34%,#070d1233 62%,transparent),linear-gradient(0deg,#070f18d9,transparent 42%)}
+.cover,.cover::after{transition:opacity .9s}.live .cover{opacity:0}.live #c{pointer-events:none}
+.titleGroup .actions.first .primary{min-width:min(100%,340px);height:clamp(58px,8vh,84px);font-size:clamp(20px,1.6vw,30px);justify-content:space-between}
+.still{animation:none}.primary.wait{display:flex;align-items:center;opacity:.62;text-transform:uppercase;filter:saturate(.6)}
+.count{min-width:24px;height:24px;border-radius:12px;background:var(--gold);color:#17130c;font:800 14px/24px Barlow;text-align:center;padding:0 7px;letter-spacing:0}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;max-width:640px}
+.fields button{position:relative;display:block;overflow:hidden;border-radius:7px;border:1px solid #ffffff38;background:#0d151a;text-align:left;height:clamp(74px,11vh,104px)}
+.fields img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.82}
+.fields button::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#060b0ff2,#060b0f99 55%,transparent)}
+.fields button>span{position:absolute;left:10px;right:8px;bottom:8px;z-index:1;display:block}
+.fields b{display:block;font:700 16px/1.1 Barlow}.fields small{display:flex;gap:4px;align-items:center;font:600 13px/1.15 Barlow;letter-spacing:0;text-transform:none;color:#cfd8d6;margin-top:3px}
+.fields small svg{width:13px;height:13px}#office .fields{max-width:none}
+.fields [aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.fields button:disabled img{filter:grayscale(.9) brightness(.55)}.fields button:not(:disabled):hover{border-color:var(--gold)}
+#notices>#task{display:flex;align-items:center;gap:10px;background:#1c1a12f2;border:1px solid #ffbc56a6;font-size:16px;padding:8px 12px}
+#notices>#task[hidden]{display:none}
+#task .step{font:600 12px Plex;color:#15130f;background:var(--am);border-radius:4px;padding:3px 6px}
+#task b{font-weight:700}#task em{margin-left:auto;color:#a8f08a;font-weight:800;white-space:nowrap}
+#talk{position:absolute;left:0;top:0;z-index:2;display:flex;align-items:center;gap:10px;max-width:min(330px,62vw);padding:7px 14px 7px 7px;border-radius:12px 12px 12px 3px;background:#11181bf5;border:1px solid #fff3;box-shadow:0 8px 26px #0007;pointer-events:none;animation:talk .22s ease}
+#talk.west{border-radius:12px 12px 3px 12px;border-color:#7ac4ff80}#talk.east{border-color:#ff806f80}
+#talk img{width:48px;height:48px;border-radius:8px;object-fit:cover;object-position:50% 22%;flex:none}
+#talk span{font:650 17px/1.2 Barlow}#talk small{display:block;font:700 12px/1.2 Barlow;letter-spacing:.06em;margin-bottom:2px}
+#talk.east small{color:var(--red)}#talk.west small{color:var(--blue)}
+@keyframes talk{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+.split button.teach{position:relative;z-index:1;border-color:var(--am);animation:aid 1.1s ease-in-out infinite}
+@keyframes aid{0%,100%{box-shadow:0 0 0 1px #ffbc5659,0 0 0 0 #ffbc5600}50%{box-shadow:0 0 0 2px #ffbc56,0 0 16px 3px #ffbc5680}}
+/* The first truck: a button on each headquarters, a hand at the right buttons, and everything else in the shade. */
+#calls[hidden]{display:none}.tight #talk{visibility:hidden}
+#calls button{position:absolute;left:0;top:0;z-index:2;gap:9px;min-height:54px;padding:7px 14px 7px 11px;border-radius:12px;border:2px solid #ffe2b0;background:#a8322b;color:#fff;text-align:left;box-shadow:0 8px 24px #0009;animation:call 1.3s ease-in-out infinite}
+#field #calls button{pointer-events:none}#calls button.west{background:#1f66a8;animation-delay:.65s}
+#calls svg{width:27px;height:27px}#calls small{display:block;font:700 12px/1.1 Barlow;letter-spacing:.05em;text-transform:uppercase;color:#ffe9cf}#calls b{display:block;font:800 19px/1.1 Barlow;white-space:nowrap}
+#calls i{position:absolute;right:10px;bottom:-21px;color:#fff;filter:drop-shadow(0 0 1px #000) drop-shadow(0 2px 3px #000c)}#calls i svg{width:34px;height:34px;display:block}
+@keyframes call{0%,100%{box-shadow:0 8px 24px #0009,0 0 0 0 #ffbc56cc}50%{box-shadow:0 8px 24px #0009,0 0 0 9px #ffbc5600}}
+#manual .basics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin:0 0 20px;padding:0;list-style:none;counter-reset:n}
+#manual .basics li{counter-increment:n;position:relative;padding:11px 12px 11px 46px;border:1px solid #ffbc5659;border-radius:9px;background:#ffbc560d;font:600 16px/1.3 Barlow;color:#d5dedb}#manual .basics b{color:#fff}
+#manual .basics li::before{content:counter(n);position:absolute;left:12px;top:12px;width:23px;height:23px;border-radius:50%;background:var(--am);color:#15130f;font:800 14px/23px Barlow;text-align:center}
+#goods article,.ops{transition:opacity .4s}
+[data-task=first] #goods article:not(#g0),[data-task=first] .ops{opacity:.26}
+[data-task=first] #notices>#task,[data-task^=other] #notices>#task{font-size:19px;padding:10px 14px}[data-task=first] #guide{color:var(--am);font-weight:700}
+[data-task=first] #g0 .split,[data-task^=other] #g0 .split{position:relative}
+[data-task=first] #g0 .split::after,[data-task^=other] #g0 .split::after{content:"";position:absolute;left:50%;top:calc(100% - 11px);width:36px;height:36px;margin-left:-14px;z-index:3;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' stroke='%23111' stroke-width='1.3' d='M9 11V3.5a1.5 1.5 0 0 1 3 0V10l5.6 1.1a2 2 0 0 1 1.6 2.3L18 20a2 2 0 0 1-2 1.7h-5a2 2 0 0 1-1.6-.8l-4.8-6.3a1.4 1.4 0 0 1 2.1-1.8L9 14.7z'/%3E%3C/svg%3E") center/contain no-repeat;animation:point 1.1s ease-in-out infinite}
+[data-task=other0] #g0 .split::after{left:25%}[data-task=other1] #g0 .split::after{left:75%}
+@keyframes point{50%{translate:0 7px}}
+.pips{display:inline-flex;gap:3px;flex:none}.pips i{width:9px;height:9px;border-radius:50%;background:#ffffff21;box-shadow:inset 0 0 0 1px #ffffff38}
+.pips .g0{background:#c98a54;box-shadow:none}.pips .g1{background:#cfd8dc;box-shadow:none}.pips .g2{background:#ffcb45;box-shadow:0 0 6px #ffcb4599}
+#toasts{position:absolute;left:50%;top:calc(var(--edge) + 132px);transform:translateX(-50%);display:grid;gap:6px;z-index:3;pointer-events:none;justify-items:center}
+/* The side, a full depot and the bid share one short line on a laptop. */
+html:not(.touch) #goods .sell small{font:600 clamp(11.5px,.88vw,16px)/1.2 Barlow;letter-spacing:-.01em;white-space:nowrap}
+/* A medal never covers the two answers to a radio call. */
+#letter:not([hidden])~#toasts{top:auto;bottom:118px}
+@media(max-height:700px){#letter:not([hidden])~#toasts{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.medalToast{animation:none}}
+.medalToast{display:flex;align-items:center;gap:12px;padding:9px 15px;border-radius:9px;background:#14191af7;border:1px solid #ffbc5699;box-shadow:0 8px 26px #0008;animation:toast 4.2s ease both;white-space:nowrap}
+.medalToast .pips i{width:12px;height:12px}.medalToast small{display:block;font:600 12px/1.1 Barlow;color:var(--am);letter-spacing:.04em;text-transform:none}.medalToast b{font-size:17px}.medalToast em{color:#a8f08a;font-weight:700;font-size:15px}
+@keyframes toast{0%{opacity:0;transform:translateY(-10px)}7%,88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+.meter{height:5px;border-radius:3px;background:#ffffff1f;overflow:hidden}.meter u{display:block;height:100%;background:var(--am);transform-origin:0 50%;text-decoration:none}
+.medals,.won,.notes{list-style:none;margin:0;padding:0}
+.medal{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.medal>div{flex:1;min-width:0}.medal b{display:block;font-size:17px}.medal div>span{display:block;color:#b9c5c5;font:600 15px/1.25 Barlow;margin:2px 0 6px}
+.medal>small{font:600 14px/1.25 Barlow;letter-spacing:0;text-transform:none;text-align:right;color:#c6d0d0;min-width:92px}.medal em{display:block;color:#a8f08a}
+.medal.done{opacity:.72}.medal .pips i{width:11px;height:11px}
+.medals.near{margin:14px 0 20px}
+#office{width:min(780px,96vw);max-height:92dvh;overflow:auto}#office::backdrop{background:#060a0dc9}
+#office h3{font:700 20px Barlow;margin:24px 0 10px}#office h3 small{font:600 15px Barlow;letter-spacing:0;text-transform:none;color:#b9c5c5;margin-left:6px}
+.officeHead{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;padding-right:54px}.officeHead h2{margin:8px 0 0!important}
+.officeHead .wallet small{font:700 13px Barlow}.officeHead .wallet b{display:block;font:800 40px/1 Barlow;color:var(--am)}
+.levelBar{margin-top:12px}.levelBar small{display:block;margin-top:6px;font:600 15px Barlow;letter-spacing:0;text-transform:none;color:#c6d0d0}
+.upgrades,.spend{display:grid;grid-template-columns:1fr 1fr;gap:9px}.spend .levelBar{grid-column:1/-1;margin:2px 0 0}
+.upgrade{display:flex;align-items:center;gap:12px;text-align:left;justify-content:flex-start;padding:11px 12px;min-height:72px;border-radius:8px;border:1px solid #ffffff2b;background:#ffffff08}
+.upgrade>svg{color:var(--am);width:26px;height:26px}.upgrade>span{flex:1;min-width:0}.upgrade b{font-size:17px;display:block}.upgrade b em{color:#9fb0b0;font:600 13px Plex;margin-left:4px}
+.upgrade span span{display:block;font:600 14px/1.25 Barlow;color:#b9c5c5;margin-top:3px}
+.upgrade strong{display:flex;align-items:center;gap:6px;font:800 20px Barlow;color:var(--am)}.upgrade strong svg{width:17px;height:17px}
+.upgrade.ready{border-color:#ffbc5680;background:#ffbc5614}.upgrade.ready:hover{background:#ffbc562b}.upgrade.short strong{color:#9aa6a6}.upgrade.maxed strong{color:#8fd8a4}
+.paints{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.paints button{flex-direction:column;gap:5px;padding:10px 4px;border-radius:8px;border:1px solid #ffffff24;min-height:88px;justify-content:flex-start}
+.paints i{width:38px;height:24px;border-radius:5px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px #0005,0 1px 3px #0006}.paints i svg{width:15px;color:#0b0f11}
+.paints b{font:650 14px/1.1 Barlow}.paints small{font:600 12px/1.1 Barlow;letter-spacing:0;text-transform:none;color:#a5b1b1}.paints button:disabled{opacity:.6}.paints [aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+#officeDone{margin-top:22px}
+/* Playing again stays in reach while the report scrolls. */
+.report .actions{position:sticky;bottom:calc(-1*var(--below,0px));z-index:2;margin:0 calc(-1*clamp(10px,1.5vw,20px));padding:12px clamp(10px,1.5vw,20px);background:#12191e;box-shadow:0 -12px 14px -6px #12191e}
+/* So does starting the next day, however long the list of offers is. */
+.shop .outlook{position:sticky;bottom:calc(-1*var(--below,0px));z-index:3;margin-inline:-11px;padding:10px 11px;background:#121a1a;box-shadow:0 -12px 14px -6px #121a1a}
+.shop .brief{display:flex;flex-wrap:wrap;gap:3px 18px}.shop .brief p{margin:0}
+.earned{border:1px solid #ffbc5659;border-radius:9px;background:#ffbc560d;padding:14px 16px;margin:0 0 18px}
+.favorHead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.favorHead>b{font:800 28px/1 Barlow;color:var(--am)}.favorHead>span{color:#c6d0d0;font-size:15px}.favorHead .quiet{margin:0 0 0 auto;text-decoration:underline;text-underline-offset:3px;min-height:40px}
+.levelUp{display:flex;align-items:center;gap:8px;font-size:17px!important;color:#f3efe2!important;margin-top:9px!important}.levelUp svg,.levelUp b{color:var(--am)}
+.won{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 0;font:600 15px Barlow}.won li{display:flex;gap:7px;align-items:center}.spend{margin-top:12px}.spend:empty{display:none}
+.notes{display:grid;gap:5px;margin:0 0 12px;font:600 16px/1.3 Barlow}.contractLine{display:flex;align-items:center;gap:10px;color:#f3e2bd}
+.steps{display:inline-flex;gap:4px}.steps i{width:20px;height:6px;border-radius:3px;background:#ffffff26}.steps .on{background:var(--am)}
+.boardroom{display:grid;grid-template-columns:92px 1fr auto;gap:14px;align-items:center;margin-top:12px;padding:10px 12px 10px 10px;border:1px solid #ffffff2e;border-radius:9px;background:#0c1213a8}
+.boardroom img{width:92px;height:72px;object-fit:cover;border-radius:6px}.boardroom small{color:var(--am)!important;letter-spacing:.04em!important;text-transform:none!important;font-size:14px!important}
+.boardroom p{font-size:16px;color:#dfe6e4;line-height:1.25}.boardroom .terms{color:#b9c5c5;font-size:15px;margin-top:2px}
+.choice{display:flex;gap:8px}.choice button{height:46px;padding:0 15px;font-size:15px;gap:8px;text-transform:none;letter-spacing:0}.choice .accept{border-color:#ffbc56a6;color:#ffd48c}.choice button:disabled{opacity:.6}
+.boardroom.closed{grid-template-columns:92px 1fr;opacity:.75}.boardroom.closed img{height:44px}
+.swap{margin-left:auto;margin-right:12px;font:650 15px Barlow;color:#ffd48c;min-height:36px;gap:6px}.swap svg{width:17px;height:17px}.swap:disabled{color:#8d9a99}
+@media(max-width:700px){
+ .fields{gap:7px;margin-top:10px}.fields button{height:88px}.fields b{font-size:14px}.fields small{font-size:12px}.fields button>span{left:7px;right:5px;bottom:6px}
+ #notices>#task{font-size:14px;padding:7px 9px;gap:8px}[data-task=first] #notices>#task,[data-task^=other] #notices>#task{font-size:16px;padding:9px 10px}#calls b{font-size:17px}#talk img{width:40px;height:40px}#talk span{font-size:15px}
+ #toasts{top:150px}.medalToast b{font-size:15px}
+ .upgrades,.spend{grid-template-columns:1fr}.paints{grid-template-columns:repeat(3,1fr)}.upgrade{min-height:62px;padding:9px 10px}
+ .medal{gap:10px}.medal>small{min-width:76px;font-size:13px}.medal div>span{font-size:14px}
+ .boardroom{grid-template-columns:58px 1fr;gap:8px 10px;padding:8px;margin-top:8px}.boardroom img{width:58px;height:58px}.boardroom p{font-size:14px}.boardroom .terms{font-size:14px}
+ .choice{grid-column:1/-1}.choice button{flex:1;height:44px}.boardroom.closed{grid-template-columns:58px 1fr}.boardroom.closed img{height:36px}
+ .notes{font-size:14px;margin-bottom:8px}.officeHead .wallet b{font-size:32px}.earned{padding:11px 12px;margin-bottom:12px}
+ .titleGroup .actions.first .primary{width:100%}
+ /* On a phone only the button is pinned. The notes above it scroll away. */
+ .shop .outlook{display:contents}
+ .shop .outlook .brief{border-top:1px solid var(--line);margin:10px 0 9px;padding-top:9px}.shop .outlook .brief:empty{margin:10px 0 0;padding:0}
+ .shop .outlook button{position:sticky;bottom:calc(8px - var(--below,0px));z-index:3;width:100%;box-shadow:0 0 0 9px #121a1a,0 -18px 14px -2px #121a1a}
+ .report .actions{flex-wrap:nowrap;gap:6px;padding-block:9px}.report .actions button{flex:1 1 auto;min-width:0;padding-inline:8px;font-size:14px;letter-spacing:.02em;white-space:nowrap}
+}
+@media(max-height:420px){[data-task=first] #notices>#task,[data-task^=other] #notices>#task{font-size:15px;padding:6px 9px}}
+@media(max-width:360px){#calls button>svg{display:none}#calls button{padding-left:13px}}
+@media(max-width:350px){.report .actions{gap:4px}.report .actions .secondary svg{display:none}.report .actions button{padding-inline:4px;font-size:13px;letter-spacing:0}}
+/* Moving through the shop or the report with the Tab key stops above the pinned row, not behind it. */
+#screen:has(.shop),#screen:has(.report){scroll-padding-bottom:116px}
+/* The returning player's title has more on it. Keep all of it on a laptop or a small phone. */
+.title #screen{align-items:safe center}
+/* The sound row sits at the top of a phone held upright. Keep the title below it, and let it scroll when it is too tall. */
+@media(max-width:700px) and (orientation:portrait){.title #screen{padding-top:calc(2.5vh + 54px)}.titleGroup{margin-top:0}}
+@media(max-width:700px){.title #screen{align-items:safe flex-end}.titleGroup:has(.fields){margin-bottom:2.5vh}.favorHead{align-items:center}.favorHead>span{order:3;width:100%}}
+@media(max-height:820px) and (min-width:700px){.titleGroup:has(.dailyNote){margin-block:2vh}.titleGroup:has(.dailyNote) h1{font-size:min(7.4vw,13vh)}.titleGroup:has(.dailyNote) p{margin:1.6vh 0 2.2vh}.titleGroup:has(.fields) .fields button{height:70px}}
+/* New players meet the special tools when they first matter. */
+.noFake #forge,.noBrick .ops>.brickTitle,.noBrick .ops>.split{display:none}
+.noFake.noBrick .ops{visibility:hidden}
+.split button.busy{opacity:.86}.split button.busy b{opacity:.9}
+.split button.risky b{color:#ffc069}.contract em.need{color:#ffb35c;font-weight:800}
+@media(max-width:860px) and (min-height:540px){.stats{font-size:11px}.cost{font-size:12px}.split button small{font-size:11px}}
 /* Studio panel. One optional support link, away from play and the results screen. */
 #studio{width:620px}
 #studio .x{width:44px;height:44px}

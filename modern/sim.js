@@ -136,6 +136,10 @@
       REPRIEVE: 8,
       REPRIEVE_DAY: 3,
       REPRIEVE_HP: 0.15,
+      // Help for a player's first campaigns, which campaign.js turns on. Through day
+      // DAY riflemen breach an HQ at half speed, and the one reprieve also brings an
+      // airlift and throws the attackers back.
+      ROOKIE: { DAY: 4, BREACH: 0.5, LIFT: 30, ROUT: 7 },
       EVENT: 8,
       EVENT_DAY: 3,
       WINNER_PAY: 2.8,
@@ -891,6 +895,8 @@
         (this.stats = { fines: 0, dead: 0, sold: 0, crates: [0, 0], bestSale: 0, brink: 0 }),
         (this.upg = {}),
         _t.forEach((n) => (this.upg[n.id] = 0)),
+        // Campaign extras. Neutral unless campaign.js prepares this simulation.
+        (this.mods = { bid: 1, east: 1, west: 1, cost: 1, speed: 1, spawn: 1, fooled: 1, truck: 5, hold: 0, holdDays: 0, perk: 1 }),
         (this.orders = e.orders || 1),
         (this.trust = e.trust || W.TRUST),
         (this.forged = 0),
@@ -971,11 +977,25 @@
     newWagon(t) {
       return { i: t, state: "idle", side: 0, good: 0, t: 0, pt: 0, price: 0 };
     }
+    // Rented trucks can leave a gap in the yard.
+    freeBay() {
+      let t = 0;
+      while (this.wagons.some((a) => a.i === t)) t++;
+      return t;
+    }
+    // With every bay taken, one of the rented trucks stays for good.
+    addTruck() {
+      const t = this.freeBay(), a = t > 6 && this.wagons.find((e) => e.rented);
+      a ? (a.rented = !1) : this.wagons.push(this.newWagon(t));
+    }
     terr(t) {
       return et(t === 0 ? this.lead : -this.lead, -1, 1);
     }
     is(t) {
       return !!this.cond && this.cond.id === t;
+    }
+    sheltered() {
+      return !!this.rookie && this.day <= W.ROOKIE.DAY;
     }
     // New cargo already carries a higher base price. Raise both sides of
     // each quote at the same rate so margins don't compound with tech.
@@ -988,6 +1008,7 @@
           this.marketScale(day) *
           surcharge *
           (this.cause.cost ? this.cause.cost[t] : 1) *
+          this.mods.cost *
           Math.pow(0.84, this.upg.bulk) *
           (t === 0 && condition?.id === "harvest" ? 0.5 : 1) *
           ((t === 1 || t === 3) && condition?.id === "sanctions" ? 1.25 : 1),
@@ -1001,7 +1022,9 @@
           : 1 + W.LOSER_PAY * a) *
         (a < -0.08 ? 1 + 0.3 * this.upg.bonds : 1) *
         (this.medal < 0 ? 1 : this.medal === t ? 1.25 : 0.75) *
-        (this.cause.pay ? this.cause.pay[t] : 1)
+        (this.cause.pay ? this.cause.pay[t] : 1) *
+        this.mods.bid *
+        (t ? this.mods.west : this.mods.east)
       );
     }
     price(t, a) {
@@ -1152,6 +1175,7 @@
         this.bet && t.push(`Bet on ${a(this.bet.side)} at sunset`),
         this.haste && t.push(`Truck boost · ${e(this.haste)}`),
         this.medal >= 0 && t.push(`${a(this.medal)} medal`),
+        ut.Deals && t.push(...ut.Deals.strip(this)),
         t
       );
     }
@@ -1178,13 +1202,15 @@
       return !0;
     }
     fooled(t = 0) {
-      return 6.5 / (1 + W.DOUBT * Math.max(0, this.forged + t + 1 - this.trust));
+      return (6.5 * this.mods.fooled) / (1 + W.DOUBT * Math.max(0, this.forged + t + 1 - this.trust));
     }
     forge() {
       if (this.phase !== "war") return !1;
       if (this.orders <= 0) return this.emit("deny", { text: "No deepfake orders left" }), !1;
       if (this.is("inspection"))
         return this.emit("deny", { text: "Comms check blocks deepfake orders today" }), !1;
+      if (this.mods.press)
+        return this.emit("deny", { text: "No deepfake orders while the cameras roll" }), !1;
       const t = this.lead >= 0 ? 0 : 1;
       return this.k[t].rout > 0
         ? !1
@@ -1278,6 +1304,16 @@
       this.emit("baseSale",this.baseSale);
       return true;
     }
+    // A lasting upgrade: swap the perks on offer once in each shop.
+    redraw() {
+      if (this.phase !== "dawn" || !(this.redrawLeft > 0) || this.offers.some((o) => o.sold)) return !1;
+      const old = this.offers.map((o) => o.id), rest = _t.filter((p) => !old.includes(p.id));
+      const pool = rest.filter((p) => this.upg[p.id] < p.max && (!p.day || p.day <= this.day));
+      if (pool.length < 3) return !1;
+      this.redrawLeft--;
+      this.offers = Array.from({ length: 3 }, () => ({ id: pool.splice(this.r.int(pool.length), 1)[0].id, sold: !1 }));
+      return this.emit("redraw", {}), !0;
+    }
     // One choice from each line of business, with crisis offers when useful.
     perkOffers() {
       const pool=_t.filter(p=>this.upg[p.id]<p.max&&(!p.day||p.day<=this.day));
@@ -1295,7 +1331,9 @@
     }
     upCost(t) {
       const a = _t.find((e) => e.id === t);
-      return Math.round(a.cost * Math.pow(a.grow, t === "orders" ? this.ordersBought || 0 : this.upg[t]));
+      const e = Math.round(a.cost * Math.pow(a.grow, t === "orders" ? this.ordersBought || 0 : this.upg[t]));
+      // A lasting upgrade can discount the first perk of a campaign.
+      return this.perksBought || this.mods.perk === 1 ? e : Math.round(e * this.mods.perk);
     }
     buy(t) {
       const a = this.offers.find((n) => n.id === t);
@@ -1309,7 +1347,8 @@
         (a.sold = !0),
         (a.paid = e),
         this.upg[t]++,
-        t === "wagon" && this.wagons.push(this.newWagon(this.wagons.length)),
+        (this.perksBought = (this.perksBought || 0) + 1),
+        t === "wagon" && this.addTruck(),
         t === "orders" && (this.orders++, (this.ordersBought = (this.ordersBought || 0) + 1)),
         t === "mason")
       )
@@ -1326,6 +1365,7 @@
         (this.clock = 0),
         (this.today = { profit: 0, dead: 0, sold: 0 }),
         this.executeOperation(),
+        ut.Deals && ut.Deals.sunrise(this),
         (this.offers = []),
         (this.eventT = this.r.range(7, 12)),
         this.emit("day", { day: this.day }),
@@ -1457,6 +1497,7 @@
         this.today.sold++,
         this.stats.sold++,
         this.stats.crates[t.side]++,
+        this.goal?.counts && this.goal.counts[t.side]++,
         this.sent.push({ t: this.time, side: t.side, good: t.good }),
         (this.stats.bestSale = Math.max(this.stats.bestSale, R)),
         e.id === "bread" && (a.queue += w),
@@ -1566,6 +1607,7 @@
             ? this.r.pick(gt.filter((e) => e !== this.cond))
             : null);
       this.offers=this.perkOffers();
+      ut.Deals && ut.Deals.dawn(this);
       this.emit("dawn",{});
       this.operationBudget=this.purse;
     }
@@ -1581,6 +1623,8 @@
       else if ((this.wantT -= t) <= 0) {
         const n = St.map((w, R) => R).filter((w) => this.unlocked(w));
         (this.want = { side: this.r.int(2), good: this.r.pick(n), t: 18, max: 18 }),
+          // New players follow the gold border. Point it at the side that needs help.
+          this.rookie && this.day < 4 && Math.abs(this.lead) > 0.1 && (this.want.side = this.lead > 0 ? 1 : 0),
           this.emit("want", this.want);
       }
       if (
@@ -1605,12 +1649,14 @@
       const a =
           (W.WAGON_SPEED *
             (this.cause.speed || 1) *
+            this.mods.speed *
             (this.is("rain") ? 0.75 : 1) *
             (this.haste ? 2 : 1) *
             Math.pow(1.14, this.upg.axle)) /
           V.ROAD_LEN,
         e = 1.625 / 24;
       ut.moveTraffic(this,t,a,e);
+      this.boardroom && ut.Deals.giveBack(this);
       if (this.purse < this.breadMin() && this.wagons.every((n) => n.state !== "out" || n.good < 0)) {
         if (this.loans >= 2) {
           (this.phase = "over"), (this.winner = -1), (this.want = null), this.emit("broke", {});
@@ -1652,6 +1698,7 @@
             a *
             W.SPAWN *
             (this.cause.spawn ? this.cause.spawn[e] : 1) *
+            this.mods.spawn *
             (this.is("draft") ? 1.3 : 1) *
             this.infantryShare() *
             (1 + W.SPAWN_DAY * (this.day - 1)) *
@@ -1942,7 +1989,7 @@
     // then only a handful of riflemen can fire through the breach at once.
     // Tanks still inflict their full structural damage on a direct hit.
     breach(home,damage){
-      const rate=Math.min(W.BREACH_MAX,W.BREACH_RATE+Math.max(0,this.day-6)*W.BREACH_DAY);
+      const rate=Math.min(W.BREACH_MAX,W.BREACH_RATE+Math.max(0,this.day-6)*W.BREACH_DAY)*(this.sheltered()?W.ROOKIE.BREACH:1);
       const room=Math.min(rate,home.breachRoom+(this.time-home.breachAt)*rate);
       const hit=Math.min(room,damage);
       home.breachRoom=room-hit;
@@ -2371,12 +2418,20 @@
           // Nothing can finish the HQ while its reserve holds the gate.
           D.gate = Math.max(D.gate, this.reprieve.floor);
           (this.reprieve.t -= t) <= 0 && (this.reprieve = null);
-        } else if (D.gate <= 0 && this.phase === "war" && this.day <= W.REPRIEVE_DAY && !this.reprieved) {
+        } else if (D.gate <= 0 && this.phase === "war" && (this.day <= W.REPRIEVE_DAY + this.mods.holdDays || this.sheltered()) && !this.reprieved) {
           this.reprieved = !0;
           D.gate = D.gateMax * W.REPRIEVE_HP;
           D.queue += W.SQUAD;
-          this.reprieve = { side: D.i, t: W.REPRIEVE, floor: D.gate };
-          this.emit("reprieve", { side: D.i, seconds: W.REPRIEVE });
+          this.reprieve = { side: D.i, t: W.REPRIEVE + this.mods.hold, floor: D.gate };
+          const airlift = this.sheltered();
+          if (airlift) {
+            const foe = this.k[1 - D.i];
+            D.queue += W.ROOKIE.LIFT;
+            D.rapid = Math.max(D.rapid, W.REPRIEVE);
+            foe.rout = Math.max(foe.rout, W.ROOKIE.ROUT);
+            this.deploy(D, "evac", 7, W.REPRIEVE); // The transport helicopter of day 7.
+          }
+          this.emit("reprieve", { side: D.i, seconds: W.REPRIEVE + this.mods.hold, airlift });
         }
         D.gate <= 0 && this.phase === "war" && this.fall(D.i);
       }

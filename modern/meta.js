@@ -3,12 +3,15 @@
 ((game) => {
   'use strict';
   const DAY_MS = 864e5, TOP = 10;
+  // The first campaigns on a device are easier, see TUNE.ROOKIE. Reaching day 6 ends
+  // that early, and so does a best profit from before this record existed.
+  const ROOKIE = Object.freeze({campaigns:4, days:6, best:2000});
   // Scenarios earned by total days survived across every campaign on this device.
   const UNLOCKS = Object.freeze([
-    Object.freeze({id:'skeleton', days:12}),
-    Object.freeze({id:'chest', days:30}),
-    Object.freeze({id:'levy', days:60}),
-    Object.freeze({id:'fog', days:100})
+    Object.freeze({id:'skeleton', days:4}),
+    Object.freeze({id:'chest', days:12}),
+    Object.freeze({id:'levy', days:30}),
+    Object.freeze({id:'fog', days:60})
   ]);
   const pad = n => String(n).padStart(2, '0');
   // Calendar day in UTC, so every player gets the same daily operation.
@@ -32,7 +35,7 @@
     const locked = new Set(UNLOCKS.map(u => u.id));
     const career = () => {
       const c = store.get('career', null) || {};
-      return {campaigns:whole(c.campaigns), days:whole(c.days), longest:whole(c.longest),
+      return {campaigns:whole(c.campaigns), days:whole(c.days), longest:whole(c.longest), reached:whole(c.reached),
         playDays:whole(c.playDays), lastDay:typeof c.lastDay === 'string' ? c.lastDay : ''};
     };
     const records = () => {
@@ -65,6 +68,16 @@
         const alive = state.last && dayNumber(key) - dayNumber(state.last) <= 1;
         return {key, seed:h % 1e9, cause:ids.length ? ids[(h >>> 8) % ids.length] : undefined,
           best:current ? state.best : null, tries:current ? state.tries : 0, streak:alive ? state.streak : 0};
+      },
+      // Ask before begin() counts the new campaign.
+      rookie(best = 0) {
+        const c = career();
+        return c.campaigns < ROOKIE.campaigns && Math.max(c.longest, c.reached) < ROOKIE.days && (c.campaigns > 0 || !(best >= ROOKIE.best));
+      },
+      // The furthest day started, kept even when the page closes before the campaign ends.
+      reach(day) {
+        const c = career();
+        if (day > c.reached) store.set('career', {...c, reached:whole(day)});
       },
       // Count a campaign when it starts. Returns the counters the stats event may carry.
       begin(now = Date.now()) {
