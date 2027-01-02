@@ -22,13 +22,13 @@ Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep en
 
 **An easier start.** In the first four campaigns an HQ takes twice as long to breach through day 4, and the one reprieve brings an airlift that drives the attackers back. The help ends for good once a player reaches day 6.
 
-**New equipment around the bases.** The three production towers, the stores at both bases and the winter trees come from a new public model pack. Ten rendered pictures cover the towers, reactive armor, active protection, the battlefields and the two generals.
+**New equipment around the bases.** The three production towers, the stores at both bases and the winter trees come from a new public model pack, which includes eight models from the studio's own library. Ten rendered pictures cover the towers, reactive armor, active protection, the battlefields and the two generals.
 
 **Smaller download.** The sound effects ship as MP3 copies, and the title appears before the game code has loaded.
 
 **Daily operation.** Company upgrades stay out of it, so everyone plays the same war.
 
-**Checked.** All 239 unit tests pass, and plain campaigns on six seeds replay exactly as in alpha.5. Scripted beginners played 60 first campaigns each: players who click at random reach day 5 in 77% of them, up from 20%, and nobody loses on days 1 or 2. Strong scripted play was similar on all three battlefields. A real phone and a real graphics card were not available for these checks.
+**Checked.** All 245 unit tests pass, and plain campaigns on six seeds replay exactly as in alpha.5. Scripted beginners played 60 first campaigns each: players who click at random reach day 5 in 77% of them, up from 20%, and nobody loses on days 1 or 2. Strong scripted play was similar on all three battlefields. A real phone and a real graphics card were not available for these checks.
 
 ## Changes in 2.0.0-alpha.5
 
@@ -97,6 +97,14 @@ The day-end shop accepts multiple defense orders from either HQ. Each system sho
 Open [docs/index.html](docs/index.html) on GitHub and select **Download raw file**. If you already cloned or downloaded the repository, the playable file is in the **docs** folder.
 
 Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration enabled. The HTML contains the graphics, sounds and fonts. No server or network access is needed. The title screen starts audio on the first interaction. A browser with persistent local storage saves the best profit, tips and preferences. Leaving a running battle pauses it. Closing the page ends the current run.
+
+## Support and sharing
+
+War Is Good Business is free. The **Support** button on the title screen opens a panel with one optional link to the studio's Ko-fi page, a button to share the game and a link to the studio's other games. Nothing appears during a battle, and the results screen never asks for money. Tips change nothing in the game.
+
+**Share result** on the results screen copies a short summary, or opens the share sheet on a phone. It lists the scenario or the daily operation, days survived, profit and one square per day for the army that led at dusk: red for East, blue for West, white for level. Nothing is sent unless the player shares it.
+
+The panel lives in `modern/studio.js`. The Ko-fi block between the `xu-support` markers is managed by the studio support kit in the private asset library, and `npm run build:itch` removes it. Link previews use `docs/card.jpg`.
 
 ## Campaign stats
 
@@ -252,7 +260,7 @@ Run `node visual-check.cjs docs/index.html` to check all 51 cargo illustrations,
 
 ### Model pack
 
-**modern/pack.bin** holds the towers, the stores around the bases, and the snowy pines and rocks. It is in the repository, so a normal build needs no extra step. Most of it is drawn by **modern/pack-build.mjs**. Four parts come from CC0 packs by KayKit and Kenney, and [PACK-CREDITS.md](modern/PACK-CREDITS.md) lists them. The parts are in **modern/pack-src**. To build the pack again, run `npm run pack`.
+**modern/pack.bin** holds the towers, the stores around the bases, and the snowy pines and rocks. It is in the repository, so a normal build needs no extra step. **modern/pack-build.mjs** draws the towers, the light mast and the fuel truck, and reads the rest from **modern/pack-src**: eight models from the studio's own library and four CC0 parts by KayKit and Kenney. [PACK-CREDITS.md](modern/PACK-CREDITS.md) lists them all. To build the pack again, run `npm run pack`.
 
 ### Beginner test
 

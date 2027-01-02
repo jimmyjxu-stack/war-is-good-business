@@ -3,9 +3,10 @@
 //
 //   node modern/pack-build.mjs [only,these,keys]
 //
-// Twelve of the models are drawn by the code below. The rest also use the four CC0 parts in
-// modern/pack-src. Each part is checked against its SHA-256 before use, so the same sources always write
-// the same bytes. Naming keys only reports on them and writes nothing. No package is needed.
+// The towers, the light mast and the fuel truck are drawn by the code below. The rest start from the files
+// in modern/pack-src: eight studio models and four CC0 parts. Each file is checked against its SHA-256
+// before use, so the same sources always write the same bytes. Naming keys only reports on them and
+// writes nothing. No package is needed.
 //
 // Every model is in game units (about one metre), +Y up, standing on y = 0, with its front toward +Z.
 // That is the local frame Models.tower and the unit meshes use. The renderer turns +Z toward the enemy.
@@ -21,12 +22,20 @@ const PACKS = {
   'kaykit-city': '63976910ca04d16f0fc531b9c614244be8128713',
   'kenney-survival': '3694c6879e487c108f55677be7dd2ca75b07cc3b',
 };
-// SHA-256 of each part in modern/pack-src
+// SHA-256 of each file in modern/pack-src
 const SOURCES = {
   crate: '5c61ea33b4129f804683e9d3d989607b224d4a035016138d196b339655f352dc',
   pallet: 'cecb961d03b2c0d753a494af3a7480c4e6f599c140ce4b055eea09e28abd0935',
   drum: '7985b99d9a1a8365c42da865eb09f04f3c085351f31d714b7e22e761b8125f39',
   tank: 'fd72d3a4b8a09e4258bd4b818dc9a4111cfedf47e575326c76ee2882cca02b6d',
+  'pine-a': 'e06e2f95e3469d4f287d4ebda2a9f5115f9e85fba10394d8b0155387482daec9',
+  'pine-b': 'd4748d0995b42bb60b85276784570aac1e34c85a0f354c5d02cf16327825b095',
+  'pine-c': 'f80b7e7172532e8e5a79d2b1bb2ce3ae66f927b761ed0331d53afea00f4ab4a1',
+  rock: '69ef67ef2f6607374f3fd45b47da6437d48c97ddc7b19c149c802de1058f89a1',
+  sandbags: 'ca95d70f351f342a8a3d73a970d173e15521ccb219646296cb5c9fc2c072347a',
+  wire: '674103264ebe954d77f4c005fc0cdaf15117886d9ce5910f9ae39c6228d9c1dd',
+  container: '2a2e830b255304631d84a3a9f7cdf3391600dae5f42cb67968049af88259951c',
+  generator: '087ba9de28ef5c1f975990d2ecc655602874fb89c787e4fa348ad7ab939d1bd7',
 };
 
 // ---- Reading the source files ----
@@ -496,93 +505,23 @@ MODELS['fuel-truck'] = k => {
   wall(k, 0, 0, -3.88, 'z', () => { ladder(k, -.5, 1.2, 1.75, 4); k.steel(0x343b3b).box(.35, 1.2, .18, .62, .6, .3, {skip: 'z'}); k.matte(0xe2a52e, 0).decal(.35, 1.5, .335, .36, .2); });
   k.steel(dark).box(0, .72, -3.95, 2.3, .22, .14, {skip: ''}); for (const s of both) k.lamp(0xc8321e).box(s * .95, .78, -4.03, .24, .12, .03, {skip: 'Z'}).face([[s * .95 + .12, .78, -4.045], [s * .95 - .12, .78, -4.045], [s * .95 - .12, .9, -4.045], [s * .95 + .12, .9, -4.045]]);
 };
-// Spruces under fresh snow, drawn ten metres tall. Each tier is a ring of drooping boughs. A bough has two
-// upper faces that meet on a ridge, two dark ones below, and on most of them a slab of snow.
-const PINES = {
-  'pine-a': {hem: .55, tiers: 7, reach: 2.05, snow: .62, top: 0x3f6b55, low: 0x1d3a33, droop: .5},
-  'pine-b': {hem: 1.5, tiers: 6, reach: 2.0, snow: .36, top: 0x6c7550, low: 0x2c4034, droop: .42},
-  'pine-c': {hem: .7, tiers: 8, reach: 1.8, snow: .8, top: 0x46706f, low: 0x1d3c42, droop: .58},
-};
-for (const [key, o] of Object.entries(PINES)) MODELS[key] = k => {
-  k.matte(0x6a3d26).lathe(0, 0, 0, [[.34, 0], [.2, .5], [.16, 3]], 7, {flat: true});
-  for (let i = 0; i < 5; i++) k.in(0, 0, 0, {ry: i * 1.257 + k.rnd() * .4}, () => k.box(0, 0, .22, .14, .3, .26, {tw: .3, td: .2, dz: -.1}));
-  const step = (9.1 - o.hem) / o.tiers;
-  for (let t = 0; t < o.tiers; t++) {
-    const u = t / o.tiers, base = o.hem + t * step, R = o.reach * (1 - u) ** .82 + .22, n = Math.max(5, 9 - Math.round(u * 4)), rise = step * 1.55;
-    for (let i = 0; i < n; i++) {
-      const a = (i + (t % 2) / 2 + (k.rnd() - .5) * .35) * 2 * Math.PI / n, r = R * (.84 + k.rnd() * .3), w = Math.PI / n * 1.3, lift = (k.rnd() - .5) * step * .35;
-      const at = (radius, turn, y) => [Math.sin(a + turn) * radius, base + lift + y, Math.cos(a + turn) * radius];
-      const hip = o.droop * r * .45, root = at(r * .08, 0, rise), tip = at(r, 0, -o.droop * r * .5);
-      const ridge = at(r * .6, 0, hip + rise * .18), left = at(r * .72, -w, 0), right = at(r * .72, w, 0), under = at(r * .2, 0, rise * .2);
-      const L = at(r * .88, -w * .52, -o.droop * r * .42), T = at(r * .88, w * .52, -o.droop * r * .42);
-      const green = k.matte(o.top, .16).shade(), shade = k.matte(o.low, .12).shade();
-      k.face([root, left, ridge], {c: green}).face([root, ridge, right], {c: green});
-      k.face([ridge, left, L], {c: green}).face([ridge, L, tip], {c: green}).face([ridge, tip, T], {c: green}).face([ridge, T, right], {c: green});
-      k.face([under, tip, L], {c: shade}).face([under, L, left], {c: shade}).face([under, T, tip], {c: shade}).face([under, right, T], {c: shade});
-      if (k.rnd() > o.snow) continue;
-      const up = (p, h) => [p[0], p[1] + h, p[2]], mix = (p, q, f) => add(p, sub(q, p), f), h = .09 + .05 * k.rnd();
-      const edge = [mix(root, left, .5), mix(ridge, left, .78), mix(ridge, L, .66), mix(ridge, tip, .6), mix(ridge, T, .66), mix(ridge, right, .78), mix(root, right, .5)];
-      const peak = up(ridge, h * 1.7), crown = up(root, h * .5), white = k.matte(0xeef2f7, .03).shade(), rim = k.matte(0xaab6c4, .03).shade();
-      for (let j = 0; j + 1 < edge.length; j++) { k.face([peak, up(edge[j], h), up(edge[j + 1], h)], {c: white}); k.face([up(edge[j], h), edge[j], edge[j + 1], up(edge[j + 1], h)], {c: rim}); }
-      k.face([crown, up(edge[0], h), peak], {c: white}).face([crown, peak, up(edge[6], h)], {c: white});
-    }
-  }
-  k.matte(o.top).lathe(0, 8.5, 0, [[.34, 0], [0, 1.5]], 6, {flat: true}).matte(0xeef2f7, .02).lathe(0, 9.05, 0, [[.25, 0], [0, 1]], 6, {flat: true});
-};
-// A boulder: a dented dome, stone on the flanks and snow on everything that faces the sky.
-MODELS['rock-snow'] = k => {
-  const n = 11, rows = [[1, 0], [1.06, .34], [.95, .72], [.7, 1.06], [.36, 1.28]], bump = Array.from({length: n}, () => .86 + k.rnd() * .3), lean = rows.map(() => [(k.rnd() - .5) * .16, (k.rnd() - .5) * .16]);
-  const P = rows.map(([r, y], j) => Array.from({length: n}, (_, i) => { const a = i * 2 * Math.PI / n, f = r * (1 + (bump[i] - 1) * (1 - j * .16)) * (.95 + k.rnd() * .1); return [Math.sin(a) * f * 1.36 + lean[j][0], y + (j ? (k.rnd() - .5) * .1 : 0), Math.cos(a) * f * 1.02 + lean[j][1]]; }));
-  const paint = y => { const f = Math.min(1, Math.max(0, (y - .5) / .4)); return rgb(0x8d8272).map((v, a) => v + (rgb(0xeef2f7)[a] - v) * f); };
-  const tri = (...p) => k.face(p, {c: p.map(q => paint(q[1]))});
-  k.matte(0x8d8272);
-  for (let j = 0; j + 1 < P.length; j++) for (let i = 0; i < n; i++) { const m = (i + 1) % n; tri(P[j][i], P[j][m], P[j + 1][m]); tri(P[j][i], P[j + 1][m], P[j + 1][i]); }
-  const top = [lean[4][0], 1.38, lean[4][1]];
-  for (let i = 0; i < n; i++) tri(P[4][i], P[4][(i + 1) % n], top);
-};
-// A breastwork of filled bags, three high and open at the ends, bent toward the front.
-MODELS.sandbags = k => {
-  for (let row = 0; row < 3; row++) {
-    const n = 6 - row;
-    for (let i = 0; i < n; i++) {
-      const a = (i - (n - 1) / 2) * .245 + (k.rnd() - .5) * .03, tilt = (k.rnd() - .5) * .14;
-      k.in(Math.sin(a) * 2.9, row * .225, Math.cos(a) * 2.9 - 2.62, {ry: a + tilt, s: 1.08}, () => bag(k, 0, 0, 0));
-    }
-  }
-};
-// Three coils of concertina wire pegged to the ground.
-MODELS.wire = k => {
-  for (const x of [-3, -1, 1, 3]) k.matte(0x6a5a44).box(x, 0, 0, .09, 1.3, .09, {tw: .6});
-  const turns = 15, sides = 7, at = i => { const a = i * 2 * Math.PI / sides; return [-3 + 6 * i / (turns * sides), .55 + Math.sin(a) * .47, Math.cos(a) * .44]; };
-  k.steel(0x9fa39c, .12);
-  for (let i = 0; i < turns * sides; i++) k.beam(at(i), at(i + 1), .035, {sides: 3});
-};
-// A twenty-foot container. The long sides take a dull team coat. Posts, rails and doors stay steel.
-MODELS.container = k => {
-  const W = 1.22, L = 3.03, H = 2.6, rib = 14;
-  k.steel(0x3c4445);
-  for (const x of both) for (const z of both) k.box(x * (W - .08), 0, z * (L - .08), .18, H, .18, {skip: ''});
-  for (const x of both) { k.box(x * (W - .06), 0, 0, .14, .16, L * 2 - .3).box(x * (W - .06), H - .13, 0, .14, .13, L * 2 - .3); }
-  for (const z of both) { k.box(0, 0, z * (L - .06), W * 2 - .3, .16, .14).box(0, H - .13, z * (L - .06), W * 2 - .3, .13, .14); }
-  k.team(0xa2a2a2).box(0, H - .1, 0, W * 2 - .24, .05, L * 2 - .24);
-  for (const s of both) wall(k, s * (W - .1), 0, 0, s > 0 ? 'X' : 'x', () => {
-    const w = (L * 2 - .34) / rib;
-    for (let i = 0; i < rib; i++) {
-      const x = -L + .17 + i * w, y = .16, t = H - .13, q = [[x, 0], [x + w * .3, .06], [x + w * .7, .06], [x + w, 0]];
-      for (let j = 0; j < 3; j++) k.team(j === 1 ? 0xb4b4b4 : 0x8e8e8e).face([[q[j][0], y, q[j][1]], [q[j + 1][0], y, q[j + 1][1]], [q[j + 1][0], t, q[j + 1][1]], [q[j][0], t, q[j][1]]]);
-    }
-    k.matte(0xf2e8cb, 0).decal(-1.9, 1.75, .075, 1, .34).matte(0x2a3134, 0).decal(-1.95, 1.84, .085, .74, .14);
-  });
-  for (const s of both) wall(k, 0, 0, s * (L - .1), s > 0 ? 'Z' : 'z', () => {
-    k.team(0x9c9c9c).decal(0, .16, 0, W * 2 - .2, H - .29);
-    if (s < 0) return;
-    k.steel(0x8d9188);
-    for (const x of [-.75, -.3, .3, .75]) k.beam([x, .2, .05], [x, H - .18, .05], .05, {sides: 3});
-    for (const x of [-.52, .52]) k.beam([x - .2, 1.1, .09], [x + .2, 1.1, .09], .05, {sides: 3});
-    k.steel(0x2f3638).decal(0, .18, .01, .04, H - .33);
-  });
-};
 // ---- Models that start from a source file ----
+const light = c => dot(c, [.3, .59, .11]);
+// Repaints a source color while keeping its baked light and wear.
+const tint = (c, hex, base) => rgb(hex).map(v => v * light(c) / base);
+for (const [key, id] of [['pine-a', 'pine-a'], ['pine-b', 'pine-b'], ['pine-c', 'pine-c']])
+  MODELS[key] = k => k.mesh(load(id), t => ['matte', t.c]);
+MODELS['rock-snow'] = k => k.mesh(load('rock'), t => ['matte', t.c]);
+MODELS.sandbags = k => k.mesh(load('sandbags'), t => ['matte', t.c.map(c => tint(c, 0xb9a47a, .62))]);
+MODELS.wire = k => k.in(0, .05, 0, {}, () => k.mesh(load('wire'), t => t.c[0][0] > t.c[0][2] * 1.15 ? ['matte', t.c.map(c => tint(c, 0x6a5a44, .5))] : ['steel', t.c.map(c => tint(c, 0x9fa39c, .56))]));
+// The long side takes a dull team coat. Posts, rails and castings stay steel.
+MODELS.container = k => {
+  k.in(0, .005, 0, {}, () => k.mesh(load('container'), t => {
+    const c = t.c[0], red = c[0] > c[2] * 1.5, blue = c[2] > c[0] * 1.5;
+    return red ? ['team', t.c.map(v => rgb(0xaaaaaa).map(x => x * light(v) / .41))] : blue ? ['steel', t.c.map(v => tint(v, 0x3c4445, .29))] : ['steel', t.c];
+  }));
+  for (const s of both) wall(k, s * 1.24, 0, 0, s > 0 ? 'X' : 'x', () => { k.matte(0xf2e8cb, 0).decal(-1.9, 1.75, .018, 1, .34).matte(0x2a3134, 0).decal(-1.95, 1.84, .03, .74, .14); });
+};
 const wood = (t, hex) => { const n = t.n[0], f = .84 + .16 * n[1] + (Math.round(t.uv[0] * 97 + t.uv[1] * 61) % 5) * .025; return ['matte', rgb(hex).map(v => v * f)]; };
 // Three band colors across the drum: body, label stripe and lid.
 const drum = hex => t => { const v = t.uv[1]; return t.uv[0] < .4 ? v > .8 ? ['matte', rgb(0xd9cfae)] : ['steel', rgb(0x3a4142)] : ['steel', rgb(hex)]; };
@@ -601,18 +540,16 @@ MODELS.crates = k => {
 MODELS.generator = k => {
   k.steel(0x343b3b).box(0, .2, 0, 2.5, .2, 1.3, {bevel: .04});
   for (const s of both) for (const x of [-.85, .85]) k.steel(0x2c3232).box(x, 0, s * .5, .4, .2, .2);
-  k.matte(0x7b7c5b).box(0, .4, 0, 2.2, 1.16, 1, {bevel: .1}).matte(0x67694d).box(0, 1.5, 0, 2, .1, .84, {tw: .96});
-  for (const s of both) wall(k, 0, 0, s * .5, s > 0 ? 'Z' : 'z', () => {
-    k.team().decal(0, 1.28, .012, 2.1, .14);
-    louvre(k, -.55 * s, .58, .8, .58, 5);
-    k.steel(0x2f3638).plate(.45 * s, .56, 0, .62, .62, .03).matte(0xeab94f, 0).decal(.45 * s, .74, .045, .26, .2);
-  });
-  for (const s of both) wall(k, s * 1.1, 0, 0, s > 0 ? 'X' : 'x', () => { k.steel(0x2f3638).plate(0, .56, 0, .72, .66, .03); });
-  k.steel(0x8d9188).beam([-.9, 1.66, -.3], [.9, 1.66, -.3], .05, {sides: 3}).beam([-.9, 1.66, .3], [.9, 1.66, .3], .05, {sides: 3});
-  k.steel(0x59605d).cyl(-.8, 1.6, 0, .1, .5, 8).cyl(-.8, 1.9, 0, .14, .16, 8).lamp(0x54c46a).box(.93, 1.42, .5, .1, .07, .05);
+  k.in(0, .36, 0, {}, () => k.mesh(load('generator'), t => {
+    const c = t.c[0], coat = c[0] > c[2] * 1.5;
+    return coat ? ['matte', t.c.map(v => tint(v, 0x7b7c5b, .57))] : ['steel', t.c.map(v => tint(v, light(v) > .4 ? 0x8d9188 : 0x2f3638, light(v) > .4 ? .56 : .17))];
+  }));
+  for (const s of both) wall(k, 0, 0, s * .5, s > 0 ? 'Z' : 'z', () => { k.team().decal(0, 1.42, .012, 1.9, .14); k.matte(0xeab94f, 0).decal(.72 * s, .62, .02, .26, .2); });
+  k.steel(0x59605d).cyl(-.95, 1.62, 0, .16, .08, 8).lamp(0x54c46a).box(.93, 1.25, .5, .1, .07, .05);
+  // Fuel drum and a cable reel beside the skid.
   k.in(1.7, 0, -.1, {s: 2.6}, () => k.mesh(load('drum'), drum(0x8a3b2c)));
   k.matte(0x8a7350).cyl(-1.75, .42, -.3, .42, .07, 10, {axis: 'z', caps: 'bt'}).cyl(-1.75, .42, .23, .42, .07, 10, {axis: 'z', caps: 'bt'}).matte(0x1d2224).cyl(-1.75, .42, -.23, .28, .46, 10, {axis: 'z', caps: ''});
-  k.matte(0x1d2224, 0).beam([1.1, .7, -.1], [1.6, .95, -.1], .05, {sides: 3}).beam([-1.1, .55, .1], [-1.7, .18, .1], .06, {sides: 3});
+  k.matte(0x1d2224, 0).beam([1.25, .5, -.1], [1.6, .95, -.1], .05, {sides: 3}).beam([-1.25, .3, .1], [-1.7, .18, .1], .06, {sides: 3});
 };
 // The tank comes from the CC0 pack. Its short timber legs are replaced by a braced steel stand.
 MODELS.watertower = k => {
@@ -710,9 +647,9 @@ function finish(faces, {ao = .62, dust = .34, reach = 2.2}) {
 
 const TRIANGLES = {barracks: 2500, hive: 2500, bay: 2500};
 const LOOK = {
-  'pine-a': {limit: 860, ao: .45, dust: 0, reach: 1}, 'pine-b': {limit: 860, ao: .45, dust: 0, reach: 1}, 'pine-c': {limit: 860, ao: .45, dust: 0, reach: 1},
+  'pine-a': {limit: 860, ao: 0, dust: 0}, 'pine-b': {limit: 860, ao: 0, dust: 0}, 'pine-c': {limit: 860, ao: 0, dust: 0},
   crates: {limit: 900}, generator: {limit: 900}, 'fuel-truck': {limit: 900},
-  'rock-snow': {ao: .2, dust: 0}, sandbags: {ao: .45, dust: .2, reach: .7}, wire: {ao: 0, dust: 0}, container: {ao: .3, dust: .4},
+  'rock-snow': {ao: 0, dust: 0}, sandbags: {ao: .3, dust: .2}, wire: {ao: 0, dust: 0}, container: {ao: .3, dust: .4},
 };
 const KEYS = ['barracks', 'hive', 'bay', 'pine-a', 'pine-b', 'pine-c', 'rock-snow', 'floodlight', 'sandbags', 'wire', 'container', 'crates', 'generator', 'watertower', 'fuel-truck'];
 const models = [], chunks = [];
