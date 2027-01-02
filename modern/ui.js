@@ -97,6 +97,7 @@
   was=game.mode==='play'&&!game.paused&&g.phase==='war';if(was)UI.act.pause('manual');
   manual.innerHTML='<button id="exitHelp" class="x" aria-label="Close manual">'+icon('close')+'</button>'+top('Modern warfare')+
   '<h2>Field manual</h2><p>Sell to both armies for as many days as possible. Each day lasts 45 seconds. Prices use millions (M), billions (B) and trillions (T). The leader pays more. Supply its opponent before either headquarters falls. Your score is total profit.</p>'+
+  '<ol class="basics"><li><b>Send a truck.</b> '+(touch?'Tap':'Click')+' East or West under a supply.</li><li><b>Get paid on arrival.</b> Each button shows your profit.</li><li><b>Help the side that is losing.</b> If one HQ falls, the war is over and so is your business.</li><li><b>Buy one perk</b> between days, then start the next day.</li></ol>'+
   '<div class="manualgrid"><div><h3>Dispatch</h3><p>Pay the cargo cost up front. Each button shows your profit on delivery.'+(touch?'':' The bid appears below it.')+' A gold border marks a premium order. Repeated sales lower demand. Returning trucks become available when parked. A truck lost to crossfire takes five seconds to replace. Undelivered cargo is lost.</p>'+
   '<h3>Control the front</h3><p>Send logistics to recruit, weapons for damage, exoskeletons for protection and firepower to stop tanks. During an outbreak, any logistics delivery restarts recruiting. Only a few infantry can attack an HQ at once. Tanks bypass that limit, fire at enemy armor and overrun infantry in their path. From day 4, each weapons delivery includes two single-use anti-tank launchers. Crews need a clear shot. Wrecks block direct fire. A destroyed launcher takes 9 seconds to rebuild. A destroyed CIWS battery takes 12.</p>'+
   '<h3>Four supplies</h3><p>Each slot upgrades automatically. Firepower starts with mortars and advances through rockets, drone swarms and aircraft. Send another truck whenever one is ready. Trucks on the road keep their original cargo and bid. Earlier deliveries can keep firing alongside the new ones.</p>'+
@@ -110,12 +111,12 @@
   '<h3>Mechanized support</h3><p>From day 11, protection delivers a robot and suits. Sentry rovers guard HQ, gun dogs escort the lead squad, then heavier units take on armor. Each side fields two machines. Another load refits the weaker one. Rifle fire, fire support and rival mechs can destroy them. A shutdown stops them. From day 13, logistics repairs them.</p>'+
   '<h3>Intervene</h3><p>A deepfake order shows the leading army its own general calling a retreat. Each electronic shipment adds 25% dependency. You can brick one side each day. It loses 50 points of dependency and cuts bids by 25% for the rest of the day.</p>'+
   '<p>25% disables electronics and CIWS for 5s. At 50%, ground vehicles and heavy fire stop for 8s. Planes keep flying without firing. At 75%, troops stop moving for 10s. At 100%, combat and recruitment also stop for 15s.</p></div>'+
-  (touch?'<div><h3>Touch controls</h3><p>Tap an East or West profit to send a truck. Tap cargo for details. Pinch to zoom, drag to pan or twist with two fingers to rotate. Tap the box to hide the depot.</p></div>':'<div class="shortcuts"><h3>Controls</h3>'+[
+  (touch?'<div><h3>Touch controls</h3><p>Tap an East or West profit to send a truck. Tap cargo for details. Drag to move the map. Pinch to zoom in on the spot between your fingers. Twist with two fingers to turn all the way around. Tap the box to hide the depot.</p></div>':'<div class="shortcuts"><h3>Controls</h3>'+[
   ['1 2 3 4','Sell to Eastern Coalition'],['7 8 9 0','Sell to Western Alliance'],['5 6','Answer radio calls'],['F','Deepfake order'],['Z X','Brick East / West'],['H','Map overview'],['V','Hide or show the depot'],['Space','Focus on front'],['WASD / ↑↓←→','Pan map'],['Q E','Rotate view'],['P / Esc','Pause or resume'],['G / M','Graphics / sound'],['1 2 3','Buy daily upgrades'],['← →','Change defense between waves'],['Q W','Sell defense to East / West'],['A','Refill all defenses between waves'],['N / E','Nuclear reset / EMP between days'],['Enter','Start or advance day'],['R','Restart after loss'],['?','Field manual']].map(r=>shortcut(...r)).join('')+
   '<p>Drag to pan. Zoom with the wheel or pinch. Right-drag or twist with two fingers to rotate.</p></div>')+'</div>'+
   '<h3>Company</h3><p>Every campaign earns favors: one for each day you complete and one more once you complete a day, up to 40, plus favors for medals. They are yours the moment you earn them. Spend them at Head office on upgrades that last. Favors you have earned also raise your company level, which opens battlefields and truck paint. Medals count in every campaign. The daily operation ignores upgrades, so everyone starts it equal.</p>'+
   '<h3>Boardroom</h3><p>From day 2 someone may make you an offer between days. Each states its full price before you answer. You can always say no, and an offer you ignore counts as no. Only a demand has a price for refusing, and it says so.</p>'+
-  '<h3>First days</h3><p>On your first campaign the clock waits for your first truck. During days 1 to 3, the first HQ to collapse holds for 8 seconds on emergency reserves, once per campaign. Use the time to send it rations. Your first four campaigns are easier through day 4: an HQ takes twice as long to breach, and the one reprieve brings an airlift that drives the attackers back. Reaching day 6 ends this early.</p>'+
+  '<h3>First days</h3><p>On your first campaign the clock waits for your first truck, and both armies ask for it. '+(touch?'Tap':'Click')+' an army, or East or West under Rations. During days 1 to 3, the first HQ to collapse holds for 8 seconds on emergency reserves, once per campaign. Use the time to send it rations. Your first four campaigns are easier through day 4: an HQ takes twice as long to breach, and the one reprieve brings an airlift that drives the attackers back. Reaching day 6 ends this early.</p>'+
   '<h3>Daily operation</h3><p>One scenario and one battlefield per calendar day (UTC), the same for everyone. Play it as often as you like. Your best profit and your streak of consecutive days stay on this device.</p>'+
   '<h3>Forecasts</h3><p>A forecast can change the next day. After day 16 there is one every day. Arms Fair raises defense profits, Hazard Pay raises priority orders, Mobilization speeds up recruiting and Sanctions raise weapon and firepower costs.</p>'+
   '<h3>Service record</h3><p>'+unlockLine(U.game.meta)+'. Longest war '+U.game.meta.career().longest+' days across '+U.game.meta.career().campaigns+' campaigns.</p>'+recordTable(U.game.meta.records())+
@@ -355,7 +356,7 @@
     }
    }
    if(this.teach&&g.stats.sold>0){this.act.taught();this.teach=null}
-   text('guide',g.want?(g.want.side?'West':'East')+' requests '+(g.want.good===3?'firepower':g.item(g.want.good).label)+' · '+Math.ceil(g.want.t)+'s':!ready?'Deployed':'');
+   text('guide',g.want?(g.want.side?'West':'East')+' requests '+(g.want.good===3?'firepower':g.item(g.want.good).label)+' · '+Math.ceil(g.want.t)+'s':!ready?'Deployed':this.aid?.side===2?(touch?'Tap':'Click')+' East or West':'');
    const r=g.letter;el('letter').hidden=!r;this.showMedals();
    if(r){text('lfrom',r.from);text('ltext',r.text);text('lhint',r.hint||'');text(el('la').lastElementChild,r.a);text(el('lb').lastElementChild,r.b);text('countdown',Math.ceil(r.t)+'s');el('lt').style.transform='scaleX('+r.t/r.max+')'}
    const deals=g.deals().join('  ·  ');el('pact').hidden=!deals||!!r;if(deals)text('pact',deals);
@@ -365,8 +366,9 @@
   task(t){
    const node=el('task');
    node.hidden=!t;
+   document.body.dataset.task=t?t.id+(t.id==='other'?t.aid:''):'';
    if(!t){node.dataset.v='';return}
-   html('task','<span class="step">'+t.n+'/'+t.total+'</span><b>'+t.title+'</b><em>'+t.reward+'</em>');
+   html('task','<span class="step">'+(t.step||t.n+'/'+t.total)+'</span><b>'+t.title+'</b><em>'+t.reward+'</em>');
   },
   talk(side,line){
    const node=el('talk');
@@ -382,6 +384,28 @@
    // Keep the whole bubble inside the visible field, on the speaker's half.
    const left=U.clamp(x-(d?w-34:34),8,bound.width-w-8),top=U.clamp(y-h-12,Math.max(el('track').getBoundingClientRect().bottom,notices.height?notices.bottom:0)+12,bound.height-h-60);
    node.style.transform='translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)';
+  },
+  // Until the first truck leaves, each headquarters asks for lunch with a button of its own.
+  calls(spots){
+   const box=el('calls');
+   if(box.hidden!==!spots)box.hidden=!spots;
+   if(!spots)return document.body.classList.remove('tight');
+   if(!box.children.length){
+    box.innerHTML=[0,1].map(d=>'<button class="'+team[d]+'" aria-label="Send lunch to '+side(d)+'">'+icon('truck')+'<span><small>'+side(d)+'</small><b>Send lunch</b></span><i>'+icon('tap')+'</i></button>').join('');
+    [...box.children].forEach((b,d)=>b.onclick=()=>this.act.send(d,0));
+   }
+   const bound=el('fieldBounds').getBoundingClientRect(),notices=el('notices').getBoundingClientRect(),roof=Math.max(el('track').getBoundingClientRect().bottom,notices.height?notices.bottom:0)+10,floor=bound.height-box.firstChild.offsetHeight-60,talk=72;
+   // A small screen has room for the buttons or for the general. The buttons win.
+   const tight=roof+talk>floor;
+   document.body.classList.toggle('tight',tight);
+   [...box.children].forEach((b,d)=>{
+    const [x,y]=spots[d],w=b.offsetWidth;
+    if(!Number.isFinite(x+y))return;
+    b.style.translate=Math.round(U.clamp(x-w/2,8,bound.width-w-8))+'px '+Math.round(U.clamp(y+4,Math.min(roof+(tight?0:talk),floor),floor))+'px';
+   });
+  },
+  callAt(x,y){
+   return el('calls').hidden?-1:[...el('calls').children].findIndex(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
   },
   // Medals wait for a closed shop, an answered call and a quiet general, then arrive one or two at a time.
   held:[],

@@ -68,6 +68,8 @@
       },
       n = () => {
         const g = Z.cam;
+        // Unwind full turns, so the overview takes the short way round.
+        g.yaw -= 2 * Math.PI * Math.round(g.yaw / (2 * Math.PI));
         (g.tx = 0), (g.tz = 11), (g.tdist = 113), (g.tyaw = 0), (g.tlow = 0), (w = !0);
       };
     let w = !0;
@@ -126,6 +128,7 @@
       S.praised = 0;
       S.shell = 2.5;
       talk.reset();
+      lunch.reset();
     }
     // Two generals, one line at a time, above their own headquarters.
     const talk = {
@@ -157,6 +160,26 @@
         const X = St.CAMP[this.side], x = (this.side ? 1 : -1) * 41;
         const Q = Z.screen(x, St.height(x, 0) + 12, 0);
         V.placeTalk(this.side, Q[0], Q[1]);
+      },
+    };
+    // Nothing else matters until the first truck leaves, so every way to send it works:
+    // the depot, the keys, a button on each headquarters, and a tap anywhere on the battlefield.
+    const lunch = {
+      t: 0,
+      waiting: () => S.mode === "play" && !S.paused && !!S.contract && S.hold > 0 && S.sim.phase === "war",
+      reset() { this.t = 0; V.calls(null); },
+      step(g) {
+        if (!this.waiting()) return V.calls(null);
+        V.calls([-41, 41].map((x) => Z.screen(x, St.height(x, 0) + 12, 0)));
+        if (Math.floor((this.t += g) / 9) === Math.floor((this.t - g) / 9)) return;
+        G.play("letter");
+        V.news(`${ut.touch ? "Tap" : "Click"} an army to send it lunch. The clock waits for you.`, "big", 5);
+      },
+      // A finger on one of the buttons may also be the start of a pinch, so the map gets every touch and finds the button itself.
+      tap(g) {
+        if (!this.waiting()) return;
+        const h = V.callAt(g.x, g.y);
+        N.send(h >= 0 ? h : Z.ground(...spot(g))[0] < 0 ? 0 : 1, 0);
       },
     };
     const firstTruck = () =>
@@ -211,7 +234,7 @@
     function E() {
       (S.mode = "title"), (S.sim = a()), Z.reset();
       S.hold = 0;
-      document.body.className="title";S.paused=false;S.contract=null;talk.reset();V.task(null);V.title(S.best,meta,company,medals);t();
+      document.body.className="title";S.paused=false;S.contract=null;talk.reset();lunch.reset();V.task(null);V.title(S.best,meta,company,medals);t();
       backdrop.open();
     }
     function D(reason) {
@@ -573,6 +596,8 @@
     function coach(g) {
       const X = g.phase === "war" && S.contract ? S.contract.view(g) : null;
       V.task(X);
+      // No priority order may point at the other army while a lesson is still running.
+      if (X && ["first", "road", "other"].includes(X.id) && !g.want) g.wantT = Math.max(g.wantT, 3);
       V.aid = X ? { side: X.aid, good: X.good } :
         g.rookie && g.day < 6 && g.phase === "war" && Math.abs(g.lead) > 0.25 ? { side: ut.Intro.losing(g), good: -1 } : null;
     }
@@ -734,36 +759,44 @@
     }),
       addEventListener("keyup", (g) => m.delete(g.key.toLowerCase())),
       addEventListener("blur", () => m.clear());
-    const x = (g, h) => {
-      const k = Z.cam,
-        H = (k.dist * 2 * Math.tan(k.fov / 2)) / at.clientHeight,
-        T = Math.sin(k.yaw),
-        X = Math.cos(k.yaw),
-        Q = h * H * 1.35;
-      (k.tx -= g * H * X + Q * T), (k.tz -= -g * H * T + Q * X);
+    const spot = (g) => {
+      const h = at.getBoundingClientRect();
+      return [(g.x - h.left) / h.width, (g.y - h.top) / h.height];
     };
     Octant.gestures(at, {
       allow: canMoveCamera,
       first() {
         w = !1;
       },
-      move: x,
+      hold(g) {
+        const h = Z.cam;
+        // A new touch catches the map where it is, even while it still glides.
+        if (g && !h.held) for (const k of ["x", "z", "dist", "yaw"]) h["t" + k] = h[k];
+        h.held = g;
+      },
+      move(g, h) {
+        Z.steer(spot(g), spot(h));
+      },
+      flick(g, h, k) {
+        canMoveCamera() && Math.hypot(g, h) > 0.25 && Z.steer(spot(k), spot({ x: k.x + F(g, -3, 3) * 90, y: k.y + F(h, -3, 3) * 90 }));
+      },
+      tap(g) {
+        lunch.tap(g);
+      },
       turn(g, h) {
         const k = Z.cam;
         (k.tyaw -= g * 0.005), (k.tdist *= 1 + h * 0.003);
       },
-      pinch({ from: g, to: h, twist: k, dx: H, dy: T }) {
-        const X = Z.cam;
-        (X.tdist = F((X.tdist * g) / h, 15, 145)), (X.tyaw += k), x(H, T);
+      pinch({ zoom: g, twist: h, from: k, to: H }) {
+        Z.steer(spot(k), spot(H), g, h);
       },
       wheel(g) {
         if (!canMoveCamera()) return;
-        const h = Z.cam,
-          k = h.tdist,
-          H = Z.ground(g.clientX / at.clientWidth, (g.clientY-at.getBoundingClientRect().top) / at.clientHeight);
-        h.tdist = F(k * Math.exp(F(g.deltaY, -240, 240) * 0.0011), 15, 145);
-        const T = 1 - h.tdist / k;
-        T > 0 && ((h.tx += (F(H[0], -60, 60) - h.tx) * T), (h.tz += (F(H[1], -36, 40) - h.tz) * T));
+        w = !1;
+        // A trackpad pinch arrives as small steps with the Ctrl key. Some mice count lines instead of pixels.
+        const h = spot({ x: g.clientX, y: g.clientY }),
+          k = F(g.deltaY * (g.deltaMode === 1 ? 33 : g.ctrlKey ? 8 : 1), -240, 240);
+        Z.steer(h, h, Math.exp(k * 0.0011));
       },
     }),
       addEventListener("resize", () => Z.resize()),
@@ -812,7 +845,7 @@
       ) {
         if (
           S.mode === "play" &&
-          (coach(h), tools(h), praise(h), banter(h), warningShots(h, g), talk.step(g), V.update(h, g, Math.max(S.best, h.profit)), s(), h.phase === "over" && (u -= g) <= 0)
+          (coach(h), tools(h), praise(h), banter(h), warningShots(h, g), talk.step(g), lunch.step(g), V.update(h, g, Math.max(S.best, h.profit)), s(), h.phase === "over" && (u -= g) <= 0)
         ) {
           const H = h.profit > S.best;
           H && ((S.best = h.profit), pt.set("best", S.best));
@@ -862,7 +895,7 @@
         this.steps.reset();
       },
       frame(g) {
-        if (this.off || _t("office").open || _t("manual").open) return;
+        if (this.off || _t("office").open || _t("manual").open || _t("studio").open) return;
         if (!this.sim) {
           // Build for a few milliseconds per frame. The cover hides the work.
           for (const end = performance.now() + 5; this.gen && performance.now() < end; ) {

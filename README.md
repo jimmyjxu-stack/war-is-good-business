@@ -12,7 +12,9 @@ Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep en
 
 ## Changes in 2.0.0-alpha.6
 
-**A first contract instead of a tutorial.** A new player lands in a running battle with one button, Start selling. The two generals ask for a truck each, and three short tasks pay $50M, $100M and $150M. The clock waits for the first truck. Deepfake orders and hardware shutdowns stay hidden until they matter. On days 1 to 3 the priority orders point at the army that is losing, and the alarm says when the next truck is free and where to send it.
+**A first contract instead of a tutorial.** A new player lands in a running battle with one button, Start selling. The two generals ask for a truck each, and three short tasks pay $50M, $100M and $150M. The clock waits for the first truck. Until it leaves, each headquarters shows a Send lunch button, a hand points at the right buttons in the depot, everything else is dimmed, and a tap anywhere on the battlefield sends a truck to the nearer army. After the tasks, the goal of the contract stays on the screen and names the army that is losing. Deepfake orders and hardware shutdowns stay hidden until they matter. On days 1 to 3 the priority orders point at the army that is losing, and the alarm says when the next truck is free and where to send it.
+
+**A camera that follows your fingers.** The ground stays under your fingers while you drag, pinch and twist. The view turns all the way around, where it used to stop at 52 degrees. Zoom goes to the spot between your fingers or under the mouse. The edges of the map give way and spring back, a quick swipe glides on until the next touch catches it, and the camera rises over cliffs. A pinch in Safari no longer zooms the page, and a touch whose end never arrives no longer blocks the next one.
 
 **The company outlives the campaign.** Every campaign earns favors: one per completed day and one more after the first, up to 40. They are paid at once, so closing the page never loses any. Head office spends them on seven lasting upgrades, and lifetime favors unlock truck paint and battlefields. Fourteen medals with three grades each pay more favors. The first campaign always pays for a first upgrade. Everything stays on the device. Scenario unlocks moved to 4, 12, 30 and 60 total days.
 
@@ -28,7 +30,7 @@ Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep en
 
 **Daily operation.** Company upgrades stay out of it, so everyone plays the same war.
 
-**Checked.** All 245 unit tests pass, and plain campaigns on six seeds replay exactly as in alpha.5. Scripted beginners played 60 first campaigns each: players who click at random reach day 5 in 77% of them, up from 20%, and nobody loses on days 1 or 2. Strong scripted play was similar on all three battlefields. A real phone and a real graphics card were not available for these checks.
+**Checked.** All 254 unit tests pass, and plain campaigns on six seeds replay exactly as in alpha.5. Scripted beginners played 60 first campaigns each: players who click at random reach day 5 in 77% of them, up from 20%, and nobody loses on days 1 or 2. `first-truck.cjs` starts a first campaign on six screen sizes and checks that every way to begin sends a truck. Strong scripted play was similar on all three battlefields. A real phone and a real graphics card were not available for these checks.
 
 ## Changes in 2.0.0-alpha.5
 
@@ -256,7 +258,7 @@ node modern/build.cjs
 node roster-test.cjs
 ```
 
-Run `node visual-check.cjs docs/index.html` to check all 51 cargo illustrations, four base defenses and 11 perk pictures across five desktop and touch layouts. For a browser integration test with Chrome installed, run `node test-campaign.cjs War-Is-Good-Business.html` after installing the development tools. Run `node field-orders.cjs docs/index.html` and `node support-depot.cjs docs/index.html` for field orders, four-slot dispatch and automatic upgrades. Run `node day-shop.cjs docs/index.html` for perk purchases and `node base-shop.cjs docs/index.html` for defense sales and phone layouts. Compare a prior build with `node frame-audit.cjs previous.html docs/index.html 0 180`. Set `HQ_MODE=geometry` to show all attachments in the new build while preserving the same combat sequence. Each test uses a fresh browser profile and stages situations including calls, shutdowns and defeat. It saves screenshots in verify. The scenario setup lives outside the game.
+Run `node visual-check.cjs docs/index.html` to check all 51 cargo illustrations, four base defenses and 11 perk pictures across five desktop and touch layouts. For a browser integration test with Chrome installed, run `node test-campaign.cjs War-Is-Good-Business.html` after installing the development tools. Run `node first-truck.cjs War-Is-Good-Business.html` for the first minute of a new player. Run `node field-orders.cjs docs/index.html` and `node support-depot.cjs docs/index.html` for field orders, four-slot dispatch and automatic upgrades. Run `node day-shop.cjs docs/index.html` for perk purchases and `node base-shop.cjs docs/index.html` for defense sales and phone layouts. Compare a prior build with `node frame-audit.cjs previous.html docs/index.html 0 180`. Set `HQ_MODE=geometry` to show all attachments in the new build while preserving the same combat sequence. Each test uses a fresh browser profile and stages situations including calls, shutdowns and defeat. It saves screenshots in verify. The scenario setup lives outside the game.
 
 ### Model pack
 

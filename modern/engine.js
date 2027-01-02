@@ -1044,58 +1044,90 @@ void main(){ vec3 p=vp(uv); vec3 dx=vp(uv+vec2(uPx.x,0.))-p,dx2=p-vp(uv-vec2(uPx
         },
       };
     }
+    // One finger or button moves, two fingers pinch, twist and move together.
     function Xt(b, P) {
-      const o = new Map();
-      let y = !1;
-      const L = () => {
-        const [C, K] = o.values(),
-          z = K.x - C.x,
-          tt = K.y - C.y;
-        return {
-          x: (C.x + K.x) / 2,
-          y: (C.y + K.y) / 2,
-          d: Math.max(20, Math.hypot(z, tt)),
-          a: Math.atan2(tt, z),
-        };
+      const o = new Map(), SLACK = 0.14;
+      let y = !1, held = 0, flick = null, tap = null;
+      const middle = () => {
+        const [C, K = C] = o.values();
+        return { x: (C.x + K.x) / 2, y: (C.y + K.y) / 2, d: Math.max(20, Math.hypot(K.x - C.x, K.y - C.y)), a: Math.atan2(K.y - C.y, K.x - C.x) };
       };
+      const allowed = (C) => !P.allow || P.allow(C);
+      const _ = (C) => {
+        if (!o.delete(C.pointerId)) return;
+        flick = o.size ? null : flick;
+        if (o.size) return;
+        b.classList.remove("drag"), P.hold && P.hold(!1);
+        // A short touch that stays in place is a tap, not a move.
+        if (tap && C.type === "pointerup" && C.timeStamp - tap.t < 1000) P.tap && P.tap(middleOf(C));
+        tap = null;
+        // A finger that leaves the glass while moving gives the map a short push.
+        if (flick && C.type === "pointerup" && C.pointerType === "touch" && C.timeStamp - flick.t < 60) P.flick && P.flick(flick.x, flick.y, middleOf(C));
+        flick = null;
+      };
+      const middleOf = (C) => ({ x: C.clientX, y: C.clientY });
+      const drop = () => { for (const id of [...o.keys()]) _({ pointerId: id, type: "lost" }); };
       b.addEventListener("contextmenu", (C) => C.preventDefault()),
         b.addEventListener("pointerdown", (C) => {
-          (P.allow && !P.allow(C)) ||
-            o.size > 1 ||
-            (b.setPointerCapture(C.pointerId),
-            o.set(C.pointerId, { x: C.clientX, y: C.clientY }),
-            (y = C.button === 2 || C.button === 1),
-            b.classList.add("drag"));
+          // The first finger of a touch means that no other finger is down. Forget any whose end never arrived.
+          if (C.isPrimary) drop();
+          if (!allowed(C) || o.size > 1) return;
+          o.set(C.pointerId, { x: C.clientX, y: C.clientY });
+          try { b.setPointerCapture(C.pointerId); } catch {}
+          (y = C.button === 2 || C.button === 1), (held = 0), (flick = null);
+          tap = o.size === 1 && !y ? { x: C.clientX, y: C.clientY, t: C.timeStamp } : null;
+          b.classList.add("drag"), P.hold && P.hold(!0);
         }),
         b.addEventListener("pointermove", (C) => {
           const K = o.get(C.pointerId);
           if (!K) return;
           // A menu can open while the canvas still has pointer capture.
-          if (P.allow && !P.allow(C)) {
+          if (!allowed(C)) {
             if (b.hasPointerCapture(C.pointerId)) b.releasePointerCapture(C.pointerId);
             _(C);
             return;
           }
+          if (tap && Math.hypot(C.clientX - tap.x, C.clientY - tap.y) > 10) tap = null;
           P.first && P.first(C);
-          const z = C.clientX - K.x,
-            tt = C.clientY - K.y,
-            ht = o.size > 1 ? L() : null;
-          if (((K.x = C.clientX), (K.y = C.clientY), ht)) {
-            const lt = L(),
-              Dt = lt.a - ht.a;
-            P.pinch({
-              from: ht.d,
-              to: lt.d,
-              twist: Math.atan2(Math.sin(Dt), Math.cos(Dt)),
-              dx: lt.x - ht.x,
-              dy: lt.y - ht.y,
-            });
-          } else y && P.turn ? P.turn(z, tt) : P.move(z, tt);
+          const from = middle(), two = o.size > 1, x = C.clientX - K.x, z = C.clientY - K.y;
+          (K.x = C.clientX), (K.y = C.clientY);
+          const to = middle();
+          if (two) {
+            // Fingers never pinch in a straight line. Turn only after a clear twist, without a jump.
+            let twist = Math.atan2(Math.sin(to.a - from.a), Math.cos(to.a - from.a));
+            const before = Math.abs(held) - SLACK;
+            held += twist;
+            const over = Math.abs(held) - SLACK;
+            if (over <= 0) twist = 0;
+            else if (before < 0) { twist = Math.sign(held) * over; held = Math.sign(held) * 9; }
+            P.pinch({ zoom: from.d / to.d, twist, from, to });
+          } else if (y && P.turn) P.turn(x, z);
+          else {
+            const gap = flick ? Math.max(1, C.timeStamp - flick.t) : 16, k = flick ? 0.6 : 1;
+            flick = { t: C.timeStamp, x: (flick?.x || 0) * (1 - k) + (x / gap) * k, y: (flick?.y || 0) * (1 - k) + (z / gap) * k };
+            P.move(from, to);
+          }
         });
-      const _ = (C) => {
-        o.delete(C.pointerId), o.size || b.classList.remove("drag");
-      };
       for (const C of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(C, _);
+      // Some browsers end a touch on another element, or only when the page comes back.
+      if (b.ownerDocument) {
+        const page = b.ownerDocument;
+        for (const C of ["pointerup", "pointercancel"]) page.addEventListener(C, _, !0);
+        page.addEventListener("visibilitychange", drop);
+        // Safari zooms the whole page on a pinch, even one that starts on a button, and then keeps it zoomed.
+        // On a Mac trackpad the same events are the only sign of a pinch.
+        let pad = null;
+        page.addEventListener("gesturestart", (C) => { C.preventDefault(), (pad = !o.size && C.target === b && allowed(C) ? { s: 1, r: 0 } : null); }, { passive: !1 });
+        page.addEventListener("gesturechange", (C) => {
+          C.preventDefault();
+          if (!pad || o.size || !allowed(C) || !(C.scale > 0)) return;
+          const at = middleOf(C);
+          P.first && P.first(C);
+          P.pinch({ zoom: pad.s / C.scale, twist: ((C.rotation - pad.r) * Math.PI) / 180 || 0, from: at, to: at });
+          pad = { s: C.scale, r: C.rotation || 0 };
+        }, { passive: !1 });
+        page.addEventListener("gestureend", (C) => { C.preventDefault(), (pad = null); }, { passive: !1 });
+      }
       P.wheel &&
         b.addEventListener(
           "wheel",

@@ -66,17 +66,24 @@
   const FINISH = Object.freeze({day:3, cash:50});
 
   function contract() {
-    const s = {n:0, first:0, help:-1, far:false, advance:0, done:false};
+    const s = {n:0, first:0, help:-1, far:false, low:false, advance:0, done:false};
     const watch = g => {
       if (s.help < 0 || s.help !== losing(g) && Math.abs(g.lead) > .25) s.help = losing(g);
       s.far = s.help === losing(g) && Math.abs(g.lead) > (s.far ? .1 : .16);
+    };
+    // After the three tasks the goal stays on the screen until the contract pays out.
+    const keep = g => {
+      const far = Math.abs(g.lead) > (s.low ? .2 : .28);
+      s.low = far;
+      return {id:'keep', step:'Day ' + g.day + '/' + FINISH.day, title:far ? name(losing(g)) + ' is losing. Send it anything' : 'Keep both armies fighting', reward:'+' + game.fmt(FINISH.cash), aid:far ? losing(g) : -1, good:-1};
     };
     return {
       state:s, total:TASKS.length,
       view(g) {
         const t = TASKS[s.n];
         if (t?.id === 'behind') watch(g);
-        return t ? {id:t.id, n:s.n + 1, total:TASKS.length, title:t.title(g, s), reward:'+' + game.fmt(t.cash), aid:t.aid(g, s), good:t.good} : null;
+        if (t?.id === 'first' && g.wagons.some(w => w.state !== 'idle')) return {id:'road', n:1, total:TASKS.length, title:'Lunch is on the way. They pay at the gate', reward:'+' + game.fmt(t.cash), aid:-1, good:0};
+        return t ? {id:t.id, n:s.n + 1, total:TASKS.length, title:t.title(g, s), reward:'+' + game.fmt(t.cash), aid:t.aid(g, s), good:t.good} : s.done ? null : keep(g);
       },
       // Returns the task this delivery finished, if any.
       sale(e, g) {

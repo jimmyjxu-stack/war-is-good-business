@@ -227,13 +227,22 @@ test('the first contract pays three tasks in order and finishes on day 3',()=>{
   assert.equal(c.view(g).aid,1);
   assert.equal(c.sale({side:0},g),null);
   assert.equal(c.sale({side:1},g).id,'behind');
-  assert.equal(c.view(g),null);
+  // The goal stays on the screen after the tasks, and points at an army that is losing badly.
+  g.lead=0;assert.deepEqual([c.view(g).id,c.view(g).aid],['keep',-1]);
+  g.lead=.5;assert.equal(c.view(g).aid,1);assert.match(c.view(g).title,/^West is losing/);
   assert.equal(g.purse,purse+30);
   assert.equal(g.profit,0);
   assert.equal(c.dawn(g),null);
   g.day=3;
   assert.equal(c.dawn(g).cash,G.Intro.FINISH.cash);
   assert.equal(c.dawn(g),null);
+  assert.equal(c.view(g),null);
+});
+test('the first task reports the truck on the road instead of asking for another one',()=>{
+  const c=G.Intro.contract(),g=new G.Sim(1);
+  assert.equal(c.view(g).aid,2);
+  g.phase='war';g.send(1,0);
+  assert.deepEqual([c.view(g).id,c.view(g).aid],['road',-1]);
 });
 test('the title battle is built in slices and has both armies fighting',()=>{
   const gen=G.Intro.stage();let n=0,r;

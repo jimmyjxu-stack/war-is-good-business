@@ -216,45 +216,71 @@
       }
       camera(u) {
         const m = this.cam;
-        (m.tdist = ct(m.tdist, 15, 145)),
-          (m.tyaw = ct(m.tyaw, -0.9, 0.9)),
-          (m.tx = ct(m.tx, -52, 52)),
-          (m.tz = ct(m.tz, -28, 51));
+        this.limit(m);
+        // One speed for all four, so a zoom or a turn stays centered on the same spot on the way.
+        // Under a finger the camera follows closely. Otherwise it glides.
+        const pace = m.held ? 30 : 9;
         for (const [I, st, mt] of [
-          ["x", "tx", 9],
-          ["z", "tz", 9],
-          ["dist", "tdist", 8],
-          ["yaw", "tyaw", 8],
+          ["x", "tx", pace],
+          ["z", "tz", pace],
+          ["dist", "tdist", pace],
+          ["yaw", "tyaw", pace],
           ["low", "tlow", 2.2],
         ])
           m[I] = F(m[I], m[st], mt, u);
-        const p = V(V(0.53, 0.85, St(20, 106, m.dist)), 0.3, m.low),
-          r = at.height(m.x, m.z) * 0.6 + 1,
-          t = Math.sin(this.time * 0.21) * 0.006,
-          a = this.shake * this.shake * m.dist * 0.012,
-          e = (ut.noise(this.time * 23, 1) - 0.5) * a,
-          n = (ut.noise(this.time * 23, 9) - 0.5) * a,
-          w = m.yaw + t,
-          R = [m.x + e, r + n, m.z],
-          E = Math.cos(p) * m.dist;
-        m.eye = [R[0] + Math.sin(w) * E, R[1] + Math.sin(p) * m.dist, R[2] + Math.cos(w) * E];
+        const a = this.shake * this.shake * m.dist * 0.012,
+          N = (this.view = this.pose(m.x, m.z, m.dist, m.yaw + Math.sin(this.time * 0.21) * 0.006, m.low,
+            (ut.noise(this.time * 23, 1) - 0.5) * a, (ut.noise(this.time * 23, 9) - 0.5) * a));
+        for (const I of ["eye", "near", "far", "fov", "view", "proj", "vp", "inv", "invP"]) m[I] = N[I];
+      }
+      // How far the camera may go. The far view keeps the battlefield on the screen.
+      reach(dist) {
+        const u = V(1, 0.5, St(75, 145, dist));
+        return { tx: [-52 * u, 52 * u, 9], tz: [9 - 37 * u, 9 + 42 * u, 9] };
+      }
+      // Under a finger the edges give way a little and spring back, so they never feel like a jam.
+      limit(m) {
+        const give = m.held ? 1 : 0;
+        m.tdist = ct(m.tdist, 15 - 2 * give, 145 + 15 * give);
+        const u = this.reach(m.tdist);
+        for (const I of ["tx", "tz"]) m[I] = ct(m[I], u[I][0] - u[I][2] * give, u[I][1] + u[I][2] * give);
+      }
+      // The view from a distance and direction toward a spot on the ground.
+      pose(x, z, dist, yaw, low, e = 0, n = 0) {
+        const p = V(V(0.53, 0.85, St(20, 106, dist)), 0.3, low),
+          R = [x + e, at.height(x, z) * 0.6 + 1 + n, z],
+          E = Math.cos(p) * dist,
+          eye = [R[0] + Math.sin(yaw) * E, R[1] + Math.sin(p) * dist, R[2] + Math.cos(yaw) * E];
+        // Cliffs surround the valley. Rise over one instead of looking out from inside it.
+        eye[1] = Math.max(eye[1], at.height(eye[0], eye[2]) + 4);
         // Shift the projection to keep both bases inside the interactive area.
         const D=this.w/this.h,[side,bottom]=this.framing||[0,0],
           v=2*Math.atan(Math.max(.346/(1-bottom),.526/D/(1-side)));
-        (m.near = Math.max(1, m.dist * 0.12)), (m.far = m.dist + 260), (m.fov = v);
-        const N = (this.view = Octant.lookView({
-          eye: m.eye,
-          at: R,
-          fov: v,
-          aspect: D,
-          near: m.near,
-          far: m.far,
-        }));
+        const N = Octant.lookView({ eye, at: R, fov: v, aspect: D, near: Math.max(1, dist * 0.12), far: dist + 260 });
         N.proj[8]=side;
         N.proj[9]=-bottom+.014;
         N.vp=Octant.mat.mul(N.proj,N.view);
         N.inv=Octant.mat.inv(N.vp);N.invP=Octant.mat.inv(N.proj);
-        (m.view = N.view), (m.proj = N.proj), (m.vp = N.vp), (m.inv = N.inv), (m.invP = N.invP);
+        N.pitch = Math.asin(ct((eye[1] - R[1]) / Math.hypot(eye[0] - R[0], eye[1] - R[1], eye[2] - R[2]), 0, 1));
+        return N;
+      }
+      // Moves the camera so that the ground under one screen point ends up under another.
+      // Zoom and turn happen around that point. Both points are fractions of the canvas.
+      steer(from, to, zoom = 1, turn = 0) {
+        const m = this.cam, before = this.pose(m.tx, m.tz, m.tdist, m.tyaw, m.tlow);
+        // Past the nearest or farthest view, most of the pinch is lost.
+        (m.tdist *= (m.tdist > 145 && zoom > 1) || (m.tdist < 15 && zoom < 1) ? zoom ** 0.3 : zoom), (m.tyaw += turn), this.limit(m);
+        const after = this.pose(m.tx, m.tz, m.tdist, m.tyaw, m.tlow);
+        // Near the horizon a pixel covers a huge distance. Treat such a point as if it were lower on the screen.
+        const top = (N) => (1 - Math.tan(N.pitch - 0.24) * N.proj[5] + N.proj[9]) / 2,
+          sink = Math.max(0, top(before) - from[1], top(after) - to[1]),
+          a = Octant.groundAt(before.inv, from[0], from[1] + sink, 0.5),
+          b = Octant.groundAt(after.inv, to[0], to[1] + sink, 0.5);
+        const u = this.reach(m.tdist), move = (I, d) => {
+          const [lo, hi] = u[I], past = d > 0 ? m[I] + d - Math.max(hi, m[I]) : Math.min(lo, m[I]) - m[I] - d;
+          m[I] += d - Math.sign(d) * Math.max(0, past) * 0.65;
+        };
+        move("tx", a[0] - b[0]), move("tz", a[1] - b[1]), this.limit(m);
       }
       ground(u, m) {
         return Octant.groundAt(this.cam.inv, u, m, 0.5);
@@ -2009,7 +2035,7 @@
           this.drawAll(cast, !0),
           t.disable(t.POLYGON_OFFSET_FILL),
           (a.ms || a.main).bind(),
-          t.clearColor(w.bg[0], w.bg[1], w.bg[2], 1),
+          t.clearColor(...[0.26, 0.244, 0.22].map((v, i) => w.bg[i] + v * (1 - w.night)), 1),
           t.clear(t.COLOR_BUFFER_BIT | t.DEPTH_BUFFER_BIT),
           shown
             .use()

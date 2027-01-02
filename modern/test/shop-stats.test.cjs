@@ -8,7 +8,7 @@ for (const file of ['engine','sim','tech','meta','company','medals','campaign','
 test('shop receipts retain the correct day even if Continue is pressed before the next frame', () => {
   const records = [];
   const noop = () => {};
-  const ui = {init:noop,settings:noop,title:noop,hide:noop,news:noop,dawn:noop,talk:noop,task:noop,medal:noop,ticker:{clear:noop}};
+  const ui = {init:noop,settings:noop,title:noop,hide:noop,news:noop,dawn:noop,talk:noop,calls:noop,task:noop,medal:noop,ticker:{clear:noop}};
   const world = {
     ...WG, UI:ui, Audio:{event:noop,play:noop,setMuted:noop},
     Renderer:class {q = {}; setTier(){} reset(){} event(){}},

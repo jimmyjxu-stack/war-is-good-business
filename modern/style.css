@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 :root{--black:#0d1216;--ink:#171e24;--line:#ffffff23;--fg:#f7f5ee;--quiet:#adb7bb;--gold:#ffab37;--orange:#ff8724;--red:#ff6457;--blue:#55acff;--head:clamp(74px,9.6vh,100px);--dock:clamp(184px,23vh,244px);--pad:clamp(14px,1.9vw,40px);--mono:500 12px/1.2 Plex,monospace;--label:700 14px/1.15 Barlow,sans-serif;color-scheme:dark}
-body{margin:0;background:#0a0f13;color:var(--fg);font:600 18px/1.2 Barlow,sans-serif;user-select:none;overflow:hidden;height:100dvh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{touch-action:pan-x pan-y;margin:0;background:#0a0f13;color:var(--fg);font:600 18px/1.2 Barlow,sans-serif;user-select:none;overflow:hidden;height:100dvh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;outline:none;border:0;background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation;transition:background .17s,color .17s,border-color .17s,filter .17s}
 button:focus-visible,.intel :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 button:active,.hit{transform:scale(.977)}
@@ -824,6 +824,23 @@ article:not(.locked) .cost::before{content:"Cost "}
 @keyframes talk{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 .split button.teach{position:relative;z-index:1;border-color:var(--am);animation:aid 1.1s ease-in-out infinite}
 @keyframes aid{0%,100%{box-shadow:0 0 0 1px #ffbc5659,0 0 0 0 #ffbc5600}50%{box-shadow:0 0 0 2px #ffbc56,0 0 16px 3px #ffbc5680}}
+/* The first truck: a button on each headquarters, a hand at the right buttons, and everything else in the shade. */
+#calls[hidden]{display:none}.tight #talk{visibility:hidden}
+#calls button{position:absolute;left:0;top:0;z-index:2;gap:9px;min-height:54px;padding:7px 14px 7px 11px;border-radius:12px;border:2px solid #ffe2b0;background:#a8322b;color:#fff;text-align:left;box-shadow:0 8px 24px #0009;animation:call 1.3s ease-in-out infinite}
+#field #calls button{pointer-events:none}#calls button.west{background:#1f66a8;animation-delay:.65s}
+#calls svg{width:27px;height:27px}#calls small{display:block;font:700 12px/1.1 Barlow;letter-spacing:.05em;text-transform:uppercase;color:#ffe9cf}#calls b{display:block;font:800 19px/1.1 Barlow;white-space:nowrap}
+#calls i{position:absolute;right:10px;bottom:-21px;color:#fff;filter:drop-shadow(0 0 1px #000) drop-shadow(0 2px 3px #000c)}#calls i svg{width:34px;height:34px;display:block}
+@keyframes call{0%,100%{box-shadow:0 8px 24px #0009,0 0 0 0 #ffbc56cc}50%{box-shadow:0 8px 24px #0009,0 0 0 9px #ffbc5600}}
+#manual .basics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin:0 0 20px;padding:0;list-style:none;counter-reset:n}
+#manual .basics li{counter-increment:n;position:relative;padding:11px 12px 11px 46px;border:1px solid #ffbc5659;border-radius:9px;background:#ffbc560d;font:600 16px/1.3 Barlow;color:#d5dedb}#manual .basics b{color:#fff}
+#manual .basics li::before{content:counter(n);position:absolute;left:12px;top:12px;width:23px;height:23px;border-radius:50%;background:var(--am);color:#15130f;font:800 14px/23px Barlow;text-align:center}
+#goods article,.ops{transition:opacity .4s}
+[data-task=first] #goods article:not(#g0),[data-task=first] .ops{opacity:.26}
+[data-task=first] #notices>#task,[data-task^=other] #notices>#task{font-size:19px;padding:10px 14px}[data-task=first] #guide{color:var(--am);font-weight:700}
+[data-task=first] #g0 .split,[data-task^=other] #g0 .split{position:relative}
+[data-task=first] #g0 .split::after,[data-task^=other] #g0 .split::after{content:"";position:absolute;left:50%;top:calc(100% - 11px);width:36px;height:36px;margin-left:-14px;z-index:3;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' stroke='%23111' stroke-width='1.3' d='M9 11V3.5a1.5 1.5 0 0 1 3 0V10l5.6 1.1a2 2 0 0 1 1.6 2.3L18 20a2 2 0 0 1-2 1.7h-5a2 2 0 0 1-1.6-.8l-4.8-6.3a1.4 1.4 0 0 1 2.1-1.8L9 14.7z'/%3E%3C/svg%3E") center/contain no-repeat;animation:point 1.1s ease-in-out infinite}
+[data-task=other0] #g0 .split::after{left:25%}[data-task=other1] #g0 .split::after{left:75%}
+@keyframes point{50%{translate:0 7px}}
 .pips{display:inline-flex;gap:3px;flex:none}.pips i{width:9px;height:9px;border-radius:50%;background:#ffffff21;box-shadow:inset 0 0 0 1px #ffffff38}
 .pips .g0{background:#c98a54;box-shadow:none}.pips .g1{background:#cfd8dc;box-shadow:none}.pips .g2{background:#ffcb45;box-shadow:0 0 6px #ffcb4599}
 #toasts{position:absolute;left:50%;top:calc(var(--edge) + 132px);transform:translateX(-50%);display:grid;gap:6px;z-index:3;pointer-events:none;justify-items:center}
@@ -877,7 +894,7 @@ html:not(.touch) #goods .sell small{font:600 clamp(11.5px,.88vw,16px)/1.2 Barlow
 .swap{margin-left:auto;margin-right:12px;font:650 15px Barlow;color:#ffd48c;min-height:36px;gap:6px}.swap svg{width:17px;height:17px}.swap:disabled{color:#8d9a99}
 @media(max-width:700px){
  .fields{gap:7px;margin-top:10px}.fields button{height:88px}.fields b{font-size:14px}.fields small{font-size:12px}.fields button>span{left:7px;right:5px;bottom:6px}
- #notices>#task{font-size:14px;padding:7px 9px;gap:8px}#talk img{width:40px;height:40px}#talk span{font-size:15px}
+ #notices>#task{font-size:14px;padding:7px 9px;gap:8px}[data-task=first] #notices>#task,[data-task^=other] #notices>#task{font-size:16px;padding:9px 10px}#calls b{font-size:17px}#talk img{width:40px;height:40px}#talk span{font-size:15px}
  #toasts{top:150px}.medalToast b{font-size:15px}
  .upgrades,.spend{grid-template-columns:1fr}.paints{grid-template-columns:repeat(3,1fr)}.upgrade{min-height:62px;padding:9px 10px}
  .medal{gap:10px}.medal>small{min-width:76px;font-size:13px}.medal div>span{font-size:14px}
@@ -891,6 +908,8 @@ html:not(.touch) #goods .sell small{font:600 clamp(11.5px,.88vw,16px)/1.2 Barlow
  .shop .outlook button{position:sticky;bottom:calc(8px - var(--below,0px));z-index:3;width:100%;box-shadow:0 0 0 9px #121a1a,0 -18px 14px -2px #121a1a}
  .report .actions{flex-wrap:nowrap;gap:6px;padding-block:9px}.report .actions button{flex:1 1 auto;min-width:0;padding-inline:8px;font-size:14px;letter-spacing:.02em;white-space:nowrap}
 }
+@media(max-height:420px){[data-task=first] #notices>#task,[data-task^=other] #notices>#task{font-size:15px;padding:6px 9px}}
+@media(max-width:360px){#calls button>svg{display:none}#calls button{padding-left:13px}}
 @media(max-width:350px){.report .actions{gap:4px}.report .actions .secondary svg{display:none}.report .actions button{padding-inline:4px;font-size:13px;letter-spacing:0}}
 /* Moving through the shop or the report with the Tab key stops above the pinned row, not behind it. */
 #screen:has(.shop),#screen:has(.report){scroll-padding-bottom:116px}

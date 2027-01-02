@@ -29,6 +29,7 @@
       '<path fill="#fff" d="m36 2 5 16 16 6-16 6-5 16-5-16-16-6 16-6Z"/><path fill="#1c487b" d="m36 19 4 5-4 5-4-5Z"/></g>',
     plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',
     cash: '<path d="M3.5 16H2V5h17v1.5M5 9h17v11H5z"/><circle cx="13.5" cy="14.5" r="2.8"/><path d="M7 14.5h.35m12.3 0H20"/>',
+    tap:'<path fill="currentColor" stroke="none" d="M9 11V3.5a1.5 1.5 0 0 1 3 0V10l5.6 1.1a2 2 0 0 1 1.6 2.3L18 20a2 2 0 0 1-2 1.7h-5a2 2 0 0 1-1.6-.8l-4.8-6.3a1.4 1.4 0 0 1 2.1-1.8L9 14.7z"/>',
     truck:'<g fill="currentColor" stroke="none"><path d="M1 3 4 1h16l2 2v11H1zM0 15h22v3H0z"/>'+
       '<path fill-rule="evenodd" d="M23 5h8l4 7 4 1v5H23zm2 2v5h7l-3-5Z"/>'+
       '<path fill="#161e20" opacity=".5" d="M5 4h2v9H5zm6 0h2v9h-2zm6 0h2v9h-2z"/>'+
