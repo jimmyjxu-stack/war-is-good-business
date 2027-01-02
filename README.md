@@ -1,4 +1,4 @@
-# War Is Good Business · Modern Warfare 1.6.5
+# War Is Good Business · Modern Warfare 1.6.6
 
 A 3D logistics game for the browser. You supply both armies. If either headquarters falls, you lose your two biggest customers.
 
@@ -9,6 +9,10 @@ A 3D logistics game for the browser. You supply both armies. If either headquart
 Sell rockets to both armies. Once each HQ faces incoming rockets, sell them both Iron Dome. When the interceptors run out, sell them the refills. The preview shows staged gameplay from v1.6.
 
 Start with $1.3B and 45 seconds per day. Accept a bid, send a convoy and keep enough cash for the next shipment. A sale counts when the truck arrives. Your score is cumulative profit, and the campaign ends when a headquarters falls or you run out of cash and credit.
+
+## Changes in 1.6.6
+
+Campaign stats now show whether a campaign was a restart, how many campaigns a browser has played and its total battle time across all of them. The totals are counted on the device. There is still no player ID. The start screen and field manual say so.
 
 ## Changes in 1.6.5
 
@@ -40,7 +44,7 @@ Open the downloaded HTML in a browser with WebGL 2 and hardware acceleration ena
 
 ## Campaign stats
 
-The [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/) automatically sends play stats to PostHog Cloud in the US. Starting with 1.6.5, the game has no analytics switches and no return-visit tracking. Each campaign and visible page load uses a separate random ID. The new build clears the old return-visit ID when analytics initializes. It honors earlier denials and browser Do Not Track and Global Privacy Control signals. Offline copies, previews and ordinary automated tests send no stats.
+The [hosted game](https://jimmyjxu-stack.github.io/war-is-good-business/) automatically sends play stats to PostHog Cloud in the US. Starting with 1.6.5, the game has no analytics switches and no visitor ID. Each campaign and visible page load uses a separate random ID. The game clears the return-visit ID that older builds stored. Starting with 1.6.6, the browser also keeps running totals of campaigns, restarts, days played and battle time, plus the date and time it last played. It sends the totals with each campaign as whole numbers and never sends the dates. They are not an ID, but someone reading the raw events could match campaigns from one browser by their totals, especially for a frequent player or while few people play. An earlier opt-out or a browser privacy signal stops the totals and deletes any already saved. The game honors earlier denials and browser Do Not Track and Global Privacy Control signals. Offline copies, previews and ordinary automated tests send no stats.
 
 Reports include event times, game version, input type and game day. They exclude names, scores, page URLs and referrers. Requests omit cookies, disable GeoIP enrichment, set the IP property to null and disable person profiles. The service receives connection metadata, including an IP address, when handling requests. The game has no session recording or automatic click capture.
 
@@ -49,7 +53,7 @@ Reports include event times, game version, input type and game day. They exclude
 | Event | What it counts |
 | --- | --- |
 | `wgb_pageview` | One visible page load with stats enabled. Returning to the title or restarting in that tab adds no view. |
-| `wgb_start` | A campaign started. Count distinct `run_id` values for plays. |
+| `wgb_start` | A campaign started. Count distinct `run_id` values for plays. From 1.6.6 it adds `run_n`, `session_run`, `play_days` and `new_day`, explained under [Replays and time per player](#replays-and-time-per-player). |
 | `wgb_dispatch`, `wgb_delivery`, `wgb_upgrade` | First truck sent, first delivery and first upgrade in a campaign. |
 | `wgb_purchase` | Each completed in-game upgrade, defense installation, ammunition refill or executed operation. Group by `category` and `item`. The first upgrade also triggers the milestone above. |
 | `wgb_progress` | One checkpoint at 15, 30 and 45 seconds of each battle day. Use `day` and `checkpoint_seconds` together. |
@@ -57,13 +61,31 @@ Reports include event times, game version, input type and game day. They exclude
 | `wgb_pause`, `wgb_resume` | A battle paused or resumed. A pause records its reason, including backgrounding the tab or opening the field manual. |
 | `wgb_hidden`, `wgb_pagehide` | The page was hidden while already paused or shopping, or the browser signaled a page departure. A departure can be a close, reload or navigation. A cached page (`persisted = true`) may return. Neither event means a confirmed retirement. |
 | `wgb_recall`, `wgb_shutdown`, `wgb_reduced` | First recall, hardware shutdown and automatic graphics reduction in a campaign. |
+| `wgb_studio` | An action in the studio panel, in builds that have one. `action` is `open`, `tip`, `site`, `share_result`, `share_game` or `preview`. Each has its own random ID and no `run_id`. |
 | `wgb_hq`, `wgb_broke`, `wgb_retire` | An HQ fell, the player ran out of credit or the player ended the campaign from Pause. End events include `end_reason` and `days_survived`. A closed tab may have no end event. |
 
 Starting with 1.6.2, `active_seconds` is cumulative real time in a visible, unpaused battle, including time when the player is watching. `game_seconds` is cumulative simulation time and may advance more slowly on a busy device. Use the maximum per `run_id`, never the sum of event values. For campaigns without an ending, the last recorded duration is a lower bound. Browsers can close without sending a final event. Earlier builds can report false retirements on truck returns and miss later events. Exclude those builds when measuring time to quit or Day 2 progression.
 
-From 1.6.5 on, count distinct campaigns. Unique browsers and repeat starts cannot be determined from these IDs. Keep older linked campaigns separate when comparing releases. Exclude test build `0.0.0` and any event with `is_test = true`.
+From 1.6.5 on, count distinct campaigns. Unique browsers and repeat starts cannot be determined from these IDs. From 1.6.6, use the totals below instead. Keep older linked campaigns separate when comparing releases. Exclude test build `0.0.0` and any event with `is_test = true`.
 
-Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For silent checks on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL. To verify ingestion intentionally, load the game in a fresh tab with the exact fragment `#stats-test`. This allows automated verification on the published host and tags every event with `is_test = true`. It never links test campaigns to returning players. Opt-outs and browser privacy signals still apply.
+### Replays and time per player
+
+`active_seconds` is the time in one campaign. `player_minutes` is the time one browser has spent across all of its campaigns. Both count battle time only. Every browser starts from zero on its first campaign in 1.6.6 or later, whatever it played before.
+
+| Property | On | Meaning |
+| --- | --- | --- |
+| `run_n` | `wgb_start` | Which campaign this is for the browser. 1 is its first. |
+| `session_run` | `wgb_start` | Which campaign this is in one sitting. Above 1 is a restart. A sitting ends after 30 minutes without a stats event and survives a page reload. Playing on in a paused campaign after such a break begins a new sitting, so the next start is 2. |
+| `play_days` | `wgb_start` | Calendar days this browser has started a campaign on, in the player's time zone. |
+| `new_day` | `wgb_start` | True for the first campaign of a calendar day. |
+| `player_minutes` | Every campaign event | Whole minutes of battle across every campaign in this browser, this one included. On `wgb_start` it is the total before the campaign. |
+| `player_minutes_from` | Every campaign event | Where the stretch of that total added by this campaign begins. It only moves during a campaign if the player also plays in another tab. |
+
+Each browser passes every count once, even with the game open in two tabs, so totals per player need no ID. Players are starts with `run_n = 1`. Players who came back for a second campaign are starts with `run_n = 2`. Players who returned on a second day are starts with `play_days = 2` and `new_day = true`. Players who reached 30 minutes in total are campaigns with an event where `player_minutes_from` is under 30 and `player_minutes` is 30 or more.
+
+A player here is one browser. A second device, a private window or cleared site data counts as a new player, and Safari can clear the totals after a week without a visit, so returns are more often missed than invented. Totals also move on while requests are blocked or offline, so a count can be skipped: a browser whose first campaign never arrived is missing from players. Up to 15 seconds of battle can be missing when a browser closes without warning. When storage is blocked, the campaign is sent without these properties.
+
+Only the public project token and region belong in `modern/stats-config.json`. Set this file to `null` and rebuild to disable reporting. Access to private reports requires a separate signed-in connection. For silent checks on GitHub Pages, append `?noanalytics`, `?seed=1` or `?war=trial` to the URL. To verify ingestion intentionally, load the game in a fresh tab with the exact fragment `#stats-test`. This allows automated verification on the published host and tags every event with `is_test = true`. Test campaigns keep their own totals and never count toward a player's. Opt-outs and browser privacy signals still apply.
 
 ## Run your first convoy
 

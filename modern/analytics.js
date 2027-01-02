@@ -3,11 +3,12 @@
   'use strict';
   const config = /*PLAY_STATS*/null;
   const isTest = location.hash === '#stats-test';
-  const enabledHere = !!config &&
+  const published = !!config &&
     location.origin === 'https://jimmyjxu-stack.github.io' &&
-    /^\/war-is-good-business\/(index\.html)?$/.test(location.pathname) &&
-    (!navigator.webdriver || isTest) && !navigator.globalPrivacyControl &&
-    ![navigator.doNotTrack, navigator.msDoNotTrack, globalThis.doNotTrack].some(v => v === '1' || v === 'yes' || v === 1) &&
+    /^\/war-is-good-business\/(index\.html)?$/.test(location.pathname);
+  const privacySignal = !!navigator.globalPrivacyControl ||
+    [navigator.doNotTrack, navigator.msDoNotTrack, globalThis.doNotTrack].some(v => v === '1' || v === 'yes' || v === 1);
+  const enabledHere = published && !privacySignal && (!navigator.webdriver || isTest) &&
     !['seed','war','noanalytics'].some(k => new URLSearchParams(location.search).has(k)) &&
     typeof globalThis.crypto?.randomUUID === 'function';
 
@@ -18,13 +19,20 @@
     ['fall','hq'], ['broke','broke'], ['reduced','reduced']
   ]);
   const endings = new Map([['hq','hq_fell'], ['broke','credit_exhausted'], ['retire','retired']]);
+  const studioActions = new Set(['open','tip','site','share_result','share_game','preview']);
   const pending = new Set();
+  // Running totals for this browser, kept on the device. Only small whole numbers
+  // leave it. A live check keeps its own totals so it never counts as a player.
+  const TOTALS = isTest ? 'totals-test' : 'totals', SITTING_MS = 30 * 60e3;
   // No new analytics preferences or visitor IDs. Keep earlier denials in force.
   let allowed = enabledHere && storage.get('enabled', true) === true;
   let campaign = null, viewed = false;
-  if (enabledHere) {
+  if (enabledHere || (published && privacySignal)) {
     storage.remove('visitor');
     storage.remove('remember');
+    if (!allowed) storage.remove(TOTALS);
+  }
+  if (enabledHere) {
     addEventListener('storage', event => {
       // An older open tab can still withdraw permission. Never resume an
       // interrupted run or attach later milestones to a different campaign.
@@ -32,6 +40,7 @@
       if (event.key !== null && storage.get('enabled', false) === true) return;
       allowed = false;
       campaign = null;
+      storage.remove(TOTALS);
       for (const request of pending) request.abort();
       pending.clear();
     });
@@ -102,6 +111,52 @@
     campaign.activeMs = elapsed(performance.now());
     campaign.since = null;
   }
+  const whole = (value, top) => Number.isFinite(value) && value > 0 ? Math.min(Math.floor(value), top) : 0;
+  const localDay = now => {
+    const d = new Date(now);
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  };
+  // Read, change and save in one step, because another tab may have added to the
+  // totals. Returns null when the browser keeps nothing, so that a private window
+  // without storage does not report every campaign as someone's first.
+  function addUp(change) {
+    const now = Date.now(), saved = storage.get(TOTALS, null) || {};
+    const totals = {runs:whole(saved.runs, 1e6), sitting:whole(saved.sitting, 1e6), days:whole(saved.days, 1e6),
+      day:typeof saved.day === 'string' ? saved.day : '',
+      ms:Number.isFinite(saved.ms) && saved.ms > 0 ? saved.ms : 0, seen:Number.isFinite(saved.seen) ? saved.seen : 0};
+    // A long gap ends the sitting, whatever the first event after it is.
+    if (Math.abs(now - totals.seen) >= SITTING_MS) totals.sitting = 0;
+    change(totals, now);
+    totals.seen = now;
+    storage.set(TOTALS, totals);
+    return storage.get(TOTALS, null)?.seen === now ? totals : null;
+  }
+  // Battle time in every campaign this browser has played, this one included.
+  // The second number is where the stretch this campaign added begins. It moves up
+  // when a campaign in another tab has added time, so no minute is reported twice.
+  function playerMinutes() {
+    const active = elapsed(performance.now()), added = Math.max(0, active - campaign.counted);
+    const totals = addUp(t => {
+      if (t.ms !== campaign.total) campaign.from = t.ms;
+      campaign.total = t.ms += added;
+      // Playing on after a long gap begins a sitting, so the next start is a restart.
+      if (added) t.sitting ||= 1;
+    });
+    campaign.counted = active;
+    return totals ? {player_minutes:whole(totals.ms / 60e3, 99999),
+      player_minutes_from:whole(campaign.from / 60e3, 99999)} : {};
+  }
+  function countStart() {
+    let newDay = false;
+    const totals = addUp((t, now) => {
+      const today = localDay(now);
+      t.sitting++;
+      t.runs++;
+      if ((newDay = t.day !== today)) { t.days++; t.day = today; }
+    });
+    return totals ? {run_n:whole(totals.runs, 999), session_run:whole(totals.sitting, 999),
+      play_days:whole(totals.days, 999), new_day:newDay} : {};
+  }
   const repeating = new Set(['purchase','progress','pause','resume','hidden','pagehide']);
   function write(kind, day, extra = {}) {
     if (!repeating.has(kind)) {
@@ -113,7 +168,7 @@
     const properties = {run_id,day,device,linked:false,
       active_seconds:kind === 'start' ? 0 : Math.round(elapsed(performance.now())) / 1000,
       game_seconds:Math.round(((day - 1) * game.TUNE.DAY + campaign.clock) * 1000) / 1000,
-      ...extra};
+      ...playerMinutes(), ...extra};
     if (kind === 'dawn') properties.days_survived = day;
     if (endings.has(kind)) {
       properties.end_reason = endings.get(kind);
@@ -131,9 +186,9 @@
       try {
         const run_id = crypto.randomUUID();
         campaign = {sent:new Set(), run_id,
-          day:1, clock:0, next:15, activeMs:0, since:performance.now(),
+          day:1, clock:0, next:15, activeMs:0, counted:0, since:performance.now(),
           device:matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'};
-        write('start', 1);
+        write('start', 1, countStart());
       } catch { campaign = null; }
     },
     progress(day, clock) {
@@ -155,6 +210,12 @@
       if (!campaign || campaign.since !== null || document.hidden || campaign.inShop) return;
       campaign.since = performance.now();
       write('resume', campaign.day);
+    },
+    // The studio panel works with no campaign running, so like a page load each
+    // action has its own random ID and is never tied to a campaign.
+    studio(action) {
+      if (!allowed || !studioActions.has(action)) return;
+      void send('studio', crypto.randomUUID(), {action}).catch(() => {});
     },
     hidden() {
       if (campaign) write('hidden', campaign.day);
