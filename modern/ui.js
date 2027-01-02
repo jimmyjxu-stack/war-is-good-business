@@ -95,7 +95,7 @@
   if(manual.open)return manual.close();
   const game=U.game,g=game.sim;
   was=game.mode==='play'&&!game.paused&&g.phase==='war';if(was)UI.act.pause('manual');
-  manual.innerHTML='<button id="exitHelp" class="x" aria-label="Close manual">'+icon('close')+'</button>'+top('Modern warfare')+
+  manual.innerHTML='<button id="exitHelp" class="x" aria-label="Close manual">'+icon('close')+'</button>'+top(U.BRAND.name.replace('&','&amp;'))+
   '<h2>Field manual</h2><p>Sell to both armies for as many days as possible. Each day lasts 45 seconds. Prices use millions (M), billions (B) and trillions (T). The leader pays more. Supply its opponent before either headquarters falls. Your score is total profit.</p>'+
   '<div class="manualgrid"><div><h3>Dispatch</h3><p>Pay the cargo cost up front. Each button shows your profit on delivery.'+(touch?'':' The bid appears below it.')+' A gold border marks a premium order. Repeated sales lower demand. Returning trucks become available when parked. A truck lost to crossfire takes five seconds to replace. Undelivered cargo is lost.</p>'+
   '<h3>Control the front</h3><p>Send logistics to recruit, weapons for damage, exoskeletons for protection and firepower to stop tanks. During an outbreak, any logistics delivery restarts recruiting. Only a few infantry can attack an HQ at once. Tanks bypass that limit, fire at enemy armor and overrun infantry in their path. From day 4, each weapons delivery includes two single-use anti-tank launchers. Crews need a clear shot. Wrecks block direct fire. A destroyed launcher takes 9 seconds to rebuild. A destroyed CIWS battery takes 12.</p>'+
@@ -466,11 +466,9 @@
   title(best,meta,company,medals){
    const daily=meta.today(),career=meta.career(),fresh=!career.campaigns,ready=fresh?0:company.affordable().length;
    this.show('<div class="cover"></div><div id="dust"></div>'+this.utility('<button data-a="studio">'+icon('heart')+'<span>'+U.studio.title+'</span></button>')+'<div class="titleGroup">'+
-    '<div class="brandlock"><div class="edition">'+emblem+'<span>Modern warfare</span></div>'+
-    '<h1><span>War is good</span><b>Business</b></h1></div>'+
-    '<p>Supply both armies. Profit from the fighting.<br>If either side wins, you’re out of business.</p>'+
+    '<div class="brandlock"><h1 class="logo">'+window.logo+'</h1></div><p>'+U.BRAND.tagline+'</p>'+
     // A new player gets one decision. The rest opens after the first campaign.
-    (fresh?'<div class="actions first">'+button('start','Start selling','Enter')+'</div>':
+    (fresh?'<div class="actions first">'+button('start','Open the shop','Enter')+'</div>':
     '<div class="actions">'+button('start','Start campaign','Enter')+
      '<button class="secondary" data-a="office"><span>Head office</span>'+(ready?'<i class="count" aria-label="'+ready+' upgrades ready">'+ready+'</i>':kbd('O'))+'</button>'+
      button('daily','Daily operation','D','secondary')+button('help','Field manual','?','secondary')+'</div>'+(company.theaters().filter(t=>t.open).length>1?fieldTiles(company):'')+

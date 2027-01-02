@@ -853,7 +853,7 @@
     // Measured behind the painted cover, so a slow device never sees a battle that is taken away again.
     const MEASURED = gt.has("live") ? 3 : 13;
     const backdrop = {
-      gen: null, sim: null, shown: 0, time: 0, slow: 0, off: gt.has("cover") || calm,
+      gen: null, sim: null, shown: 0, time: 0, slow: 0, off: !gt.has("live"),
       steps: Octant.fixedSteps(W),
       open() {
         this.time = this.shown = this.slow = 0;
