@@ -12,7 +12,7 @@ function load({code=source,touch=false,share,clipboard,plain=false}={}){
     setTimeout:fn=>{waits.push(fn)},window:{emblem:''},icon:()=>'',
     document:{querySelector:()=>null,body:{append(){}},execCommand:()=>plain,
       createElement:()=>({style:{},select(){},remove(){}})},
-    WG:{touch,fmt:n=>'$'+n,rank:()=>({name:'Arms Dealer'}),stats:{studio:a=>counted.push(a)}}};
+    WG:{BRAND:{name:'Arms & Charms',tagline:'One shop. Sell to both.'},touch,fmt:n=>'$'+n,rank:()=>({name:'Arms Dealer'}),stats:{studio:a=>counted.push(a)}}};
   vm.runInNewContext(code,mock);
   return {studio:mock.WG.studio,counted,waits,WG:mock.WG};
 }
@@ -32,8 +32,8 @@ test('a result shows who led at the end of each day, never earlier in it',()=>{
 test('the shared text names the daily operation or the scenario and handles a one-day war',()=>{
   const {studio}=load();
   const g={day:1,profit:5,cause:{name:'Bunker Race'},history:war(1,()=>-.5)};
-  assert.equal(studio.result(g,'2027-01-01'),'War Is Good Business · Daily operation 2027-01-01\n1 day · $5 profit · Arms Dealer\n🟦');
-  assert.equal(studio.result({...g,day:3,history:[]},undefined),'War Is Good Business · Bunker Race\n3 days · $5 profit · Arms Dealer');
+  assert.equal(studio.result(g,'2027-01-01'),'Arms & Charms · Daily operation 2027-01-01\n1 day · $5 profit · Arms Dealer\n🟦');
+  assert.equal(studio.result({...g,day:3,history:[]},undefined),'Arms & Charms · Bunker Race\n3 days · $5 profit · Arms Dealer');
 });
 test('sharing copies on desktop, opens the share sheet on touch and counts only what went out',async()=>{
   const sent=[];

@@ -92,6 +92,9 @@ void main(){
 #ifdef SNOW
   float id=float(gl_VertexID); if((id>=uGroves.x&&id<uGroves.y)||(id>=uGroves.z&&id<uGroves.w))p=vec3(0.,-9.,0.); // no date palms here
 #endif
+#ifdef MEADOW
+  float id=float(gl_VertexID); if((id>=uGroves.x&&id<uGroves.y)||(id>=uGroves.z&&id<uGroves.w))p=vec3(0.,-9.,0.); // nor here
+#endif
   gl_Position=uVP*vec4(p,1.);
 }`.replace(
       "mat2 rot",
@@ -186,6 +189,20 @@ void main(){
 #else
     alb*=pt*pt*(.87+.2*g);
 #endif
+#ifdef MEADOW
+    { // a storybook lawn: clover on the magic side, mown stripes on the other, sand where the road runs
+      vec4 m=texture(uMap,uv)*(1.-fade); float grit=vn(w*6.3),low=vn(w*.13+4.),side=smoothstep(-5.,5.,w.x+(low-.5)*12.);
+      vec3 grass=mix(vec3(.115,.30,.05),vec3(.25,.47,.075),smoothstep(.15,.85,low*.6+g*.4));
+      grass*=mix(vec3(.86,.94,1.9),vec3(1.16,1.02,.72),side)*(1.+.085*side*smoothstep(-.25,.25,sin(w.x*.8))-.04*side);
+      vec2 cell=floor(w*1.15),at=fract(w*1.15)-.5-(vec2(h21(cell+2.),h21(cell.yx+6.))-.5)*.6; float seed=h21(cell+31.);
+      float bloom=step(.80,seed)*(1.-smoothstep(.07,.115,length(at)))*(1.-smoothstep(.1,.3,m.g+m.b));
+      grass=mix(grass,mix(seed>.9?vec3(.86,.42,.95):vec3(.95,.9,1.),seed>.9?vec3(1.,.72,.12):vec3(1.,.97,.85),side),bloom*.9);
+      vec3 dirt=mix(vec3(.37,.235,.12),vec3(.52,.35,.18),g)*(.9+.2*grit),sand=mix(vec3(.66,.47,.23),vec3(.80,.60,.33),g*.6+grit*.3)*(1.-.2*m.r);
+      float worn=smoothstep(.34,.8,m.g*(.62+.75*g)+.18*grit-.1);
+      alb=mix(mix(grass,dirt,worn*(1.-m.b)),sand,smoothstep(.3,.7,m.b+(grit-.5)*.34));
+      pt=mix(vec3(.5,.57,.45),vec3(.5),max(worn,m.b)); rough=.9;
+    }
+#endif
     float sc=texture(uScorch,uv).r*(1.-fade);
     float near=1.-smoothstep(.03,.13,max(length(dFdx(w)),length(dFdy(w))));
     if(near>0.){
@@ -248,6 +265,17 @@ void main(){
     }else if(vPart<-.5)alb=mix(alb*vec3(.9,.97,1.07),cap,smoothstep(.75,.93,n.y)*smoothstep(1.,1.7,vP.y)*smoothstep(.36,.52,vn(vP.xz*.8+3.)*.8+.2*vn(vP.xz*5.)));
   }
 #endif
+#ifdef MEADOW
+  if(vType!=13){ float side=smoothstep(-4.,4.,vP.x),l=dot(alb,vec3(.3,.55,.15));
+    if(vType==18){ // violet rock on one side, biscuit on the other, and turf on every ledge
+      alb=(.10+l*1.25)*mix(vec3(.62,.44,1.02),vec3(1.16,.70,.42),side);
+      alb=mix(alb,mix(vec3(.20,.40,.16),vec3(.33,.50,.09),side),smoothstep(.52,.72,normalize(vN).y+(vn(vP.xz*1.3+vP.y)-.5)*.3));
+    }else if(vType==5)alb=(.06+l*1.7)*mix(vec3(.82,.38,1.05),vec3(.55,1.,.25),side);
+    else if(vType==10)alb=mix(alb,vec3(.07,.40,.56)*(.7+2.2*l),.8);
+    else if(vPart>.2&&vPart<.3)alb=(.05+l*1.9)*mix(mix(vec3(.60,.30,1.05),vec3(1.05,.40,.80),step(.5,h21(floor(vP.xz*.2)))),vec3(.32,.86,.30),side);
+    else if(vPart<-.5&&abs(vP.z+3.)<16.5&&abs(vP.x)<41.&&vP.y<2.)alb=mix(vec3(.28,.17,.09),vec3(.50,.34,.18),smoothstep(.02,.3,l));
+  }
+#endif
 #ifdef NIGHT
   vec3 lit=alb; // lamps show the true colour that moonlight drains away
   bool ground=vPart<.5||vType==13;
@@ -289,6 +317,9 @@ void main(){
     float haze=smoothstep(.21,.74,fb(vP.xz*.2-vec2(uTime*.24,0.)));
     c+=vec3(.074,.153,.012)*haze*veil*uPulse.w;
   }
+#ifdef MEADOW
+  c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.2);
+#endif
   float fog=smoothstep(46.,126.,length(vP.xz));c=mix(c,uBg+vec3(.26,.244,.22)*(1.-uNight),fog);
   o=vec4(c,1.);
 }`),

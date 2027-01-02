@@ -466,7 +466,7 @@
   title(best,meta,company,medals){
    const daily=meta.today(),career=meta.career(),fresh=!career.campaigns,ready=fresh?0:company.affordable().length;
    this.show('<div class="cover"></div><div id="dust"></div>'+this.utility('<button data-a="studio">'+icon('heart')+'<span>'+U.studio.title+'</span></button>')+'<div class="titleGroup">'+
-    '<div class="brandlock"><h1 class="logo">'+window.logo+'</h1></div><p>'+U.BRAND.tagline+'</p>'+
+    '<div class="brandlock"><h1 class="logo">'+window.logo+'</h1></div><div class="banter" aria-hidden="true"></div><p class="tagline">'+U.BRAND.tagline+'</p>'+
     // A new player gets one decision. The rest opens after the first campaign.
     (fresh?'<div class="actions first">'+button('start','Open the shop','Enter')+'</div>':
     '<div class="actions">'+button('start','Start campaign','Enter')+
@@ -475,6 +475,7 @@
     '<div class="dailyNote">'+icon('sun')+'<span>Today · <b>'+causeName(daily.cause)+'</b>'+(daily.best!==null?' · Your best '+cash(daily.best):' · Not played yet')+(daily.streak>1?' · '+daily.streak+'-day streak':'')+'</span></div>')+
     (U.stats.allowed?'<small class="statsNote">Campaign stats go to PostHog. Each run gets a new ID.</small>':'')+
     (best>0?'<div class="record">'+icon('star')+'<span>Best profit <b>'+cash(best)+'</b> · '+U.rank(best).name+(career.longest?' · Longest war '+career.longest+' days':'')+'</span></div>':'')+'</div>');
+    U.Story?.banter(el('screen').querySelector('.banter'));
     el('dust').innerHTML=Array.from({length:33},(_,i)=>'<i style="left:'+(20+Math.random()*80)+'%;animation-delay:-'+Math.random()*14+'s;animation-duration:'+(6+Math.random()*12)+'s"></i>').join('');
   },
   pause(g){

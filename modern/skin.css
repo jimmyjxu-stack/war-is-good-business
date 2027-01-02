@@ -34,10 +34,11 @@ button:focus-visible,.intel :focus-visible{outline:3px solid #fff;outline-offset
 .logo{display:block;width:min(560px,58vw,74vh);height:auto;filter:drop-shadow(0 10px 14px #2a125055);animation:logo .6s cubic-bezier(.3,1.7,.5,1)}
 .logo svg{width:100%;height:auto}
 @keyframes logo{from{transform:scale(.8) rotate(-3deg);opacity:0}}
-.titleGroup p{margin:2vh 0 2.2vh;color:#fff;font:700 clamp(18px,1.6vw,26px)/1.25 Fredoka,sans-serif;text-shadow:0 2px 0 var(--ink),0 0 10px #2a1250,0 0 3px #2a1250}
+.titleGroup .tagline{margin:2vh 0 2.2vh;color:#fff;font:700 clamp(18px,1.6vw,26px)/1.25 Fredoka,sans-serif;text-shadow:0 2px 0 var(--ink),0 0 10px #2a1250,0 0 3px #2a1250}
 .titleGroup .actions{justify-content:center;gap:12px;width:100%}
 .titleGroup .actions.first .primary,.titleGroup .actions .primary{min-width:min(340px,80vw);font-size:clamp(24px,2vw,32px);height:clamp(62px,9vh,84px);border-radius:24px}
-.titleGroup .primary.wait{display:flex;align-items:center;justify-content:center}
+.titleGroup .actions.first .primary{justify-content:center}
+.titleGroup .primary.wait{text-transform:none;opacity:1;filter:none;display:flex;align-items:center;justify-content:center}
 .statsNote,.record,.dailyNote{text-align:center;justify-content:center;color:#fff}
 .statsNote{margin-top:12px;font-size:14px;color:#fff;text-shadow:0 1px 3px #2a1250,0 0 6px #2a1250}
 .record,.dailyNote{text-shadow:0 1px 3px #2a1250,0 0 6px #2a1250;margin-top:10px}
@@ -50,6 +51,24 @@ button:focus-visible,.intel :focus-visible{outline:3px solid #fff;outline-offset
  .titleGroup .actions .secondary{flex:1 1 40%}
  .title #screen>.utility{left:4vw;right:4vw;top:2vh;justify-content:space-between}
 }
+
+/* The characters talk on the title picture. Each bubble hangs over its speaker. */
+.banter{position:fixed;inset:0;pointer-events:none;z-index:0}
+.banter .bubble{position:absolute;margin:0;text-shadow:none;width:max-content;max-width:min(260px,23vw);padding:9px 15px 11px;border:3px solid var(--ink);border-radius:20px;background:var(--cream);color:var(--ink);font:600 clamp(15px,1.25vw,19px)/1.2 Fredoka,sans-serif;text-align:left;letter-spacing:0;text-wrap:balance;box-shadow:0 4px 0 var(--ink);animation:bubble .3s cubic-bezier(.3,1.6,.5,1)}
+.bubble b{display:block;font-size:.8em;margin-bottom:1px;color:#6a2fd0}.bubble.human b{color:#a8480a}.bubble.till b{color:#0b6f5d}
+.bubble:after{content:"";position:absolute;bottom:-13px;left:calc(50% - 10px);width:20px;height:14px;background:var(--cream);clip-path:polygon(0 0,100% 0,50% 100%);filter:none}
+.bubble:before{content:"";position:absolute;bottom:-19px;left:calc(50% - 14px);width:28px;height:19px;background:var(--ink);clip-path:polygon(0 0,100% 0,50% 100%)}
+.banter .bubble.mystic{left:20%;bottom:60%;translate:-50% 0}.banter .bubble.human{left:78%;bottom:58%;translate:-50% 0}
+.banter .bubble.till{left:69.5%;bottom:57%}.bubble.till:after,.bubble.till:before{left:-13px;bottom:16px;width:14px;height:20px;clip-path:polygon(100% 0,100% 100%,0 50%)}.bubble.till:before{left:-19px;bottom:12px;width:19px;height:28px}
+@keyframes bubble{from{scale:.7;opacity:0}}
+@media(max-aspect-ratio:4/5){
+ .banter .bubble{max-width:min(70vw,330px);bottom:56.5%}
+ .banter .bubble.mystic{left:4vw;translate:0 0}.banter .bubble.human{left:auto;right:4vw;translate:0 0}.banter .bubble.till{left:50%;bottom:53.5%;translate:-50% 0}
+ .bubble.mystic:after{left:34px}.bubble.mystic:before{left:30px}.bubble.human:after{left:auto;right:34px}.bubble.human:before{left:auto;right:30px}
+ .bubble.till:after{left:calc(50% - 10px);bottom:-13px;width:20px;height:14px;clip-path:polygon(0 0,100% 0,50% 100%)}.bubble.till:before{left:calc(50% - 14px);bottom:-19px;width:28px;height:19px;clip-path:polygon(0 0,100% 0,50% 100%)}
+}
+@media(max-aspect-ratio:4/5) and (max-height:700px){.logo{width:72vw}.titleGroup .tagline{font-size:16px;margin:1vh 0 1.4vh}.banter .bubble{max-width:88vw;padding:6px 12px 8px;font-size:14px}.bubble b{display:inline;margin-right:6px}}
+@media(max-height:530px){.banter{display:none}}
 
 /* Panels: a cream sticker edge inside an ink line, like the logo. */
 .page,dialog{background:radial-gradient(120% 70% at 50% 0,#5a30a3,var(--plum) 45%,var(--ink));border:5px solid var(--cream);border-radius:28px;box-shadow:0 0 0 4px var(--ink),0 12px 0 4px #1d0a3a,0 26px 60px #1d0a3a99;color:var(--cream)}

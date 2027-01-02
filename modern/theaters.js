@@ -112,6 +112,28 @@
     },
   };
 
+  // The Meadow belongs to the two-world war, so it is not on the campaign's list.
+  const meadow = {
+    ...river, id: 'meadow', name: 'The Meadow',
+    note: 'The nice bit of grass between two worlds. Everyone wants it. Nobody mows it.',
+    shader: 'MEADOW',
+    sky: [
+      [0, [2.35, 1.95, 1.60], [0.56, 0.60, 0.80], [0.36, 0.38, 0.28], [0.34, 0.30, 0.46]],
+      [0.35, [2.45, 2.20, 1.85], [0.55, 0.66, 0.84], [0.36, 0.40, 0.28], [0.30, 0.38, 0.52]],
+      [0.7, [2.60, 1.85, 1.35], [0.60, 0.55, 0.76], [0.40, 0.36, 0.28], [0.44, 0.27, 0.36]],
+      [1, [2.35, 1.95, 1.60], [0.56, 0.60, 0.80], [0.36, 0.38, 0.28], [0.34, 0.30, 0.46]],
+    ],
+    arc: [-0.55, -0.35, 0.86, 0.12],
+    dark: [0, 2, 3, 4, 5],
+    glow: null,
+    tint: [1.06, 1.03, 1.05],
+    powder: [0.62, 0.5, 0.32],
+    groves: false,
+    wet: false,
+    map: {width: 496, height: 304, draw: ploughed},
+    scatter: {'pine-a': winter.scatter['pine-a'], 'pine-b': winter.scatter['pine-b'], 'pine-c': winter.scatter['pine-c']},
+  };
+
   // Ground maps cover the painted valley, x from -HX to HX and z from -HZ to HZ.
   const each = (width, height, f) => {
     const {HX, HZ} = WG.World, out = new Uint8Array(width * height * 4);
@@ -156,8 +178,8 @@
     });
   }
 
-  const looks = new Map([river, night, winter].map(look => [look.id, look]));
-  WG.THEATERS = [...looks.values()].map(({id, name, note, level, brief, rules}) => ({id, name, note, level, brief, ...rules && {rules}}));
+  const looks = new Map([river, night, winter, meadow].map(look => [look.id, look]));
+  WG.THEATERS = [river, night, winter].map(({id, name, note, level, brief, rules}) => ({id, name, note, level, brief, ...rules && {rules}}));
   WG.theater = id => looks.get(id) || river;
   // The daily operation moves to the next battlefield every UTC day, open or not.
   WG.dailyTheater = key => WG.THEATERS[(Math.floor(Date.parse(key) / 864e5) || 0) % WG.THEATERS.length].id;

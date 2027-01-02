@@ -10,7 +10,7 @@ const publicStats=stats && {region:stats.region,token:stats.token,build:require(
 // Bundle exactly the art in the current catalog and fail the build on a missing tier.
 for(const file of ['brand','engine','sim','tech'])require('./'+file+'.js');
 const catalog=[...WG.hardware.map(item=>item.art), ...WG.DEFENSES.map(d=>'defense-'+d.id), ...WG.UPGRADES.map(u=>'upgrade-'+u.id)];
-for(const f of fs.readdirSync(__dirname+'/assets'))if(/^(theater|general)-[a-z]+\.webp$/.test(f))catalog.push(f.slice(0,-5));
+for(const f of fs.readdirSync(__dirname+'/assets'))if(/^(theater|general|cast)-[a-z]+\.webp$/.test(f))catalog.push(f.slice(0,-5));
 for(const key of new Set(catalog))art[key]=data('assets/'+key+'.webp','image/webp');
 // Embed the small MP3 copy of a sound when there is one. See sound-build.cjs.
 for(const f of fs.readdirSync(__dirname+'/sfx').filter(f=>f.endsWith('.wav'))){
@@ -22,7 +22,7 @@ const fonts=[['Titan',400,'titan'],['Fredoka','500 700','fredoka']].map(([name,w
 const pack=(name,file)=>fs.existsSync(path.join(__dirname,file))?'window.'+name+'=Uint8Array.from(atob("'+read(file).toString('base64')+'"),c=>c.charCodeAt(0));\n':'';
 const shared=pack('packBytes','pack.bin')+pack('borrowedBytes','borrowed.bin');
 const mark=str('mark.svg'),logo=str('logo.svg').trim(),plain=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;'),code=shared+'window.art='+JSON.stringify(art)+';window.emblem='+JSON.stringify(mark)+';window.logo='+JSON.stringify(logo)+';window.unitSounds='+JSON.stringify(sounds)+';window.rosterBytes=Uint8Array.from(atob("'+read('roster.bin').toString('base64')+'"),c=>c.charCodeAt(0));\n'+
-['brand','engine','borrowed','traffic','freight','sim','tech','rift-text','rift','rift-battle','meta','company','medals','campaign','deals','intro','shaders','models','satellite','roster','theaters','renderer','audio','icons','chart','analytics','ui','studio','controller'].map(f=>store(str(f+'.js')).replace('/*ROSTER*/',()=>str('roster.glsl')).replace('/*PLAY_STATS*/null',()=>JSON.stringify(publicStats))).join('\n;\n');
+['brand','engine','borrowed','traffic','freight','sim','tech','rift-text','rift','rift-battle','meta','company','medals','campaign','deals','intro','shaders','models','satellite','roster','theaters','renderer','audio','icons','chart','analytics','story','ui','studio','controller'].map(f=>store(str(f+'.js')).replace('/*ROSTER*/',()=>str('roster.glsl')).replace('/*PLAY_STATS*/null',()=>JSON.stringify(publicStats))).join('\n;\n');
 const credits='Based on War Is Good Business by ltogniolli, adapted from the supplied HTML and Octant engine.\nTitle picture made with models by Kay Lousberg (KayKit) and Kenney, both CC0.\n'+['titanone','fredoka'].map(f=>str('fonts/'+f+'-OFL.txt')).join('\n');
 const pictures={TITLE_WIDE:'title-wide',TITLE_TALL:'title-tall'};
 const styles=(str('style.css')+'\n'+str('skin.css')).replace(/url\((TITLE_\w+)\)/g,(_,key)=>'var(--'+key.toLowerCase().replace('_','-')+')');
