@@ -123,9 +123,10 @@
     }
     void send(kind, run_id, properties).catch(() => {});
   }
-  // Rift War reports rounds, research, goals, collapses and the first trade.
+  // Rift War reports the first truck, rounds, research, goals, collapses and the first trade.
   function duel(type, day, info) {
     if (type === 'round') write('round', day);
+    else if (type === 'dispatch') write('dispatch', day);
     else if (type === 'research' && game.RIFT.byId[info.id]) write('research', day, {item:info.id});
     else if (type === 'goal' && game.RIFT.GOALS.some(g => g.id === info.id)) write('goal', day, {item:info.id});
     else if (type === 'fall') write('collapse', day, {side:game.RIFT.SIDES[info.side]?.id});

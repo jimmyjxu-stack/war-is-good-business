@@ -11,7 +11,8 @@ function client({href=gameURL,navigator={},touch=false,storage=new Map(),configu
   let now=1700000000000;
   const mock={
     location:new URL(href), navigator, crypto, performance:{now:()=>now}, Date:class extends Date{static now(){return now}},
-    WG:{TUNE:{DAY:45},UPGRADES:[{id:'axle'},{id:'orders'}],DEFENSES:[{id:'dome'}]},
+    WG:{TUNE:{DAY:45},UPGRADES:[{id:'axle'},{id:'orders'}],DEFENSES:[{id:'dome'}],
+      RIFT:{TUNING:{ROUND:60},byId:{tank:{},golem:{}},GOALS:[{id:'first'}],SIDES:[{id:'mystic'},{id:'human'}]}},
     matchMedia:()=>({matches:touch}), AbortController, URLSearchParams, setTimeout, clearTimeout,
     document:{hidden},addEventListener:(name,fn)=>listeners[name]=fn,
     Octant:{store:()=>({
@@ -268,4 +269,24 @@ test('No sharing controls or tracking preference setters are exposed',()=>{
   const ui=fs.readFileSync(path.resolve(__dirname,'../ui.js'),'utf8');
   assert.doesNotMatch(ui,/shareStats|returnStats|Count return visits|Share play stats/i);
   assert.match(ui,/PostHog/);
+});
+
+test('Rift War runs carry their mode and report rounds, research, goals, collapses and the first trade',()=>{
+  const {stats,events,advance}=client();
+  stats.start({mode:'duel',resumed:true,round:6});
+  assert.equal(events.at(-1).properties.mode,'duel');
+  assert.equal(events.at(-1).properties.resumed,true);
+  assert.equal(events.at(-1).properties.day,6);
+  assert.equal(events.at(-1).properties.game_seconds,300);
+  advance(4000);
+  stats.event('dispatch',6,{});stats.event('dispatch',6,{});
+  stats.event('research',6,{id:'tank'});stats.event('research',6,{id:'golem'});stats.event('research',6,{id:'made-up'});
+  stats.event('goal',6,{id:'first'});stats.event('trade',6,{});stats.event('trade',6,{});
+  stats.event('round',7,{});stats.event('fall',7,{side:1});stats.event('fall',7,{side:0});
+  stats.event('sale',7,{});
+  assert.deepEqual(names(events).slice(1),['start','dispatch','research','research','goal','trade','round','collapse','collapse']);
+  assert.deepEqual(events.filter(e=>e.event.endsWith('research')).map(e=>e.properties.item),['tank','golem']);
+  assert.deepEqual(events.filter(e=>e.event.endsWith('collapse')).map(e=>e.properties.side),['human','mystic']);
+  assert(events.slice(1).every(e=>e.properties.mode==='duel'));
+  assert.equal(events.at(-1).properties.linked,false);
 });

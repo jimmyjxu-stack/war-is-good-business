@@ -525,12 +525,14 @@
 
     // --- Saving ---------------------------------------------------------
     save() {
-      // Loads on the road count as paid, so leaving never costs a sale.
-      let gold = this.gold, purse = this.purse;
+      // Loads on the road count as paid, so leaving never costs a sale. Nor does
+      // leaving get anyone out of a bill.
+      const due = this.phase === 'rebuild' ? this.bill : null;
+      let gold = this.gold - (due?.gold || 0), purse = this.purse - (due?.credits || 0);
       for (const w of this.wagons) if (w.state !== 'idle') { if (w.side === MYSTIC) gold += w.gold || w.price; else if (w.state === 'out') purse += w.price; }
       return {v:1, day:this.day, gold:Math.round(gold), purse:Math.round(purse), exchange:+this.exchange.toFixed(3),
         owned:[...this.owned], bought:this.bought, levels:this.levels, sold:this.sold, fresh:this.fresh, goalAt:this.goalAt, goalsDone:this.goalsDone,
-        streak:this.streak, standing:this.standing, time:Math.round(this.time), profit:Math.round(this.profit), choice:this.choice,
+        streak:due ? 0 : this.streak, standing:due ? 0 : this.standing, gates:this.k.map(k => due ? 1 : +(k.gate / k.gateMax).toFixed(2)), time:Math.round(this.time), profit:Math.round(this.profit), choice:this.choice,
         stats:{sold:this.stats.sold, crates:this.stats.crates, filled:this.stats.filled, bestStreak:this.stats.bestStreak, trades:this.stats.trades,
           branch:this.stats.branch, collapses:this.stats.collapses, longest:this.stats.longest, earned:this.stats.earned, peak:this.stats.peak, dead:this.stats.dead}};
     }
@@ -550,7 +552,7 @@
       Object.assign(this.stats, s.stats || {});
       for (const id of this.owned) if (byId[id].effect === 'truck') this.addTruck();
       this.truces = this.owns('envoy') ? 2 : 1;
-      for (const k of this.k) k.gate = k.gateMax = this.wallHp();
+      for (const [i, k] of this.k.entries()) { k.gateMax = this.wallHp(); k.gate = k.gateMax * clamp(num(s.gates?.[i], 1), .25, 1); }
     }
   }
 
