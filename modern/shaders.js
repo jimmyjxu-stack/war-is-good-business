@@ -8,6 +8,11 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(locatio
 layout(location=5) in vec4 iA; layout(location=6) in vec4 iB; layout(location=7) in vec4 iC; layout(location=8) in vec4 iD;
 uniform mat4 uVP; uniform float uTime; uniform float uCastle; uniform float uWind;
 out vec3 vP; out vec3 vN; out vec3 vC; out vec2 vM; out vec2 vUV; flat out int vType; out float vFlash;
+// A theater look compiles its own copy with LOOK and its name defined. The
+// plain program never sees these blocks.
+#ifdef LOOK
+flat out float vPart; uniform vec4 uGroves;
+#endif
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 void main(){
   vec3 p=aPos,n=aNor; int t=int(aBone.x+.5); vType=t;
@@ -77,6 +82,15 @@ void main(){
     vC=iD.y>=14.?vec3(1.,.43,.047):iD.y==13.?vec3(.13,.91,1.):vec3(.033,.45,1.);
     vM=vec2(.65,.19);
   }
+#ifdef LOOK
+  vPart=uCastle<.5?1.:uCastle>2.5?.25:aCol.a>.01?0.:-1.; // unit, edge scenery, team paint, building or ground
+#endif
+#ifdef NIGHT
+  if(uCastle<.5&&aCol.a>.01&&vFlash>=0.)vM.x=max(vM.x,.42); // recognition lights: team paint glows a little on the living
+#endif
+#ifdef SNOW
+  float id=float(gl_VertexID); if((id>=uGroves.x&&id<uGroves.y)||(id>=uGroves.z&&id<uGroves.w))p=vec3(0.,-9.,0.); // no date palms here
+#endif
   gl_Position=uVP*vec4(p,1.);
 }`.replace(
       "mat2 rot",
@@ -89,6 +103,9 @@ in vec3 vP; in vec3 vN; in vec3 vC; in vec2 vM; in vec2 vUV; flat in int vType; 
 uniform vec3 uEye,uSun,uSunC,uSky,uGround,uTeamA,uTeamB,uBg; uniform mat4 uShadowVP; uniform sampler2DShadow uShadow; uniform sampler2D uScorch,uPaint;
 uniform vec4 uLP[10]; uniform vec4 uLC[10]; uniform float uFront[16]; uniform float uTime,uNight,uGlow,uShadowTexel; uniform vec2 uHalf; uniform vec2 uBand; uniform float uRain,uWet; uniform vec4 uPulse;
 ${V}
+#ifdef LOOK
+flat in float vPart; uniform sampler2D uMap;
+#endif
 // rings spreading from raindrops: one drop at a time in each cell of a grid, landing somewhere new every time
 float rings(vec2 p,float n){ p*=n; vec2 c=floor(p); float r=h21(c+.7),t=uTime*(1.+.6*r)+r*9.,k=floor(t); t-=k; vec2 o=fract(p)-.5-(vec2(h21(c+k*1.7),h21(c.yx+k*2.3+5.))-.5)*.5; return smoothstep(.07,.0,abs(length(o)-t*.27))*(1.-t); }
 float shadow(vec3 p,vec3 n){
@@ -149,7 +166,25 @@ void main(){
     float fade=smoothstep(0.,5.,length(max(abs(w)-uHalf,0.)));
     vec3 pt=texture(uPaint,clamp(uv+rag*.27/uHalf,.001,.999)).rgb;
     if(fade>0.)pt=mix(pt,vec3(.72,.59,.46)*(.9+vn(w*.18)*.2),fade);
+#ifdef SNOW
+    { // wind-packed snow over the same ground, cleared where the map says so
+      vec4 m=texture(uMap,uv)*(1.-fade); float grit=vn(w*6.3),low=vn(w*.13+4.);
+      vec2 q=vec2(w.x*.34+w.y*.2,w.y*.95-w.x*.3)+rag*.5; float drift=vn(q)-vn(q+vec2(.24,.3));
+      vec2 e=vec2(.5)/uHalf; vec2 bank=vec2(texture(uMap,uv+vec2(e.x,0.)).a-m.a,texture(uMap,uv+vec2(0.,e.y)).a-m.a)*(1.-fade);
+      n=normalize(n-vec3(bank.x,0.,bank.y)*.9+vec3(rag.x,0.,rag.y)*.05);
+      vec3 snow=mix(vec3(.41,.485,.60),vec3(.59,.64,.70),smoothstep(.16,.8,low*.55+g*.3+m.a*.3))*(1.+.5*drift);
+      float field=(1.-smoothstep(13.,20.,abs(w.y+3.)))*(1.-smoothstep(38.,46.,abs(w.x)));
+      float bare=max(smoothstep(.24,.72,m.g*(.62+.75*g)+.18*grit-.1),field*smoothstep(.66,.8,vn(w*.43+19.)*.8+grit*.2)*.62);
+      vec3 earth=mix(vec3(.17,.135,.108),vec3(.09,.071,.058),g)*(.75+.5*grit);
+      snow=mix(snow,earth,bare*(1.-m.b));
+      float slush=m.b*smoothstep(.2,.62,g*.5+grit*.25+.34*vn(w*.7)-.5*m.r);
+      vec3 tar=mix(vec3(.088,.094,.108),vec3(.036,.040,.048),m.r)*(.8+.4*grit);
+      alb*=mix(snow,mix(tar,vec3(.37,.42,.50),slush*.55),smoothstep(.3,.7,m.b+(grit-.5)*.34));
+      rough=mix(.82,.5,m.b); pt=vec3(.5);
+    }
+#else
     alb*=pt*pt*(.87+.2*g);
+#endif
     float sc=texture(uScorch,uv).r*(1.-fade);
     float near=1.-smoothstep(.03,.13,max(length(dFdx(w)),length(dFdy(w))));
     if(near>0.){
@@ -191,12 +226,40 @@ void main(){
     float lap=1.-smoothstep(.015,.112,ed);
     float line=(1.-smoothstep(.01,.065,abs(w1-.5)))*smoothstep(.67,.82,w2);
     alb=mix(alb,vec3(.58,.63,.59),lap*.37+line*.14); rough=.25; spec=.035;
+#ifdef SNOW
+    { // shore ice, with floes that ride the current
+      float floe=vn(vec2(w.x*.42-uTime*.16,w.y*.9)),shelf=1.-smoothstep(.17,.24,d+(vn(w*1.3)-.5)*.26);
+      float ice=max(shelf,smoothstep(.69,.72,floe)*.8); alb=mix(vec3(.035,.075,.098)*(.8+.5*w2),vec3(.50,.58,.68)*(.82+.3*vn(w*2.1)),ice);
+      n=normalize(mix(n,vec3(0.,1.,0.),ice)); rough=mix(.25,.7,ice); }
+#endif
     if(uRain>.01) add+=uSky*max(rings(w,.95),rings(w+17.3,.7))*uRain*.4;
   }
+#ifdef SNOW
+  if(vType!=13&&vType!=10){
+    vec3 cap=vec3(.66,.70,.76);
+    if(vType==18){ // cold stone with snow on every ledge
+      float l=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,l*vec3(.86,.94,1.06),.72)*.82;
+      alb=mix(alb,cap,smoothstep(.44,.66,normalize(vN).y+(vn(vP.xz*1.3+vP.y)-.5)*.42));
+    }else if(vType==5)alb=mix(mix(alb,vec3(dot(alb,vec3(.35,.5,.15))),.5),cap,.34); // frosted scrub
+    else if(vPart>.2&&vPart<.3)alb=mix(alb*vec3(.86,1.,1.1),cap,smoothstep(.3,.85,n.y)*.5);
+    else if(vPart<-.5&&abs(vP.z+3.)<16.5&&abs(vP.x)<41.&&vP.y<2.){ // old craters: thrown earth on the snow
+      float l=dot(alb,vec3(.3,.55,.15)); alb=mix(vec3(.05,.045,.042),vec3(.17,.14,.12),smoothstep(.03,.14,l)); alb=mix(alb,cap*.9,smoothstep(.2,.42,l+(vn(vP.xz*4.)-.5)*.2));
+    }else if(vPart<-.5)alb=mix(alb*vec3(.9,.97,1.07),cap,smoothstep(.75,.93,n.y)*smoothstep(1.,1.7,vP.y)*smoothstep(.36,.52,vn(vP.xz*.8+3.)*.8+.2*vn(vP.xz*5.)));
+  }
+#endif
+#ifdef NIGHT
+  vec3 lit=alb; // lamps show the true colour that moonlight drains away
+  bool ground=vPart<.5||vType==13;
+  if(ground){ float l=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,vType==13?l*(.19+.38*l)*vec3(.64,.94,1.16):l*vec3(.56,.68,.86),.84*uNight); }
+#endif
   if(vType!=14) cloud=.72+.28*smoothstep(.24,.78,vn(vP.xz*.022+vec2(uTime*.012,uTime*.006)));
   float nl=dot(n,uSun),sh=nl>-.05?shadow(vP,n):0.; float dif=max(nl,0.)*sh*cloud; if(vType==5) dif=mix(dif,max(nl*.5+.5,0.)*mix(sh,1.,.25)*cloud,.45);
   vec3 F0=mix(vec3(spec),alb,metal),dc=alb*(1.-metal);
-  vec3 amb=mix(uGround,uSky,n.y*.5+.5); vec3 c=dc*(amb+uSunC*dif);
+  vec3 amb=mix(uGround,uSky,n.y*.5+.5);
+#ifdef NIGHT
+  if(!ground) amb=amb*1.35+vec3(.27,.28,.30)*uNight; // eyes adjusted to the dark still find the units
+#endif
+  vec3 c=dc*(amb+uSunC*dif);
   vec3 h=normalize(uSun+v); float a=rough*rough,nh=max(dot(n,h),0.),dn=nh*nh*(a*a-1.)+1.; float D=min(a*a/(3.14159*dn*dn),14.);
   float grazing=1.-max(dot(n,v),0.),g2=grazing*grazing,fr=g2*g2*grazing; vec3 F=F0+(1.-F0)*fr;
   c+=uSunC*dif*D*F*.22; vec3 r=reflect(-v,n); c+=F*mix(uGround,uSky*1.31,smoothstep(-.3,.5,r.y))*(1.-rough*.74);
@@ -204,6 +267,14 @@ void main(){
   vec3 li=vec3(0.); for(int i=0;i<10;i++){ if(uLC[i].w<=0.) continue; vec3 l=uLP[i].xyz-vP; float d2=dot(l,l),R=uLP[i].w; if(d2>=R*R) continue; float at=1.-d2/(R*R); at*=at/(1.+d2*uLC[i].w); l=normalize(l); li+=uLC[i].rgb*at*(warm*max(dot(n,l)*.8+.2,0.)+F0*pow(max(dot(n,normalize(l+v)),0.),24.)*2.); }
   c+=li/(1.+max(li.r,max(li.g,li.b))*.42); // a blast close to pale stone rolls off and stays orange, not white
   c+=dc*uSky*(g2*grazing*.33);
+#ifdef NIGHT
+  { // lamp pools and headlights, painted once into a map instead of one light each
+    vec2 q=texture(uMap,vP.xz/uHalf*.5+.5).rg*(1.-smoothstep(4.5,11.,vP.y))*(.5+.5*max(n.y,0.));
+    q*=1.-smoothstep(0.,7.,length(max(abs(vP.xz)-uHalf,0.))); // the map ends at the valley edge
+    c+=lit*(vec3(1.62,1.22,.60)*q.r+vec3(4.1,3.6,2.7)*q.g)*uNight;
+    if(!ground) c+=vC*uSunC*(.5*grazing*grazing*smoothstep(-.2,.6,n.y)); // moonlit edge
+  }
+#endif
   c+=vC*em*(1.+uNight*2.2)+add; { float k=max(vFlash,0.); c=c*(1.+2.2*k)+vec3(1.,.7,.45)*k*.22; } // a blow brightens a man without hiding whose he is
   if(uPulse.y>0.){
     // Project a front onto the actual terrain and structures at every zoom.
@@ -226,6 +297,20 @@ layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) i
 uniform mat4 uVP; uniform vec3 uRight,uUp; out vec2 q; out vec4 col; flat out vec4 k; out float vd;
 void main(){ vec2 e=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; q=e; float s=sin(c.x),t=cos(c.x); vec2 r=vec2(e.x*t-e.y*s,e.x*s+e.y*t)*a.w;
   vec3 p=int(c.y+.5)==2? a.xyz+vec3(r.x,0.,r.y) : a.xyz+uRight*r.x+uUp*r.y; col=b;k=c; gl_Position=uVP*vec4(p,1.); vd=gl_Position.w; }`),
+      // Falling snow. Positions come from the instance number and the clock, so
+      // there is nothing to update or upload. Flakes wrap inside a slab of air.
+      (et.flakeVS = `
+uniform mat4 uVP; uniform vec3 uRight,uUp; uniform float uTime,uSize; uniform vec4 uAir; out vec2 q; out float vd,va;
+float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
+void main(){ float i=float(gl_InstanceID)+1.; q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  vec3 r=vec3(h(i),h(i+.37),h(i+.71)),box=vec3(uAir.z*2.,30.,uAir.w*2.); float fall=uTime*(3.1+1.9*r.z);
+  vec3 p=r*box+vec3(uTime*1.7+sin(uTime*.9+i)*.7,-fall,uTime*.6+cos(uTime*.7+i*1.7)*.6);
+  p=mod(p-vec3(uAir.x-uAir.z,0.,uAir.y-uAir.w),box)+vec3(uAir.x-uAir.z,0.,uAir.y-uAir.w);
+  va=smoothstep(0.,3.,p.y)*smoothstep(30.,24.,p.y); gl_Position=uVP*vec4(p+(uRight*q.x+uUp*q.y)*uSize*(.65+.7*r.x),1.); vd=gl_Position.w; }`),
+      (et.flakeFS = `
+in vec2 q; in float vd,va; out vec4 o; uniform sampler2D uDepth; uniform vec2 uRes,uNF; uniform vec3 uLight;
+void main(){ float a=smoothstep(1.,.2,dot(q,q))*va*.85; float z=texture(uDepth,gl_FragCoord.xy/uRes).r*2.-1.;
+  if(2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x))<vd) discard; o=vec4(uLight*a,a); }`),
       (et.partFS = `
 in vec2 q; in vec4 col; flat in vec4 k; in float vd; out vec4 o; uniform sampler2D uDepth; uniform vec2 uRes,uNF; uniform vec3 uLight;
 ${V}

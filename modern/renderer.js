@@ -22,17 +22,8 @@
         { name: "High", scale: 1, dpr: 1.35, samples: 4, ao: !0, dof: !0, shadow: 2048, parts: 1 },
         { name: "Medium", scale: 0.85, dpr: 1, samples: 0, ao: !0, dof: !1, shadow: 2048, parts: 0.7 },
         { name: "Low", scale: 0.7, dpr: 1, samples: 0, ao: !1, dof: !1, shadow: 1024, parts: 0.45 },
-      ],
-      pt = [
-        // Linear sun, sky fill, sand bounce and haze through the day.
-        [0, [2.22, 1.63, 1.22], [0.40, 0.48, 0.59], [0.32, 0.26, 0.22], [0.18, 0.15, 0.13]],
-        [0.25, [2.25, 2.10, 1.84], [0.41, 0.52, 0.64], [0.34, 0.29, 0.24], [0.22, 0.21, 0.2]],
-        [0.52, [2.39, 2.08, 1.69], [0.42, 0.5, 0.61], [0.35, 0.29, 0.24], [0.21, 0.19, 0.16]],
-        [0.7, [2.69, 1.51, 0.82], [0.39, 0.41, 0.53], [0.35, 0.25, 0.19], [0.19, 0.125, 0.095]],
-        [0.82, [0.61, 0.77, 1.04], [0.21, 0.27, 0.38], [0.13, 0.14, 0.17], [0.06, 0.075, 0.105]],
-        [0.94, [0.57, 0.70, 0.97], [0.22, 0.27, 0.37], [0.14, 0.15, 0.17], [0.06, 0.07, 0.095]],
-        [1, [2.22, 1.63, 1.22], [0.40, 0.48, 0.59], [0.32, 0.26, 0.22], [0.18, 0.15, 0.13]],
       ];
+    const LAMPS = [-.62, .62], NO_GROVES = [0, 0, 0, 0];
     function segment(x,y,z,tx,ty,tz){
       const dx=tx-x,dy=ty-y,dz=tz-z,d=Math.hypot(dx,dz);
       return {x:(tx+x)*.5,y:(ty+y)*.5,z:(tz+z)*.5,
@@ -43,6 +34,8 @@
         (this.max = u), (this.list = []), (this.free = []);
       }
       add(u) {
+        // Sandy dust takes the colour of the ground it came from, such as snow.
+        this.powder && !u.type && u.c && u.c[0] > .3 && u.c[2] < u.c[0] * .76 && (u.c = this.powder);
         this.list.length >= this.max ||
           this.list.push(
             Object.assign(
@@ -147,6 +140,9 @@
           this.roster=new ut.Roster((verts,max,index)=>m.mesh(verts,{...G,max,index})),
                     this.m.scenery.push(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0),
           this.m.scenery.upload(),
+          // Stores around the bases come from the model pack. One draw covers both sides.
+          (this.dressing = r.dressing && r.dressing()),
+          this.dressing && (this.dressing = this.still(this.dressing)),
           (this.quads = m.quads(3e3)),
           (this.parts = new Z(3e3)),
           (this.paint = m.texture(744, 456, "rgba8", { data: r.paint(744, 456) })),
@@ -163,6 +159,9 @@
           (this.recoil = [9, 9]),
           (this.crumble = [0, 0]),
           (this.coins = []),
+          (this.look = ut.theater()),
+          (this.stage = null),
+          (this.stages = {}),
           (this.dayU = 0.1),
           (this.fade = 0),
           (this.stagger = 0),
@@ -261,6 +260,8 @@
         return Octant.groundAt(this.cam.inv, u, m, 0.5);
       }
       screen(u, m, p) {
+        // A campaign can start before the first frame has placed the camera.
+        this.cam.vp || this.camera(0);
         return Octant.toScreen(this.cam.vp, [u, m, p], this.canvas.clientWidth, this.canvas.clientHeight);
       }
       burn(u, m, p, r) {
@@ -1459,21 +1460,103 @@
       sky(u) {
         u -= Math.floor(u);
         let m = 0;
+        const {sky: pt, arc, dark} = this.look;
         for (; pt[m + 1][0] < u; ) m++;
         const p = pt[m],
           r = pt[m + 1],
           t = St(0, 1, (u - p[0]) / (r[0] - p[0])),
           a = (w) => et.mix(p[w], r[w], t),
-          e = -0.55 - 0.75 * Math.cos(u * 6.2832),
-          n = 0.74 + 0.25 * Math.sin(u * 6.2832 - 0.3);
+          e = arc[0] + arc[1] * Math.cos(u * 6.2832),
+          n = arc[2] + arc[3] * Math.sin(u * 6.2832 - 0.3);
         return {
           sun: et.norm([Math.sin(e) * Math.cos(n), Math.sin(n), Math.cos(e) * Math.cos(n) * 0.75]),
           sunC: a(1),
           sky: a(2),
           ground: a(3),
           bg: a(4),
-          night: St(0.7, 0.82, u) * (1 - St(0.94, 1, u)),
+          night: dark[0] + (1 - dark[0]) * St(dark[1], dark[2], u) * (1 - St(dark[3], dark[4], u)),
         };
+      }
+      // Change the look when a campaign names another theater. Programs, ground
+      // map and edge scenery are made on first use and kept for the next visit.
+      dress(id) {
+        this.theater = id;
+        const look = ut.theater(id);
+        if (look === this.look) return;
+        this.look = look;
+        this.parts.powder = look.powder;
+        this.stage = look.shader && (this.stages[look.id] ||= this.build(look));
+      }
+      build(look) {
+        const G = this.G, p = ut.Shaders, head = `#define LOOK\n#define ${look.shader}\n`, stage = {props: [], sparks: null, spark: 0};
+        stage.mesh = G.program("mesh-" + look.id, head + p.meshVS, head + p.meshFS);
+        stage.depth = look.groves ? this.p.depth : G.program("depth-" + look.id, head + p.meshVS, p.depthFS);
+        stage.groves = look.groves ? null : ut.Models.groves;
+        if (look.flakes && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+          stage.flakes = G.program("flakes", p.flakeVS, p.flakeFS);
+        const {width, height, draw} = look.map;
+        stage.base = draw(width, height);
+        stage.live = look.beams ? new Uint8Array(stage.base) : stage.base;
+        stage.tex = G.texture(width, height, "rgba8", {data: stage.live});
+        // One instanced mesh per model key. Without the shared pack nothing stands here.
+        const lit = [];
+        for (const key in look.scatter) {
+          const verts = ut.Borrowed?.mesh(key), list = look.scatter[key];
+          if (!verts || !list.length) continue;
+          let top = 0, lampX = 0, lampZ = 0, n = 0;
+          for (let i = 0; i < verts.length; i += 16) top = Math.max(top, verts[i + 1]);
+          const mesh = this.mesh(verts, list.length);
+          for (const [x, z, h, yaw] of list) {
+            const size = h / top, y = Math.abs(x) > at.HX || Math.abs(z) > at.HZ ? ut.Models.bed(x, z)[1] : at.height(x, z);
+            mesh.push(x, y - 0.12, z, yaw, 0, 0, 0, 0, 1, 1, 1, 0, size, 0, 0, 0);
+            if (key === "floodlight") {
+              if (!n) {
+                for (let i = 0; i < verts.length; i += 16) if (verts[i + 1] > top * .9) { lampX += verts[i]; lampZ += verts[i + 2]; n++; }
+                lampX /= n; lampZ = lampZ / n + .2;
+              }
+              const s = Math.sin(yaw), c = Math.cos(yaw);
+              lit.push(x + (lampX * c + lampZ * s) * size, y + h * .95, z + (lampZ * c - lampX * s) * size);
+            }
+          }
+          mesh.upload();
+          stage.props.push(mesh);
+        }
+        // Glowing lamp heads, then room for four lights on each moving truck.
+        if (look.beams) {
+          stage.sparks = new Float32Array((lit.length / 3 + 4 * 16) * 12);
+          for (let i = 0; i < lit.length; i += 3) this.spark(stage, lit[i], lit[i + 1], lit[i + 2], 1.15, 4.6, 2.7, 1.25, .8);
+          stage.masts = stage.spark;
+        }
+        return stage;
+      }
+      spark(stage, x, y, z, size, r, g, b, a) {
+        const d = stage.sparks, k = stage.spark * 12;
+        if (k >= d.length) return;
+        stage.spark++;
+        d[k] = x; d[k + 1] = y; d[k + 2] = z; d[k + 3] = size;
+        d[k + 4] = r; d[k + 5] = g; d[k + 6] = b; d[k + 7] = a;
+        d[k + 8] = 0; d[k + 9] = 1; d[k + 10] = 1; d[k + 11] = .3;
+      }
+      // Headlights of one truck: a soft fan in the ground map and four glints.
+      headlights(stage, pose) {
+        const {width, height} = this.look.map, data = stage.live, s = Math.sin(pose.yaw), c = Math.cos(pose.yaw),
+          x = pose.x + s * 2.1, z = pose.z + c * 2.1, reach = 12.5, w2 = at.HX * 2 / width, h2 = at.HZ * 2 / height,
+          cx = x + s * reach * .5, cz = z + c * reach * .5, span = reach * .5 + 2.4,
+          i0 = Math.max(1, Math.floor((cx - span + at.HX) / w2)), i1 = Math.min(width - 2, Math.ceil((cx + span + at.HX) / w2)),
+          j0 = Math.max(1, Math.floor((cz - span + at.HZ) / h2)), j1 = Math.min(height - 2, Math.ceil((cz + span + at.HZ) / h2));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const dx = (i + .5) * w2 - at.HX - x, dz = (j + .5) * h2 - at.HZ - z, along = dx * s + dz * c;
+          if (along < -.4 || along > reach) continue;
+          const side = (dx * c - dz * s) / (.95 + along * .26), q = 1 - side * side;
+          if (q <= 0) continue;
+          const f = 1 - along / reach, k = (j * width + i) * 4 + 1;
+          data[k] = Math.min(255, data[k] + 255 * q * f * Math.min(1, (along + .4) * 1.2));
+        }
+        const y = at.height(pose.x, pose.z) + .78;
+        for (const d of LAMPS) {
+          this.spark(stage, pose.x + s * 2.34 + c * d, y, pose.z + c * 2.34 - s * d, .5, 7, 6, 4.2, .9);
+          this.spark(stage, pose.x - s * 2.2 + c * d, y + .1, pose.z - c * 2.2 - s * d, .27, 5, .5, .22, .85);
+        }
       }
       // Bake new parts only when an HQ changes appearance. Both render passes
       // share its existing instance, faction transform and destruction clock.
@@ -1508,6 +1591,26 @@
         }
         return n;
       }
+      // Lamp heads and truck lights share the same bounded tail.
+      glints(n){
+        const s=this.stage;
+        if(!s?.spark)return n;
+        const count=Math.min(s.spark,this.quads.max-n);
+        this.quads.data.set(s.sparks.subarray(0,count*12),n*12);
+        return n+count;
+      }
+      // A slab of air around the view. Storm forecasts bring three times the flakes.
+      snowfall(program,light,storm){
+        const gl=this.G.gl,cam=this.cam,half=cam.dist*.56,pixel=2*cam.dist*Math.tan(cam.fov/2)/this.h;
+        program.use().set({
+          uVP:cam.vp,uRight:this.view.right,uUp:this.view.up,uDepth:this.t.main.depth,
+          uRes:[this.w,this.h],uNF:[cam.near,cam.far],uTime:this.time,
+          uSize:Math.max(.085,pixel),uAir:[cam.x,cam.z,half,half*.72],uLight:et.mul(light,1.05),
+        });
+        gl.bindVertexArray(this.G.empty);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,Math.round(this.look.flakes*this.q.parts*(1+2*storm)));
+        this.G.draws++;
+      }
       dock(time){
         const mesh=this.m.scenery;
         let moved=false;
@@ -1535,8 +1638,12 @@
           b.push(l.x+l.dx*k,l.y+l.dy*k,l.z+l.dz*k,l.yaw,0,0,0,0,...l.color,0,l.size,Math.min(3.4,l.range*.17)/l.size,l.pitch,0)
         }
         b.upload();
+        const beams=this.stage?.sparks&&this.stage;
+        if(beams){beams.live.set(beams.base);beams.spark=beams.masts}
         for(const s of u.wagons){
-          const pose=ut.truckPose(s,m);if(pose.moving&&N()<p*13*this.q.parts)
+          const pose=ut.truckPose(s,m);
+          if(beams&&pose.visible&&!pose.parked)this.headlights(beams,pose);
+          if(pose.moving&&N()<p*13*this.q.parts)
             this.dust(pose.x-Math.sin(pose.yaw)*1.8,pose.z-Math.cos(pose.yaw)*1.8,1,[.54,.4,.26],.55);
         }
         if(p>0)for(const w of u.wreckage||[]){
@@ -1796,12 +1903,28 @@
         for (const r of this.fresh) r.on && r.id === "mason" && r.mesh.draw();
         u.set({ uCastle: 2 }),
 
+          this.stage?.groves && u.set({ uGroves: this.stage.groves }),
           p.scenery.draw(),
+          this.dressing && this.dressing.draw(),
+          this.stage && this.edges(u, m),
           this.works && this.works.draw(),
           this.stall && this.stall.mesh.draw();
         for (const r of this.fresh) r.on && r.id !== "mason" && r.mesh.draw();
       }
+      // Trees, rocks and masts of the current look, one instanced draw per model.
+      // Low graphics leaves out their shadows.
+      edges(u, shadow) {
+        const s = this.stage;
+        if (s.groves) u.set({ uGroves: NO_GROVES });
+        if (s.props.length && !(shadow && this.tier > 1)) {
+          u.set({ uCastle: 3 });
+          for (const mesh of s.props) mesh.draw();
+          u.set({ uCastle: 2 });
+        }
+      }
       frame(u, m, p) {
+        u.theater !== this.theater && this.dress(u.theater);
+        const look = this.look, stage = this.stage, shown = stage ? stage.mesh : this.p.mesh, cast = stage ? stage.depth : this.p.depth;
         const r = this.G,
           t = r.gl,
           a = this.t,
@@ -1842,6 +1965,8 @@
             (this.scorch[$] *= 0.9975), (this.scorch8[$] = this.scorch[$] * 255);
           r.update(this.scorchTex, this.SW, this.SH, "r8", this.scorch8);
         }
+        // This frame's headlights join the lamps in the ground map.
+        stage?.sparks && r.update(stage.tex, look.map.width, look.map.height, "rgba8", stage.live);
         const D = new Float32Array(40),
           v = new Float32Array(40);
         let N = 0;
@@ -1849,8 +1974,8 @@
             N < 10 && (D.set([$, g, h, k], N * 4), v.set([H[0], H[1], H[2], T], N * 4), N++);
           },
           st = 0.85 + 0.3 * ut.noise(this.time * 9, 4),
-          mt = 0.12 + w.night * 1.45;
-        I(-52, 9, 55, 95, et.mul([1.8,1.0,.45], st), 0.006);
+          mt = look.lamp[0] + w.night * look.lamp[1];
+        look.glow && I(-52, 9, 55, 95, et.mul(look.glow, st), 0.006);
         for (const $ of [-1, 1])
           I(
             $ * 39.4,
@@ -1880,13 +2005,13 @@
           t.clear(t.DEPTH_BUFFER_BIT),
           t.enable(t.POLYGON_OFFSET_FILL),
           t.polygonOffset(1.5, 3),
-          this.p.depth.use().set({ uVP: c, uTime: this.time, uWind: R }),
-          this.drawAll(this.p.depth, !0),
+          cast.use().set({ uVP: c, uTime: this.time, uWind: R }),
+          this.drawAll(cast, !0),
           t.disable(t.POLYGON_OFFSET_FILL),
           (a.ms || a.main).bind(),
           t.clearColor(w.bg[0], w.bg[1], w.bg[2], 1),
           t.clear(t.COLOR_BUFFER_BIT | t.DEPTH_BUFFER_BIT),
-          this.p.mesh
+          shown
             .use()
             .set({
               uVP: e.vp,
@@ -1909,20 +2034,24 @@
               uLC: v,
               uFront: u.frontLine,
               uNight: w.night,
-              uRain: E,
-              uWet: this.wet,
+              uRain: look.wet ? E : 0,
+              uWet: look.wet ? this.wet : 0,
               uPulse: [age*53,wave,Number(!!emp),fallout],
               uGlow: Math.abs(u.lead),
               uHalf: [at.HX, at.HZ],
               uBand: [at.ZMIN - 2, at.ZMAX + 2],
             }),
-          this.drawAll(this.p.mesh, !1),
+          stage && shown.set({ uMap: stage.tex }),
+          this.drawAll(shown, !1),
           a.ms && r.resolve(a.ms, a.main),
           t.disable(t.CULL_FACE),
           t.disable(t.DEPTH_TEST),
           t.depthMask(!1);
         const x = [e.near, e.far],
-          M = this.exhaustStacks(this.quads.data,this.parts.write(this.quads.data),this.yardTime);
+          M = this.glints(this.exhaustStacks(this.quads.data,this.parts.write(this.quads.data),this.yardTime)),
+          light = et.add(et.mul(w.sunC, 0.35), w.sky),
+          grade = [1-.115*fallout+flash*(emp?-.21:1.12), 1+.092*fallout+flash*.67, 1-.19*fallout+flash*(emp?1.63:.14)];
+        if (look.tint) for (let i = 0; i < 3; i++) grade[i] *= look.tint[i];
         a.over.bind(),
           t.enable(t.BLEND),
           t.blendFunc(t.ONE, t.ONE_MINUS_SRC_ALPHA),
@@ -1935,9 +2064,10 @@
               uDepth: a.main.depth,
               uRes: [this.w, this.h],
               uNF: x,
-              uLight: et.add(et.mul(w.sunC, 0.35), w.sky),
+              uLight: light,
             }),
           this.quads.draw(M),
+          stage?.flakes && this.tier < 2 && this.snowfall(stage.flakes, light, E),
           t.disable(t.BLEND),
           this.q.ao &&
             Octant.occlusion(r, {
@@ -1963,7 +2093,7 @@
             uFade: this.fade,
             uNight: w.night,
             uRain: E,
-            uTint: [1-.115*fallout+flash*(emp?-.21:1.12), 1+.092*fallout+flash*.67, 1-.19*fallout+flash*(emp?1.63:.14)],
+            uTint: grade,
           });
       }
     }
